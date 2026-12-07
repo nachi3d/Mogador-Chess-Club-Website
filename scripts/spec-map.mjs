@@ -237,6 +237,9 @@ export const SPEC_MAP = [
   ],
   [/^src\/lib\/progress\./, ['progress-sync.spec.ts']],
   [/^src\/components\/pages\/AccountPage\./, ['progress-sync.spec.ts']],
+  /* The offline sync check proves the logic; this spec proves it in a browser
+     against real PostgREST and RLS. Both, whenever either half moves. */
+  [/^(tests\/sync\/|scripts\/check-sync\.|src\/lib\/(child|paged)\.)/, ['progress-sync.spec.ts']],
   /* The share sheet: the dialog, its triggers, the committed codes, the
      generator, and the two places a trigger sits. */
   [
@@ -329,7 +332,7 @@ export const SPEC_MAP = [
     /^(src\/config\/fixtures\.|src\/content\/traps\/fixture-)/,
     ['video.spec.ts', 'index-cards.spec.ts', 'lessons.spec.ts', 'smoke.spec.ts'],
   ],
-  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts']],
+  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'progress-sync.spec.ts']],
   [/^src\/components\/pages\/(Cours|Exercices|Pieges|TutorialIndex)Page\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'resume.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/pages\/ExercicesPage\./, ['exercise-filters.spec.ts']],
   /* Both consume the fixture predicates â€” the index draws the cards and the hub

@@ -913,7 +913,7 @@ export function resetStreak(): number {
  * the single reader" survives the arrival of a backend. Re-exports rather than
  * wrappers: a wrapper would be a second place for the state to be wrong.
  */
-export { syncState, startSync, SYNC_EVENT, type SyncState } from '@lib/progress-sync';
+export { syncState, startSync, refreshAwards, SYNC_EVENT, AWARDS_EVENT, type SyncState } from '@lib/progress-sync';
 export type { ImportReport } from '@lib/progress-sync';
 
 /**
@@ -984,6 +984,25 @@ function takeHeld(owner: string): Progress | null {
   return normalizeProgress(raw);
 }
 
+/** Every held store, normalised, without removing any — for the release check. */
+function peekHeld(): Record<string, Progress> {
+  const out: Record<string, Progress> = {};
+  for (const [owner, raw] of Object.entries(readHeld())) out[owner] = normalizeProgress(raw);
+  return out;
+}
+
+/**
+ * Forget a held store. ⚠️ ONLY `progress-sync.ts`'s release check calls this,
+ * and only after reading the owner's rows back and finding every record of
+ * the held copy already there. Anywhere else it is data loss.
+ */
+function dropHeld(owner: string): void {
+  const held = readHeld();
+  if (!(owner in held)) return;
+  delete held[owner];
+  writeHeld(held);
+}
+
 /** The owner tags currently held on this device — for a spec and for nobody else. */
 export function heldOwners(): readonly string[] {
   return Object.keys(readHeld());
@@ -991,7 +1010,7 @@ export function heldOwners(): readonly string[] {
 
 /* The sync layer reaches the store only through these — `progress.ts` stays
    the one writer of `mcc:progress:v1`. */
-bindStore({ read: readProgress, write: persist, hold: holdStore, takeHeld });
+bindStore({ read: readProgress, write: persist, hold: holdStore, takeHeld, peekHeld, dropHeld });
 
 /**
  * SIGN-OUT: hand the device back as an empty guest store — but ONLY once the

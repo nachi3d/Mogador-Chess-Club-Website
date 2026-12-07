@@ -383,6 +383,9 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     child — or from a guest.** `Progress.owner` is a child id, `null` for a
     guest. Anybody else's store is HELD (`mcc:progress-held:v1`), never merged,
     and returns only to its owner. Queue entries carry their child too.
+    ⚠️ **A held store leaves the device only once READ BACK** — a sibling's
+    queued work is uploaded, its rows re-read, and every record found there.
+    "Nothing queued" is NOT proof; another account's store is never released.
     ⚠️ **Sign-out empties the device ONLY after the upload is confirmed**
     (`releaseDevice()`); otherwise the store is kept, tagged, and still never
     merged into anybody else. See supabase.md → "Whose store is it".
@@ -398,6 +401,17 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     with `site.url`. ⚠️ **Never round, filter or dim the code** — a 14px
     radius ate the quiet zone in dark mode. See
     [`ui-navigation.md`](./docs/reference/ui-navigation.md) → "The share sheet".
+92. **The sync LOGIC is proved with no network: `node scripts/check-sync.mjs`,
+    a step of `npm run build`.** Real `src/lib/` against an in-memory fake
+    (row cap + write RLS), one process per scenario, a hang is a FAILURE. Every
+    scenario was watched to fail. A sync change adds a scenario in the same
+    commit; the e2e specs still prove it against real PostgREST.
+93. ⚠️ **`flush()` YIELDS BEFORE ITS FIRST LINE, and a call made during a flush
+    gets ONE follow-up — never absorbed.** An async body that finishes
+    synchronously ran its `finally` before `flushing` was assigned, and every
+    later flush on the page was swallowed. Both pinned in `tests/sync/`.
+94. **A failed read never empties a mirror.** `readAwards()` returns NULL on
+    error, never `[]` — mirroring `[]` erased a student's jetons from screen.
 
 ---
 
@@ -1506,6 +1520,14 @@ everything else is in the reference.
 **➡️ The `.invalid` reasoning, the `auth.users` write, the normaliser, the
 throttle and the reset flow in full:
 [`docs/reference/supabase.md`](./docs/reference/supabase.md).**
+
+### ⚠️ A PAUSED TEST PROJECT IS THE ENVIRONMENT — and it is kept awake
+
+`keep-test-awake.yml` reads the test project twice a week (from `main` only).
+**A red run there means the project is paused: restore it in the Supabase
+dashboard before blaming a gate.** Signature: the test host does not resolve,
+or answers 521 while REST answers 401. See
+[`docs/reference/testing.md`](./docs/reference/testing.md).
 
 ### ⚠️ Symptoms that are the ENVIRONMENT, not the application
 

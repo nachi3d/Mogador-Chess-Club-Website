@@ -21,8 +21,9 @@
  */
 
 import { hasAuthFlag } from '@lib/auth-flag';
-import { CHILD_EVENT, activeChild, resolveChild } from '@lib/child';
-import type { ExerciseProgress, GameOutcome, GameRecord, Progress } from '@lib/progress';
+import { CHILD_EVENT, activeChild, fetchChildren, knownChildren, resolveChild } from '@lib/child';
+import { selectAll } from '@lib/paged';
+import type { AwardRecord, ExerciseProgress, GameOutcome, GameRecord, Progress } from '@lib/progress';
 
 /**
  * ⚠️ THE STORE IS REACHED THROUGH THESE, NEVER BY KEY. `progress.ts` binds
@@ -34,6 +35,8 @@ interface StoreAccess {
   readonly write: (next: Progress) => void;
   readonly hold: (key: string, progress: Progress) => void;
   readonly takeHeld: (owner: string) => Progress | null;
+  readonly peekHeld: () => Record<string, Progress>;
+  readonly dropHeld: (owner: string) => void;
 }
 
 let store: StoreAccess | null = null;
@@ -208,21 +211,265 @@ function enqueue(entry: QueueEntry): void {
   void flush();
 }
 
+/* ── Held stores: upload a sibling's work, then let it go ──────────────────── */
+
+type Client = { from: (table: string) => any };
+
+/**
+ * A held store leaves the device ONLY once the cloud is shown to hold all of
+ * it (Seàn, 2026-12-07: "clear set-aside progress once its upload is
+ * confirmed, never before").
+ *
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️ CONFIRMED MEANS READ BACK, NOT INFERRED. "Nothing queued for that child"
+ * is NOT proof: a store kept after an offline sign-out and then used by a
+ * guest takes solves that are neither queued nor counted as guest games. So
+ * the owner's rows are READ, and every record of the held copy must be there
+ * — each solve solved, attempts at least as many, a hint flag if the copy has
+ * one, and at least as many games of every level and outcome. Anything short
+ * of that and the copy stays.
+ *
+ * ⚠️ ONLY A SIBLING CAN BE CONFIRMED. Another account's child is unreadable
+ * and unwritable from here (RLS) — its held copy stays until its owner signs
+ * in on this device, exactly as before. Never "it's probably fine".
+ *
+ * ⚠️ THE SIBLING'S QUEUED WORK IS UPLOADED FIRST, to that sibling's rows:
+ * entries carry their child, and RLS lets an account write its own children.
+ * That is what makes the common case — a switch on "Qui joue ?" while one
+ * child's last solve was still in the queue — confirmable at all.
+ *
+ * What is lost when a copy is released, stated: its device-only game LOG
+ * (the dated list on /progres/) and its achievement bookmark — neither is in
+ * the cloud. Exercises, hints, attempts, games and awards all come back from
+ * the cloud when the child is chosen again.
+ * ═════════════════════════════════════════════════════════════════════════
+ */
+async function releaseSiblings(supabase: Client, userId: string, activeId: string): Promise<void> {
+  if (!store) return;
+  const access = store;
+  try {
+    const queue = readSync().queue;
+    const heldNow = access.peekHeld();
+    const owners = new Set<string>([
+      ...queue.map((q) => q.c ?? '').filter((c) => c && c !== activeId),
+      ...Object.keys(heldNow),
+    ]);
+    if (owners.size === 0) return;
+
+    let siblings = knownChildren();
+    if (siblings.length === 0) siblings = (await fetchChildren(supabase, userId)) ?? [];
+    const ids = new Set(siblings.map((c) => c.id).filter((id) => id !== activeId));
+
+    for (const owner of owners) {
+      if (!ids.has(owner)) continue;
+      if (!(await pushQueuedFor(supabase, owner))) continue;
+      const held = access.peekHeld()[owner];
+      if (held && (await cloudHolds(supabase, owner, held))) access.dropHeld(owner);
+    }
+  } catch {
+    /* Kept. A copy that cannot be confirmed is a copy that stays. */
+  }
+}
+
+/** Upload one sibling's queued entries to that sibling's rows. True when none remain. */
+async function pushQueuedFor(supabase: Client, owner: string): Promise<boolean> {
+  const theirs = readSync().queue.filter((q) => q.c === owner);
+  if (theirs.length === 0) return true;
+  const exercises = theirs.filter((q): q is Extract<QueueEntry, { t: 'exercise' }> => q.t === 'exercise');
+  const games = theirs.filter((q): q is Extract<QueueEntry, { t: 'game' }> => q.t === 'game');
+  if (exercises.length > 0) {
+    const { error } = await supabase.from('exercise_progress').upsert(
+      exercises.map((q) => ({
+        child_id: owner,
+        exercise_slug: q.slug,
+        kind: kindOf(q.slug),
+        solved: q.p.solved,
+        attempts: q.p.attempts,
+        hint_used: q.p.hintUsed,
+        solved_at: q.p.solvedAt,
+        updated_at: new Date().toISOString(),
+      })),
+      { onConflict: 'child_id,exercise_slug' },
+    );
+    if (error) return false;
+  }
+  if (games.length > 0) {
+    const { error } = await supabase.from('game_results').upsert(
+      games.map((q) => ({ child_id: owner, id: q.id, level: q.level, outcome: q.o })),
+      { onConflict: 'child_id,id', ignoreDuplicates: true },
+    );
+    if (error) return false;
+  }
+  const pushed = new Set(theirs.map(queueKey));
+  const after = readSync();
+  writeSync({ ...after, queue: after.queue.filter((q) => !pushed.has(queueKey(q))) });
+  return true;
+}
+
+/** Does the cloud hold every record of `held` for `owner`? Read back, paged (CF90). */
+async function cloudHolds(supabase: Client, owner: string, held: Progress): Promise<boolean> {
+  /* Guest games are by definition not uploaded yet. */
+  if (Object.values(held.guest?.games ?? {}).some((g) => g.wins + g.draws + g.losses > 0)) return false;
+
+  const progress = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase.from('exercise_progress').select('exercise_slug,solved,attempts,hint_used')
+      .eq('child_id', owner).order('exercise_slug').range(from, to),
+  );
+  const games = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase.from('game_results').select('id,level,outcome')
+      .eq('child_id', owner).order('id').range(from, to),
+  );
+  if (progress.error || games.error) return false;
+
+  const rows = new Map(progress.data.map((r) => [String(r['exercise_slug']), r]));
+  for (const [slug, local] of Object.entries(held.exercises)) {
+    const row = rows.get(slug);
+    if (local.solved && row?.['solved'] !== true) return false;
+    if (local.attempts > Number(row?.['attempts'] ?? 0)) return false;
+    if (local.hintUsed && row?.['hint_used'] !== true) return false;
+  }
+
+  const counted: Record<string, GameRecord> = {};
+  for (const g of games.data) {
+    const level = String(g['level']);
+    const c = (counted[level] ??= { wins: 0, draws: 0, losses: 0 });
+    const outcome = g['outcome'];
+    counted[level] = {
+      wins: c.wins + (outcome === 'win' ? 1 : 0),
+      draws: c.draws + (outcome === 'draw' ? 1 : 0),
+      losses: c.losses + (outcome === 'loss' ? 1 : 0),
+    };
+  }
+  for (const [level, local] of Object.entries(held.games)) {
+    const c = counted[level] ?? { wins: 0, draws: 0, losses: 0 };
+    if (local.wins > c.wins || local.draws > c.draws || local.losses > c.losses) return false;
+  }
+  return true;
+}
+
+/* ── Awards: the prof's jetons, mirrored ───────────────────────────────────── */
+
+/** Fired when the award mirror changes, so a page can re-draw its jetons. */
+export const AWARDS_EVENT = 'mcc:awards';
+
+/**
+ * Every award for `childId`, newest first — or NULL when the read failed. ⚠️
+ * Null is not "none": a caller that mirrored an empty list on a failed read
+ * would wipe a student's jetons from the screen. Paged (Critical Feature 90).
+ */
+async function readAwards(supabase: Client, childId: string): Promise<AwardRecord[] | null> {
+  /* ⚠️ AWARDS ARE PULLED, NEVER PUSHED (v2-S4). A prof is the only author,
+     so this is a one-way mirror. See `AwardRecord`. */
+  const { data, error } = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase.from('point_awards').select('id,points,reason,awarded_at')
+      .eq('child_id', childId)
+      .order('awarded_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
+  if (error) return null;
+  return data.map((a) => ({
+    points: Number(a['points']),
+    reason: String(a['reason'] ?? ''),
+    awardedAt: canonicalTime(typeof a['awarded_at'] === 'string' ? a['awarded_at'] : null),
+  }));
+}
+
+/**
+ * Refresh the award mirror for the child whose store this is — the jetons on
+ * `/progres/` used to update only when `/compte/` ran the full merge.
+ *
+ * ⚠️ ONLY INTO THAT CHILD'S OWN STORE. If the device holds anybody else's,
+ * nothing is written: adopting a store is the merge's job, and mirroring one
+ * child's awards into another's store is the cross-learner leak again.
+ *
+ * ⚠️ A GUEST PAYS NOTHING — no flag, no module fetch, no request. Returns
+ * whether the mirror changed.
+ */
+export async function refreshAwards(): Promise<boolean> {
+  if (!hasAuthFlag() || !store) return false;
+  const access = store;
+  try {
+    const { getSupabase, getUser } = await import('@lib/supabase');
+    if (!(await getUser())) return false;
+    const child = await resolveChild();
+    if (!child) return false;
+    /* Not adopted yet — the reader left /compte/ before its merge finished,
+       or this is another learner's store. The MERGE is the one path that
+       adopts correctly (holding anybody else's work), and it mirrors the
+       awards as it goes; nothing is written here around it. */
+    if (access.read().owner !== child.id) {
+      const before = JSON.stringify(access.read().awards ?? []);
+      const report = await importGuestProgress();
+      const after = access.read();
+      if (!report.ok || after.owner !== child.id) return false;
+      if (JSON.stringify(after.awards ?? []) === before) return false;
+      announceAwards();
+      return true;
+    }
+    const awards = await readAwards(await getSupabase(), child.id);
+    if (!awards) return false;
+    const current = access.read();
+    /* Re-checked after the await: a switch may have landed meanwhile. */
+    if (current.owner !== child.id) return false;
+    if (JSON.stringify(current.awards ?? []) === JSON.stringify(awards)) return false;
+    access.write({ ...current, awards });
+    announceAwards();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function announceAwards(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(AWARDS_EVENT));
+  } catch {
+    /* The next page load shows it. */
+  }
+}
+
 /* ── The flush ───────────────────────────────────────────────────────────── */
 
 let flushing: Promise<void> | null = null;
+/** One follow-up flush, shared by every call made while one was in flight. */
+let followUp: Promise<void> | null = null;
 
 /**
  * Push whatever is queued. Safe to call at any time and from anywhere; calls
- * while one is in flight join it rather than starting a second.
+ * while one is in flight never start a second one in parallel.
+ *
+ * ⚠️ BUT THEY ARE NOT ABSORBED BY IT EITHER — they get ONE follow-up flush,
+ * after the current one. A call means "something changed": a new write, or a
+ * child chosen on "Qui joue ?". The flush in flight read its inputs before
+ * that change, so joining it LOSES the change. That was a real bug, found by
+ * the sibling e2e spec on its first run against real Supabase: the click on
+ * "Aya" joined a flush that had already decided the device was Badr's, and
+ * nothing ever ran again. `tests/sync/` → 'switch-during-flush' pins it.
  *
  * ⚠️ NEVER THROWS AND NEVER BLOCKS THE UI. Everything that can fail here —
  * offline, a dead session, a 500 — leaves the queue where it is and returns.
  * The local record is already correct; only the durable copy is behind.
  */
 export function flush(): Promise<void> {
-  if (flushing) return flushing;
+  if (flushing) {
+    followUp ??= flushing.then(() => {
+      followUp = null;
+      return flush();
+    });
+    return followUp;
+  }
   flushing = (async () => {
+    /* ⚠️ YIELD FIRST, AND IT IS LOAD-BEARING. An async function runs
+       synchronously up to its first \`await\`. A flush with nothing to do never
+       reached one, so its \`finally\` ran — setting \`flushing = null\` — BEFORE
+       the assignment above had happened; the assignment then stored a
+       finished promise that nothing ever cleared. Every later flush on that
+       page was swallowed (writes waited for a reload), and with the
+       follow-up below it became an endless chain that hung sign-out. One
+       microtask guarantees \`flushing\` is set before this body can finish.
+       \`tests/sync/\` → 'flush-after-idle-flush' pins it. */
+    await Promise.resolve();
     try {
       if (!hasAuthFlag()) return;
       const current = readSync();
@@ -233,6 +480,13 @@ export function flush(): Promise<void> {
            the next write, or for `/compte/`'s import. */
         const active = activeChild();
         if (active && store && store.read().owner !== active.id) await importGuestProgress();
+        /* A store set aside on a switch may now be confirmable. Only when one
+           exists — a guest, and almost every signed-in page, pays nothing. */
+        if (active && store && Object.keys(store.peekHeld()).length > 0) {
+          const { getSupabase, getUser } = await import('@lib/supabase');
+          const user = await getUser();
+          if (user) await releaseSiblings(await getSupabase(), user.id, active.id);
+        }
         setState('synced');
         return;
       }
@@ -321,6 +575,10 @@ export function flush(): Promise<void> {
       const pushed = new Set([...exercises, ...games].map(queueKey));
       const remaining = after.queue.filter((q) => !pushed.has(queueKey(q)));
       writeSync({ ...after, queue: remaining });
+
+      /* Then the siblings' work, and the held stores it confirms. Never
+         allowed to fail this flush: this reader's own work is already up. */
+      await releaseSiblings(supabase, user.id, child.id);
       /* Another learner's entries may legitimately wait here for their owner;
          they do not make THIS reader's state "pending". */
       setState(remaining.some(mine) ? 'pending' : 'synced');
@@ -449,16 +707,18 @@ async function runImport(): Promise<ImportReport> {
       if (held) local = mergeStores(local, held);
     }
 
-    const [cloudProgress, cloudGamesRes, cloudAwardsRes] = await Promise.all([
-      supabase.from('exercise_progress').select('*').eq('child_id', child.id),
-      supabase.from('game_results').select('*').eq('child_id', child.id),
-      /* ⚠️ AWARDS ARE PULLED, NEVER PUSHED (v2-S4). A prof is the only author,
-         so this is a one-way mirror. See `AwardRecord`. */
-      supabase
-        .from('point_awards')
-        .select('points,reason,awarded_at')
-        .eq('child_id', child.id)
-        .order('awarded_at', { ascending: false }),
+    /* ⚠️ PAGED (Critical Feature 90): the game counters are rebuilt from
+       these rows, and a capped read would rebuild them short. */
+    const [cloudProgress, cloudGamesRes, cloudAwards] = await Promise.all([
+      selectAll<Record<string, unknown>>((from, to) =>
+        supabase.from('exercise_progress').select('*').eq('child_id', child.id)
+          .order('exercise_slug').range(from, to),
+      ),
+      selectAll<Record<string, unknown>>((from, to) =>
+        supabase.from('game_results').select('*').eq('child_id', child.id)
+          .order('id').range(from, to),
+      ),
+      readAwards(supabase, child.id),
     ]);
     /* ⚠️ A FAILED READ IS NOT AN EMPTY CLOUD. Merging against "nothing" would
        still be safe for exercises, but would rebuild the game counters from
@@ -554,12 +814,10 @@ async function runImport(): Promise<ImportReport> {
     }
 
     /* ⚠️ AWARDS ARE REPLACED, NOT MERGED — the server is the only author, so
-       its list IS the list. See `mirrorAwards()`. */
-    const mirrored = (cloudAwardsRes.data ?? []).map((a) => ({
-      points: Number(a['points']),
-      reason: String(a['reason'] ?? ''),
-      awardedAt: canonicalTime(typeof a['awarded_at'] === 'string' ? a['awarded_at'] : null),
-    }));
+       its list IS the list. See `mirrorAwards()`. ⚠️ BUT A FAILED READ KEEPS
+       THE MIRROR: it used to replace it with nothing, so one dropped request
+       showed a student every jeton they had been given vanish. */
+    const mirrored = cloudAwards ?? local.awards ?? [];
 
     access.write({
       ...local,

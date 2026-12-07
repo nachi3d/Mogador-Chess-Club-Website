@@ -1086,6 +1086,18 @@ will actually do it.
 - [ ] As a prof, `/admin/eleve/`: "exercices résolus" counts real exercises
       only — never more than the number of exercises on the site
 
+### v0.34.0 — jetons and shared devices
+
+- [ ] Signed in as a student, open `/progres/`. A prof gives jetons on
+      `/admin/jetons/`. Reload `/progres/` (**not** `/compte/`): the jetons
+      block shows the new total and the reason
+- [ ] Two children on one account, wifi **off**: solve one exercise as the
+      first child, then switch to the second on "Qui joue ?". Wifi **on**,
+      reload. Switch back to the first: their solve is there, and it shows on
+      their family card
+- [ ] Same, wifi on throughout: switching back and forth never shows one
+      child's work on the other's `/progres/`
+
 ### v0.34.0 — share the site
 
 - [ ] Footer of any page, phone and desktop: "Partager le site" opens a sheet

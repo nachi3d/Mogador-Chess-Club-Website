@@ -36,6 +36,35 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
   rows and merged learners in `docs/audits/points-audit-2026-12.md`. No
   clean-up (Seàn's decision).
 
+### Fixed — found by running the sync specs against real Supabase
+
+- ⚠️ **Sync silently stopped for the rest of a page after an idle flush**
+  (pre-existing). A flush with nothing to do finished before it was registered
+  as running, so every later flush on that page was swallowed. A solve made
+  after such a page loaded waited in the queue until the next page load.
+- **Choosing a child on "Qui joue ?" during a flush was lost**: the device stayed
+  on the previous child. A call during a flush now gets one follow-up.
+- **A failed award read emptied the jetons on screen** until the next
+  successful merge. It now keeps what was shown.
+- The merge's exercise, game and award reads are paged (Critical Feature 90).
+
+### Added — the three proposals Seàn chose
+
+- **`npm run check:sync`**: the sync logic proved with no network, as a step of
+  `npm run build`. 18 scenarios run the real libraries against an in-memory
+  Supabase that caps reads at 1000 rows and refuses writes RLS would refuse.
+  Each scenario was watched to fail.
+- **Held progress is released once its upload is confirmed.** A sibling's
+  queued work is uploaded to that sibling, the rows are read back, and the held
+  copy is deleted from the device only if every record is there. Another
+  account's held copy is never released from here. The copy's device-only game
+  log and achievement bookmark go with it (a toast may show once more).
+- **The jetons on `/progres/` refresh on that page**, not only after a visit
+  to `/compte/`.
+- **`keep-test-awake.yml`**: one read of the test project, Monday and Thursday,
+  so the free tier stops pausing it. Twice rather than weekly, because a weekly
+  run sits exactly on the 7-day pause threshold. It runs from `main` only.
+
 ### Added — share the site
 
 - **A share sheet**: a QR code of the home page, the address, a copy button,
