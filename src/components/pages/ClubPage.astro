@@ -34,6 +34,7 @@ import { useTranslations } from '@i18n/ui';
 import BaseLayout from '@layouts/BaseLayout.astro';
 import PageIntro from '@components/PageIntro.astro';
 import HubCard from '@components/nav/HubCard.astro';
+import ShareButton from '@components/share/ShareButton.astro';
 import { publicSessions } from '@lib/agenda';
 import { listedItems } from '@lib/boutique';
 
@@ -88,9 +89,27 @@ const shopFact =
       fact={shopFact}
     />
   </ul>
+
+  {/* Below the chooser, not inside it: a HubCard is a link to a landing, and
+      this opens a sheet. */}
+  <section class="mcc-card club-share" aria-labelledby="club-share-title">
+    <h2 id="club-share-title">{t('share.club.name')}</h2>
+    <p>{t('share.club.body')}</p>
+    <ShareButton locale={locale} variant="card" testid="share-open-club" />
+  </section>
 </BaseLayout>
 
 <style>
+  .club-share h2 {
+    margin: 0 0 var(--mcc-space-xs);
+    font-size: 1.125rem;
+  }
+
+  .club-share p {
+    margin: 0;
+    color: var(--mcc-text-secondary);
+  }
+
   /* ⚠️ THE SAME GRID AS `/apprendre/` AND `/moi/`, spelled again rather than
      shared, exactly as those two spell it. Three section landings that looked
      different would read as three different kinds of screen. */

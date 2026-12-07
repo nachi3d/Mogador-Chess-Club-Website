@@ -328,14 +328,15 @@ export function rankAt(points: number): {
  * payload, and giving each entry a string id repeated the very keys sitting
  * beside it. An index is a number and the array is already ordered.
  *
- *   solved  — at least `n` catalogue entries are complete
+ *   solved  — at least `n` catalogue entries are complete — of source `s`
+ *             only, when `s` is given
  *   mate    — any entry flagged as ending in checkmate is complete
  *   entries — every one of these entry indexes is complete
  *   streak  — the session streak reached `n`
  *   wins    — at least one win at `level`
  */
 export type AchievementCondition =
-  | { readonly kind: 'solved'; readonly n: number }
+  | { readonly kind: 'solved'; readonly n: number; readonly s?: PointSource }
   | { readonly kind: 'mate' }
   | { readonly kind: 'entries'; readonly ids: readonly number[] }
   | { readonly kind: 'streak'; readonly n: number }

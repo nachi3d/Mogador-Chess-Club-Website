@@ -196,6 +196,7 @@ const rankLabels: Record<string, string> = {
   } from '@lib/child';
   import { effectiveShape, type EffectiveShape } from '@lib/account-shape';
   import { computeLedger, type LedgerCatalogue } from '@lib/ledger';
+  import { selectAll } from '@lib/paged';
 
   const root = document.querySelector('[data-testid="family"]') as HTMLElement | null;
   const heading = document.querySelector('[data-testid="profiles-heading"]') as HTMLElement | null;
@@ -676,9 +677,24 @@ const rankLabels: Record<string, string> = {
     if (ids.length === 0) return;
     /* ⚠️ NO `point_awards` SINCE 0016 — a prof's award is a jeton, spent at
        the shop, and never part of the points a card ranks by. */
+    /* ⚠️ PAGED — a bare select stops at the project's row cap. See `paged.ts`. */
     const [progress, games] = await Promise.all([
-      supabase.from('exercise_progress').select('child_id,exercise_slug,solved,hint_used'),
-      supabase.from('game_results').select('child_id,level,outcome'),
+      selectAll<Record<string, unknown>>((from, to) =>
+        supabase
+          .from('exercise_progress')
+          .select('child_id,exercise_slug,solved,hint_used')
+          .order('child_id')
+          .order('exercise_slug')
+          .range(from, to),
+      ),
+      selectAll<Record<string, unknown>>((from, to) =>
+        supabase
+          .from('game_results')
+          .select('child_id,level,outcome')
+          .order('child_id')
+          .order('id')
+          .range(from, to),
+      ),
     ]);
 
     const buckets = new Map<
@@ -719,7 +735,8 @@ const rankLabels: Record<string, string> = {
       });
       next.set(id, {
         points: ledger.points,
-        solved: Object.values(value?.exercises ?? {}).filter((e) => e.solved).length,
+        /* ⚠️ CATALOGUE EXERCISES ONLY — not solved rows. See `solvedExercises`. */
+        solved: ledger.solvedExercises,
         rank: ledger.rank,
         next: ledger.next,
         remaining: ledger.remaining,

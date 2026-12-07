@@ -203,6 +203,7 @@ const rankLabels: Record<string, string> = {
       var sources = { basics: 0, lessons: 0, exercises: 0, games: 0 };
       var done = {};
       var count = 0;
+      var bySource = { basics: 0, lessons: 0, exercises: 0, games: 0 };
       var mate = false;
 
       for (var i = 0; i < cat.entries.length; i++) {
@@ -216,6 +217,7 @@ const rankLabels: Record<string, string> = {
         done[i] = all;
         if (!all) continue;
         count++;
+        bySource[e.s]++;
         if (e.m) mate = true;
         sources[e.s] += usedHint ? e.h : e.p;
       }
@@ -253,7 +255,7 @@ const rankLabels: Record<string, string> = {
         var ach = cat.achievements[a];
         var c = ach.condition;
         var ok = false;
-        if (c.kind === 'solved') ok = count >= c.n;
+        if (c.kind === 'solved') ok = (c.s ? bySource[c.s] : count) >= c.n;
         else if (c.kind === 'mate') ok = mate;
         else if (c.kind === 'streak') ok = run >= c.n;
         else if (c.kind === 'wins') {
@@ -269,6 +271,7 @@ const rankLabels: Record<string, string> = {
       return {
         points: points,
         sources: sources,
+        solvedExercises: bySource.exercises,
         jetons: jetons,
         rank: rank.id,
         rankLabel: cat.rankLabels[rank.id] || rank.id,

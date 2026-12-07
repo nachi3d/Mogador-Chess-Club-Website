@@ -379,6 +379,25 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     **by award id, forward only** — never a browser timestamp (ms vs µs leaves
     it unread for ever). Staff get no exemption. See
     [`docs/reference/supabase.md`](./docs/reference/supabase.md) → "The award notice".
+88. **The device's progress store has an OWNER, and is merged only into that
+    child — or from a guest.** `Progress.owner` is a child id, `null` for a
+    guest. Anybody else's store is HELD (`mcc:progress-held:v1`), never merged,
+    and returns only to its owner. Queue entries carry their child too.
+    ⚠️ **Sign-out empties the device ONLY after the upload is confirmed**
+    (`releaseDevice()`); otherwise the store is kept, tagged, and still never
+    merged into anybody else. See supabase.md → "Whose store is it".
+89. **Only GUEST games become new cloud rows.** `Progress.guest` counts games
+    played with no account; a signed-in game already has its row. Converting the
+    whole counter set at every import is the phantom-row bug (v0.34.0).
+90. **A read that a total or a count depends on is PAGED** — `selectAll()` in
+    `src/lib/paged.ts`, ordered on a unique key. A bare `.select()` stops at
+    PostgREST's `max_rows` silently, in no order.
+91. **The share sheet shares the HOME page in the reader's locale — never the
+    current page, nothing about the account — from a COMMITTED SVG.** No
+    runtime QR library; the build fails if `src/data/share-qr.json` disagrees
+    with `site.url`. ⚠️ **Never round, filter or dim the code** — a 14px
+    radius ate the quiet zone in dark mode. See
+    [`ui-navigation.md`](./docs/reference/ui-navigation.md) → "The share sheet".
 
 ---
 
@@ -770,6 +789,11 @@ Ranks are **Pion → Cavalier → Fou → Tour → Dame**.
   work is untouched**, because points are DERIVED (Critical Feature 33).
   ⚠️ **Say so in the CHANGELOG when it happens** — a rank that moves without
   explanation is the part a student notices.
+- ⚠️ **A HINT OPENED ON A BOARD ALREADY SOLVED COSTS NOTHING** (v0.34.0, Seàn's
+  call) — `recordHintUsed()` records nothing for a solved key. ⚠️ **"N
+  exercices résolus" and "Dix exercices résolus" count CATALOGUE EXERCISES**
+  (`computeLedger().solvedExercises`), never solved rows — rows include
+  tutorial steps, every lesson board and slugs since cut.
 - ⚠️ **When accounts land, the balance must be computed SERVER-SIDE.** No endpoint
   may take a total, a rank or an achievement list as input. The client may send
   *what it solved*; the server decides what that is worth. Nothing in `points.ts`

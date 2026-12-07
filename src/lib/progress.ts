@@ -31,7 +31,8 @@
  * `mcc:progress:v2` and may migrate v1 across; it never reinterprets v1 bytes
  * under new rules, because a half-migrated record is worse than a lost one.
  */
-import { queueExercise, queueGame } from '@lib/progress-sync';
+import { hasAuthFlag } from '@lib/auth-flag';
+import { bindStore, queueExercise, queueGame } from '@lib/progress-sync';
 
 const STORAGE_KEY = 'mcc:progress:v1';
 
@@ -192,6 +193,51 @@ export interface Progress {
    * only source, and this is the history beside it.
    */
   readonly log: readonly GameLogEntry[];
+  /**
+   * WHOSE WORK THIS STORE HOLDS — a `child_profiles.id`, or `null` for a guest.
+   *
+   * ═════════════════════════════════════════════════════════════════════════
+   * ⚠️ THE STORE IS ONE PER DEVICE, AND A DEVICE IS SHARED. Before this tag the
+   * sign-in merge folded whatever the device held into whichever child was
+   * playing: the next student on a club tablet inherited the last one's whole
+   * record, and two siblings switching on "Qui joue ?" drifted to the same
+   * union — in the cloud too, where a prof reads it. (v0.34.0 audit.)
+   *
+   * The rule now: a store is merged into child C only when it is C's own
+   * (`owner === C`) or a guest's (`null`). A store owned by anybody else is
+   * HELD, untouched, under its owner's id (`holdStore`) and C's own copy is
+   * loaded from the cloud in its place. Held work is never merged into another
+   * child; it is merged back only when its owner signs in again on this device.
+   *
+   * `undefined` is a store written before the tag existed; the sync layer
+   * classifies it from its own import bookmark. See `classifyStore()` there.
+   * ═════════════════════════════════════════════════════════════════════════
+   */
+  readonly owner?: string | null;
+  /**
+   * Games played with NO ACCOUNT SIGNED IN — the only games the import may
+   * turn into new cloud rows.
+   *
+   * ⚠️ THE COUNTERS IN `games` CANNOT SAY WHICH GAMES THE CLOUD ALREADY HAS.
+   * A game played signed-in is queued with a random id and reaches
+   * `game_results` on its own; converting the counters wholesale into ids at
+   * every import re-created each of those as a second row, on every `/compte/`
+   * visit, without end. (v0.34.0 audit: one win at Avancé read 80 points after
+   * the first visit.) So guest games are counted apart here, converted once
+   * under `batch`-derived ids (idempotent if the clear is lost), and cleared.
+   *
+   * `legacy: true` marks a store from before this field: its whole counter set
+   * is treated as guest play, which is what the old import did — and the sync
+   * layer honours it only on a child's FIRST import on this device.
+   */
+  readonly guest?: GuestGames;
+}
+
+/** See `Progress.guest`. */
+export interface GuestGames {
+  readonly batch: string;
+  readonly games: Readonly<Record<string, GameRecord>>;
+  readonly legacy?: true;
 }
 
 export const EMPTY_EXERCISE: ExerciseProgress = {
@@ -201,7 +247,20 @@ export const EMPTY_EXERCISE: ExerciseProgress = {
   solvedAt: null,
 };
 
-const EMPTY_PROGRESS: Progress = { exercises: {}, games: {}, announced: [], awards: [], log: [] };
+const EMPTY_PROGRESS: Progress = {
+  exercises: {},
+  games: {},
+  announced: [],
+  awards: [],
+  log: [],
+  owner: null,
+  guest: { batch: '', games: {} },
+};
+
+/** A fresh, empty store for a guest — what a device returns to on sign-out. */
+export function emptyProgress(owner: string | null = null): Progress {
+  return { ...EMPTY_PROGRESS, owner };
+}
 
 /** `localStorage`, or null when it is unavailable for any reason. */
 function storage(): Storage | null {
@@ -325,6 +384,23 @@ function normalizeGames(value: unknown): Record<string, GameRecord> {
   return out;
 }
 
+/**
+ * The guest-game record. ABSENT means a store from before it existed, and that
+ * store's counters are all treated as guest play under `legacy` — see
+ * `Progress.guest` for why the sync layer only honours that once.
+ */
+function normalizeGuest(value: unknown, games: Record<string, GameRecord>): GuestGames {
+  if (typeof value !== 'object' || value === null) {
+    return { batch: 'legacy', games, legacy: true };
+  }
+  const raw = value as Record<string, unknown>;
+  return {
+    batch: typeof raw['batch'] === 'string' ? raw['batch'] : '',
+    games: normalizeGames(raw['games']),
+    ...(raw['legacy'] === true ? { legacy: true as const } : {}),
+  };
+}
+
 /** The whole store. Returns an empty one rather than throwing, always. */
 export function readProgress(): Progress {
   const store = storage();
@@ -333,8 +409,18 @@ export function readProgress(): Progress {
   try {
     const raw = store.getItem(STORAGE_KEY);
     if (!raw) return EMPTY_PROGRESS;
+    return normalizeProgress(JSON.parse(raw));
+  } catch {
+    // Unparseable JSON, a thrown getItem — either way, start from empty. We do
+    // NOT delete the bad value: a future version may be able to salvage it, and
+    // destroying a reader's data to tidy up is the wrong trade.
+    return EMPTY_PROGRESS;
+  }
+}
 
-    const parsed: unknown = JSON.parse(raw);
+/** Any value off disk → a valid store. Shared by the live store and held ones. */
+function normalizeProgress(parsed: unknown): Progress {
+  try {
     if (typeof parsed !== 'object' || parsed === null) return EMPTY_PROGRESS;
     const record = parsed as Record<string, unknown>;
 
@@ -361,17 +447,24 @@ export function readProgress(): Progress {
       ? (record['announced'] as unknown[]).filter((id): id is string => typeof id === 'string')
       : [];
 
+    const games = normalizeGames(record['games']);
+    const rawOwner = record['owner'];
     return {
       exercises: out,
-      games: normalizeGames(record['games']),
+      games,
       announced,
       awards: normalizeAwards(record['awards']),
       log: normalizeLog(record['log']),
+      /* ⚠️ ABSENT STAYS ABSENT. `undefined` is "written before the tag" and the
+         sync layer reads it differently from `null` ("a guest's"). */
+      ...(rawOwner === null
+        ? { owner: null }
+        : typeof rawOwner === 'string' && rawOwner !== ''
+          ? { owner: rawOwner }
+          : {}),
+      guest: normalizeGuest(record['guest'], games),
     };
   } catch {
-    // Unparseable JSON, a thrown getItem — either way, start from empty. We do
-    // NOT delete the bad value: a future version may be able to salvage it, and
-    // destroying a reader's data to tidy up is the wrong trade.
     return EMPTY_PROGRESS;
   }
 }
@@ -423,7 +516,7 @@ function update(
    * checks the auth flag first, so a signed-out reader's write path never
    * reaches any Supabase code. See `progress-sync.ts`.
    */
-  queueExercise(slug, next);
+  queueExercise(slug, next, current.owner ?? null);
   return next;
 }
 
@@ -432,8 +525,19 @@ export function recordAttempt(slug: string): ExerciseProgress {
   return update(slug, (p) => ({ ...p, attempts: p.attempts + 1 }));
 }
 
-/** The reader revealed the hint. Sticky — revealing it once is the fact. */
+/**
+ * The reader revealed the hint. Sticky — revealing it once is the fact.
+ *
+ * ⚠️ A HINT OPENED ON A BOARD ALREADY SOLVED COSTS NOTHING (Seàn, 2026-12-07).
+ * The hint button stays live after a solve, so a student revisiting a position
+ * out of curiosity used to cut an award they had already earned — silently, on
+ * the next page. The hint did not help them solve anything, so it is not
+ * recorded at all. Per KEY: on a lesson, a hint on a board already solved is
+ * free and a hint on one still open costs as before.
+ */
 export function recordHintUsed(slug: string): ExerciseProgress {
+  const current = readExercise(slug);
+  if (current.solved) return current;
   return update(slug, (p) => ({ ...p, hintUsed: true }));
 }
 
@@ -628,11 +732,7 @@ export function progressStates(): ReadonlyMap<string, ProgressState> {
 export function recordGame(level: string, outcome: GameOutcome): GameRecord {
   const current = readProgress();
   const previous = current.games[level] ?? EMPTY_GAMES;
-  const next: GameRecord = {
-    wins: previous.wins + (outcome === 'win' ? 1 : 0),
-    draws: previous.draws + (outcome === 'draw' ? 1 : 0),
-    losses: previous.losses + (outcome === 'loss' ? 1 : 0),
-  };
+  const next: GameRecord = bump(previous, outcome);
   /**
    * ⚠️ NEWEST FIRST, AND TRIMMED HERE RATHER THAN ON READ. The page renders the
    * front of this array, so prepending keeps "most recent" free of a sort; and
@@ -646,7 +746,21 @@ export function recordGame(level: string, outcome: GameOutcome): GameRecord {
   const entry: GameLogEntry = { at: new Date().toISOString(), level, outcome };
   const log = [entry, ...current.log].slice(0, GAME_LOG_MAX);
 
-  persist({ ...current, games: { ...current.games, [level]: next }, log });
+  /* ⚠️ A GAME WITH NO ACCOUNT SIGNED IN IS COUNTED APART AS WELL — it is the
+     only kind the import may turn into new cloud rows. A signed-in game is
+     queued below with its own id and must never be converted again. See
+     `Progress.guest`. */
+  const signedIn = hasAuthFlag();
+  const guestPrev = current.guest ?? { batch: '', games: {} };
+  const guest: GuestGames = signedIn
+    ? guestPrev
+    : {
+        ...guestPrev,
+        batch: guestPrev.batch || newGameId(),
+        games: { ...guestPrev.games, [level]: bump(guestPrev.games[level] ?? EMPTY_GAMES, outcome) },
+      };
+
+  persist({ ...current, games: { ...current.games, [level]: next }, log, guest });
   /**
    * ⚠️ ONE ROW PER GAME, WITH AN ID — the local shape stays a counter, but the
    * durable copy is a row, because two counters cannot be merged and rows with
@@ -654,8 +768,16 @@ export function recordGame(level: string, outcome: GameOutcome): GameRecord {
    * only the counters that predate v2-S3 need the deterministic fallback in
    * `progress-sync.ts`.
    */
-  queueGame(newGameId(), level, outcome);
+  if (signedIn) queueGame(newGameId(), level, outcome, current.owner ?? null);
   return next;
+}
+
+function bump(record: GameRecord, outcome: GameOutcome): GameRecord {
+  return {
+    wins: record.wins + (outcome === 'win' ? 1 : 0),
+    draws: record.draws + (outcome === 'draw' ? 1 : 0),
+    losses: record.losses + (outcome === 'loss' ? 1 : 0),
+  };
 }
 
 /**
@@ -805,5 +927,119 @@ export type { ImportReport } from '@lib/progress-sync';
  */
 export async function importFromCloud(): Promise<import('@lib/progress-sync').ImportReport> {
   const { importGuestProgress } = await import('@lib/progress-sync');
-  return importGuestProgress(readProgress(), (merged) => persist(merged));
+  return importGuestProgress();
+}
+
+/* ═══════════════════ held stores — another learner's work ════════════════ */
+
+/**
+ * ⚠️ A STORE OWNED BY SOMEBODY ELSE IS SET ASIDE, NEVER MERGED AND NEVER
+ * DROPPED. It is here when its owner's upload had not been confirmed — a
+ * sign-out on dead wifi, a child switch mid-queue — and it comes back only to
+ * that owner (`takeHeld`). Bounded: the oldest owner falls off past
+ * `HELD_MAX`, by which point the device has seen eight other learners since.
+ */
+const HELD_KEY = 'mcc:progress-held:v1';
+const HELD_MAX = 8;
+
+function readHeld(): Record<string, unknown> {
+  const store = storage();
+  if (!store) return {};
+  try {
+    const parsed: unknown = JSON.parse(store.getItem(HELD_KEY) ?? '{}');
+    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeHeld(next: Record<string, unknown>): void {
+  const store = storage();
+  if (!store) return;
+  try {
+    if (Object.keys(next).length === 0) store.removeItem(HELD_KEY);
+    else store.setItem(HELD_KEY, JSON.stringify(next));
+  } catch {
+    /* Full or unavailable — the live store is untouched either way. */
+  }
+}
+
+function holdStore(key: string, progress: Progress): void {
+  const held = readHeld();
+  delete held[key];
+  held[key] = progress;
+  const keys = Object.keys(held);
+  while (keys.length > HELD_MAX) delete held[keys.shift()!];
+  writeHeld(held);
+}
+
+/** The store held for `owner`, removed from the held set — or null. */
+function takeHeld(owner: string): Progress | null {
+  const held = readHeld();
+  if (!(owner in held)) return null;
+  const raw = held[owner];
+  delete held[owner];
+  writeHeld(held);
+  /* Through the normaliser, exactly as a live store is read. */
+  return normalizeProgress(raw);
+}
+
+/** The owner tags currently held on this device — for a spec and for nobody else. */
+export function heldOwners(): readonly string[] {
+  return Object.keys(readHeld());
+}
+
+/* The sync layer reaches the store only through these — `progress.ts` stays
+   the one writer of `mcc:progress:v1`. */
+bindStore({ read: readProgress, write: persist, hold: holdStore, takeHeld });
+
+/**
+ * SIGN-OUT: hand the device back as an empty guest store — but ONLY once the
+ * work on it is confirmed in the cloud (Seàn, 2026-12-07).
+ *
+ * ⚠️ CONFIRMED MEANS BOTH HALVES: the merge ran (which uploads the guest games
+ * and the union of exercises) AND this learner's queue drained. If either
+ * fails the store is KEPT, tagged with its owner, and the ownership rule above
+ * guarantees it is never merged into the next person who signs in here.
+ *
+ * Returns what happened, so the caller can say so; it never throws.
+ */
+export async function releaseDevice(): Promise<'cleared' | 'kept'> {
+  try {
+    const { flush, pendingFor } = await import('@lib/progress-sync');
+    const report = await importFromCloud();
+    if (!report.ok) return keepTagged();
+    await flush();
+    const owner = readProgress().owner ?? null;
+    if (pendingFor(owner) > 0) return keepTagged();
+    persist(emptyProgress(null));
+    return 'cleared';
+  } catch {
+    return keepTagged();
+  }
+}
+
+/**
+ * The store is staying — make sure it can never read as a GUEST'S.
+ *
+ * ⚠️ A STORE WITH NO OWNER IS MERGED INTO WHOEVER SIGNS IN NEXT. That is right
+ * for a guest and wrong for one written by an account whose picker was never
+ * answered (several children, none chosen): it is somebody's work, we just do
+ * not know which child's. It is tagged with the ACCOUNT, and so are its queued
+ * entries, so it is held rather than merged and nothing drains to a stranger.
+ */
+async function keepTagged(): Promise<'kept'> {
+  try {
+    if (readProgress().owner) return 'kept';
+    const { getUser } = await import('@lib/supabase');
+    const user = await getUser();
+    if (!user) return 'kept';
+    const tag = `account:${user.id}`;
+    persist({ ...readProgress(), owner: tag });
+    const { claimUnowned } = await import('@lib/progress-sync');
+    claimUnowned(tag);
+  } catch {
+    /* Nothing more can be done; the store is still there. */
+  }
+  return 'kept';
 }

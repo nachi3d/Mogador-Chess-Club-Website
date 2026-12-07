@@ -166,6 +166,8 @@ export const NEEDS_ACCOUNTS_ON = [
   'shop-ui',
   /* 0017 — its signed-in half reads and clears the notice on home and /boutique/. */
   'award-notice',
+  /* v0.34.0 — a prof's and a parent's totals, seeded past the row cap. */
+  'points-integrity',
 ];
 
 /** Specs that only mean anything in an accounts-OFF build. */

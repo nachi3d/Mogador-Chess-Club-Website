@@ -10,6 +10,7 @@ import type { Locale } from '@config/site';
 import { site, hasVenue, venueAddress } from '@config/site';
 import { legalPath, privacyPath, settingsPath } from '@i18n/paths';
 import { useTranslations } from '@i18n/ui';
+import ShareButton from '@components/share/ShareButton.astro';
 
 interface Props {
   locale: Locale;
@@ -66,6 +67,7 @@ const piecesUrl = `${legalPath(locale)}#cburnett`;
     <section class="footer-block">
       <h2>{site.name}</h2>
       <p class="muted">{site.tagline[locale]}</p>
+      <ShareButton locale={locale} variant="footer" testid="share-open-footer" />
     </section>
 
     <section class="footer-block">
