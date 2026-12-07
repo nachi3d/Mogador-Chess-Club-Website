@@ -623,6 +623,45 @@ header, so a sixth entry fails until it has a desktop home.
 
 ---
 
+## The share sheet (v0.34.0)
+
+**Read when:** touching `src/components/share/`, the footer's site block, the
+Club landing, or `site.url`.
+
+- **What it shares: the HOME page, in the reader's locale.** `/` or `/en/`.
+  Never the page it was opened on (a sheet opened on `/admin/eleve/?id=…`
+  must not put that address in a QR code held up across a room), and nothing
+  about the account. The URL is fixed at build time; the script never reads
+  `location`.
+- **Where it lives.** A trigger in the footer's site block on every page (both
+  layouts, Critical Feature 36), and a card below the chooser on `/club/`,
+  which is the bottom bar's own door to the club on a phone. ONE native
+  `<dialog>` per page, rendered by BaseLayout. The header was not used: the
+  mobile header explicitly refuses a fourth icon.
+- **The QR codes are committed SVGs.** `scripts/build-share-qr.mjs`, run by
+  hand after `npm install --no-save qrcode-generator@1.4.4`, writes
+  `public/share/qr-{fr,en}.svg` and `src/data/share-qr.json`. ⚠️
+  **`ShareDialog.astro` fails the build when that record's origin differs
+  from `site.url`.** A domain change therefore cannot ship a code for the old
+  host; the error names the script.
+- ⚠️ **The white plate and the 4-module quiet zone are in the file**, so the
+  code reads under every theme. ⚠️ **Never round, filter or dim the image.**
+  It first shipped with the app radius, and the 14px corner cut the quiet zone
+  so the dark sheet showed through. `share.spec.ts` failed in three dark
+  modes, light passed by luck, and Terminal (2px radius) passed too.
+- **The spec decodes a SCREENSHOT**, in 4 themes × 2 modes, with its own
+  decoder (`tests/e2e/helpers/qr.ts`, a second implementation on purpose). The
+  decoder verifies every Reed–Solomon check codeword, so a single misread data
+  module fails the test. A module inside a function pattern does not: the
+  decoder never reads those cells. The expected URL is read from `site.ts`,
+  never from the generator's JSON.
+- **WhatsApp goes through `whatsappShareUrl()`, not `whatsappUrl()`.** The
+  latter addresses the CLUB's number. A share must have no recipient. Trap and
+  exercise pages now use the same helper.
+- **Triggers ship `disabled`** and the dialog's script enables them and sets
+  `data-ready`. With no JavaScript they are not displayed at all
+  (`html:not(.js)`), because a button that can never work is worse than none.
+
 ## Why the EN legal notice is `/en/mentions-legales/` and not `/en/legal-notice/`
 
 **Read when:** asked to translate a route segment, or picking up the open

@@ -392,6 +392,12 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
 90. **A read that a total or a count depends on is PAGED** — `selectAll()` in
     `src/lib/paged.ts`, ordered on a unique key. A bare `.select()` stops at
     PostgREST's `max_rows` silently, in no order.
+91. **The share sheet shares the HOME page in the reader's locale — never the
+    current page, nothing about the account — from a COMMITTED SVG.** No
+    runtime QR library; the build fails if `src/data/share-qr.json` disagrees
+    with `site.url`. ⚠️ **Never round, filter or dim the code** — a 14px
+    radius ate the quiet zone in dark mode. See
+    [`ui-navigation.md`](./docs/reference/ui-navigation.md) → "The share sheet".
 
 ---
 

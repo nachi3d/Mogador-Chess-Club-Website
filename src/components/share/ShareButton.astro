@@ -1,0 +1,80 @@
+---
+/**
+ * A trigger for the share sheet (`ShareDialog.astro`, one per page).
+ *
+ * ⚠️ SHIPS `disabled`. The dialog's script enables it and sets `data-ready`
+ * (Critical Feature 76's rule — a control never looks usable before its
+ * handler exists). With no JavaScript at all it is not rendered visibly: a
+ * permanently disabled button is a broken promise, and the `html.js` class is
+ * set by the head script before first paint, so nothing shifts.
+ *
+ * Two placements, so the control is reachable on BOTH layouts (Critical
+ * Feature 36): the footer of every page, and the Club landing — which is the
+ * bottom bar's own entry for the club on a phone.
+ */
+import type { Locale } from '@config/site';
+import { useTranslations } from '@i18n/ui';
+
+interface Props {
+  locale: Locale;
+  /** `footer` sits on the inverse surface; `card` is a full-width primary action. */
+  variant: 'footer' | 'card';
+  testid: string;
+}
+
+const { locale, variant, testid } = Astro.props;
+const t = useTranslations(locale);
+---
+
+<button
+  type="button"
+  class:list={['share-trigger', variant === 'card' ? 'btn-primary btn-block' : 'share-trigger-footer']}
+  data-share-open
+  data-testid={testid}
+  aria-haspopup="dialog"
+  disabled
+>
+  <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+    <path
+      d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+    />
+  </svg>
+  <span>{t('share.open')}</span>
+</button>
+
+<style>
+  :global(html:not(.js)) .share-trigger {
+    display: none;
+  }
+
+  .share-trigger svg {
+    flex: none;
+  }
+
+  /* On the footer's inverse surface: link-coloured, link-sized, and still a
+     44px target. */
+  .share-trigger-footer {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-block-size: 2.75rem;
+    margin-block-start: 0.25rem;
+    padding: 0;
+    color: var(--mcc-text-inverse);
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-size: 0.9375rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .share-trigger-footer:disabled {
+    cursor: default;
+    text-decoration: none;
+  }
+</style>

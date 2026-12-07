@@ -237,6 +237,12 @@ export const SPEC_MAP = [
   ],
   [/^src\/lib\/progress\./, ['progress-sync.spec.ts']],
   [/^src\/components\/pages\/AccountPage\./, ['progress-sync.spec.ts']],
+  /* The share sheet: the dialog, its triggers, the committed codes, the
+     generator, and the two places a trigger sits. */
+  [
+    /^(src\/components\/share\/|src\/data\/share-qr\.json|public\/share\/|scripts\/build-share-qr\.|tests\/e2e\/helpers\/qr\.|src\/components\/Footer\.|src\/components\/pages\/ClubPage\.)/,
+    ['share.spec.ts'],
+  ],
   [
     /^src\/lib\/admin\./,
     [

@@ -7,7 +7,7 @@
  */
 import type { CollectionEntry } from 'astro:content';
 import type { Locale } from '@config/site';
-import { site } from '@config/site';
+import { site, whatsappShareUrl } from '@config/site';
 import { exercisesPath, localizePath } from '@i18n/paths';
 import { useTranslations } from '@i18n/ui';
 import BaseLayout from '@layouts/BaseLayout.astro';
@@ -53,7 +53,7 @@ const description = `${t('exercises.title')} — ${title}`;
  */
 const shareUrl = new URL(Astro.url.pathname, site.url).href;
 const shareText = `${title} — ${site.name}\n${shareUrl}`;
-const whatsappShare = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+const whatsappShare = whatsappShareUrl(shareText);
 ---
 
 <BaseLayout locale={locale} title={title} description={description} board>

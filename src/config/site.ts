@@ -346,6 +346,20 @@ export const site = {
         licenceUrl: 'https://openfontlicense.org/',
         shareAlike: false,
       },
+      /* The share sheet's QR codes. The library never reaches a browser — it
+         is installed transiently by `scripts/build-share-qr.mjs` and its
+         OUTPUT (two SVG files) is committed — but MIT asks for the notice to
+         travel with substantial portions, and generated output is credited
+         here rather than argued about. */
+      {
+        id: 'qrcode-generator',
+        work: 'qrcode-generator',
+        author: 'Kazuhiko Arase',
+        licence: 'MIT',
+        workUrl: 'https://github.com/kazuhikoarase/qrcode-generator',
+        licenceUrl: 'https://opensource.org/license/mit',
+        shareAlike: false,
+      },
     ] as const satisfies readonly Attribution[],
   },
 
@@ -394,6 +408,20 @@ const WHATSAPP_DEFAULT: Localized = {
 export function whatsappUrl(locale: Locale = DEFAULT_LOCALE, message?: string): string {
   const text = message ?? WHATSAPP_DEFAULT[locale];
   return `https://wa.me/${site.contact.whatsapp}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * An OUTBOUND share: `wa.me/?text=…` with NO recipient number. The reader's
+ * own WhatsApp opens with the text prefilled and chooses who receives it; we
+ * send nothing, store nothing, receive nothing (CLAUDE.md → "No in-app
+ * communication").
+ *
+ * ⚠️ NOT `whatsappUrl()`. That one addresses the CLUB's number, which is right
+ * for "contact us" and wrong for "send this to a friend" — a share sheet
+ * built on it would hand the club a message meant for somebody else.
+ */
+export function whatsappShareUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 export type Site = typeof site;

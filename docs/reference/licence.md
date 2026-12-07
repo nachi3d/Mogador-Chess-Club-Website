@@ -39,6 +39,7 @@ Standard notation is nobody's property. A PGN of a historical game and the fact 
 | **Stockfish 11** (`stockfish.js`) | **GPL-3.0** | same copyleft, no conflict — but it must be credited |
 | cburnett piece set | CC BY-SA 3.0 — by **Colin M.L. Burnett**, via Wikimedia Commons | attribution + share-alike |
 | chess.js | BSD-2-Clause | permissive |
+| qrcode-generator (Kazuhiko Arase) | MIT | **build-time only, never a dependency.** Installed with `--no-save` by `scripts/build-share-qr.mjs`; only its OUTPUT (two SVGs in `public/share/`) is committed. Credited anyway |
 | Preact, Astro | MIT | permissive |
 | Fraunces, Inter | SIL OFL 1.1 | permissive, attribution kept |
 

@@ -36,6 +36,23 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
   rows and merged learners in `docs/audits/points-audit-2026-12.md`. No
   clean-up (Seàn's decision).
 
+### Added — share the site
+
+- **A share sheet**: a QR code of the home page, the address, a copy button,
+  the device's own share sheet where one exists, and WhatsApp. It sits in the
+  footer of every page and on `/club/`. It shares the **home page in the
+  reader's language**, never the current page, and nothing about the account.
+- The QR codes are **generated at build time and committed** as SVG
+  (`scripts/build-share-qr.mjs`, with `qrcode-generator` (MIT) installed
+  transiently). No runtime library, no third-party request, nothing in
+  `package.json`. The build fails if they no longer match `site.url`.
+- `share.spec.ts` decodes a screenshot of the painted code in all four themes,
+  in both modes. **It caught a real defect on its first run**: the rounded
+  corner removed the quiet zone in three dark modes.
+- `whatsappShareUrl()`: an outbound share with no recipient. `whatsappUrl()`
+  addresses the club's number and was the wrong tool for a share. Trap and
+  exercise pages now use it too, with identical output.
+
 ### Changed — rules (Seàn's decisions, 2026-12-07)
 
 - ⚠️ **Signing out now empties the device**, once the work is confirmed in the

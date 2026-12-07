@@ -1086,6 +1086,20 @@ will actually do it.
 - [ ] As a prof, `/admin/eleve/`: "exercices résolus" counts real exercises
       only — never more than the number of exercises on the site
 
+### v0.34.0 — share the site
+
+- [ ] Footer of any page, phone and desktop: "Partager le site" opens a sheet
+      with a QR code, the address, Copier, WhatsApp
+- [ ] ⚠️ **Scan the code with a real phone camera**, in a DARK theme as well as
+      a light one. It opens `https://mogadorchess.nachi3dlabs.com/` (or `/en/`
+      from an English page), never the page you were on
+- [ ] Copier: paste somewhere, it is the home address. "Adresse copiée." shows
+- [ ] On a phone, "Partager…" opens the phone's own share sheet. On a desktop
+      browser without one, the button is not there at all
+- [ ] WhatsApp opens with the message prefilled and **no contact chosen**
+- [ ] `/club/`: the "Faire connaître le club" card opens the same sheet
+- [ ] Escape, the ✕, and a tap outside the sheet all close it
+
 ### The sweep, before a release run
 
 `npm run demo` clears stale preview servers **and** orphaned test browsers. The
