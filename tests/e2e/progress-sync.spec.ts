@@ -353,51 +353,276 @@ test.describe('v2-S3 — progress sync', () => {
     expect(empty, 'the queue drained once it had been pushed').toBe(0);
   });
 
-  /* ═══ Signing out keeps the work ══════════════════════════════════════ */
+  /**
+   * Seed the store ONCE, on the first document of the test only.
+   *
+   * ⚠️ `seedLocal` re-seeds on EVERY navigation (it is an init script), which
+   * is right for a merge read once and wrong for anything asserted across a
+   * reload or a second visit — the second import would run against the seed
+   * again rather than against what the first one wrote. A sessionStorage mark
+   * survives navigations within the tab and stops the second write.
+   */
+  async function seedOnce(page: Page, entries: Record<string, unknown>) {
+    await page.addInitScript((pairs) => {
+      try {
+        if (window.sessionStorage.getItem('e2e:seeded')) return;
+        window.sessionStorage.setItem('e2e:seeded', '1');
+        for (const [key, value] of Object.entries(pairs as Record<string, unknown>)) {
+          window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+        }
+      } catch {
+        /* nothing to do */
+      }
+    }, entries);
+  }
 
-  test('signing out does NOT delete local progress', async ({ page }) => {
+  const gameRows = async (childId: string) => {
+    const { data } = await adminClient().from('game_results').select('id, level, outcome').eq('child_id', childId);
+    return data ?? [];
+  };
+  const progressRows = async (childId: string) => {
+    const { data } = await adminClient().from('exercise_progress').select('exercise_slug').eq('child_id', childId);
+    return (data ?? []).map((r) => String(r['exercise_slug'])).sort();
+  };
+
+  /** Re-enter /compte/ and wait for its import to have run again. */
+  async function reimport(page: Page) {
+    await page.goto('/compte/');
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+  }
+
+  /* ═══ The audit, bug 2 — games already in the cloud ═══════════════════ */
+
+  /**
+   * ⚠️ A GAME PLAYED SIGNED IN ALREADY HAS ITS ROW, AND THE IMPORT MUST NOT
+   * MAKE A SECOND ONE. Until v0.34.0 every import turned the device's game
+   * counters wholesale into `legacy:` ids, so a signed-in win came back as a
+   * duplicate on each `/compte/` visit, without end — one win at Avancé read
+   * 80 points after the first visit. The idempotency test above never saw it
+   * because its seed had no game that already had a row.
+   *
+   * The device state is exactly what `recordGame()` writes for a signed-in
+   * game: the counter moves, the guest record does not.
+   */
+  test('a game played signed in is never re-created by the import', async ({ page }) => {
+    const email = e2eEmail('phantom-games');
+    const user = await createConfirmedUser({ email, displayName: 'Ilyas' });
+    created.push(user.id);
+    const childId = await childOf(user.id);
+
+    await adminClient().from('game_results').insert([
+      { child_id: childId, id: 'e2e-signed-in-1', level: 'avance', outcome: 'win' },
+    ]);
+    await seedOnce(page, {
+      [AUTH_FLAG]: '1',
+      [PROGRESS_KEY]: {
+        exercises: {},
+        games: { avance: { wins: 1, draws: 0, losses: 0 } },
+        guest: { batch: '', games: {} },
+        owner: null,
+        announced: [],
+        log: [],
+      },
+    });
+    await signIn(page, email);
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+
+    expect((await gameRows(childId)).length, 'the import duplicated a game the cloud already had').toBe(1);
+    expect((await readLocal(page)).games.avance.wins).toBe(1);
+
+    /* A second signed-in game, then two more visits: still one row per game. */
+    await adminClient().from('game_results').insert([
+      { child_id: childId, id: 'e2e-signed-in-2', level: 'avance', outcome: 'loss' },
+    ]);
+    await page.evaluate((key) => {
+      const s = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+      s.games.avance.losses = (s.games.avance.losses ?? 0) + 1;
+      window.localStorage.setItem(key, JSON.stringify(s));
+    }, PROGRESS_KEY);
+    await reimport(page);
+    await reimport(page);
+
+    expect((await gameRows(childId)).length, 'each /compte/ visit added phantom rows').toBe(2);
+    const local = await readLocal(page);
+    expect(local.games.avance, 'the counters drifted from the rows').toEqual({ wins: 1, draws: 0, losses: 1 });
+  });
+
+  /** And a GUEST game is carried up exactly once, however often /compte/ is opened. */
+  test('a guest game is carried up once, and only once', async ({ page }) => {
+    const email = e2eEmail('guest-games');
+    const user = await createConfirmedUser({ email, displayName: 'Rim' });
+    created.push(user.id);
+
+    await seedOnce(page, {
+      [AUTH_FLAG]: '1',
+      [PROGRESS_KEY]: {
+        exercises: {},
+        games: { intermediaire: { wins: 1, draws: 1, losses: 0 } },
+        guest: { batch: 'e2ebatch', games: { intermediaire: { wins: 1, draws: 1, losses: 0 } } },
+        owner: null,
+        announced: [],
+        log: [],
+      },
+    });
+    await signIn(page, email);
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+    const childId = await childOf(user.id, false);
+    await reimport(page);
+
+    expect((await gameRows(childId)).length).toBe(2);
+    const local = await readLocal(page);
+    expect(local.games.intermediaire).toEqual({ wins: 1, draws: 1, losses: 0 });
+    expect(local.guest.games, 'the guest games were not cleared once uploaded').toEqual({});
+  });
+
+  /* ═══ The audit, bug 1 — one device, several learners ════════════════════ */
+
+  /**
+   * ⚠️ A SIBLING NEVER INHERITS THE OTHER'S WORK. The store on a family tablet
+   * belongs to whoever played last; until v0.34.0 the import merged it into
+   * whoever was chosen next, in the cloud too. Now it is HELD for its owner,
+   * the chosen child's own copy is loaded, and the held store comes back —
+   * with work the cloud never saw — when its owner is chosen again.
+   */
+  test('choosing a sibling holds the other one\'s work and never merges it', async ({ page }) => {
+    const email = e2eEmail('siblings');
+    const user = await createConfirmedUser({ email, displayName: 'Parent' });
+    created.push(user.id);
+    const { data: kids } = await adminClient()
+      .from('child_profiles')
+      .insert([
+        { account_id: user.id, display_name: 'Aya' },
+        { account_id: user.id, display_name: 'Badr' },
+      ])
+      .select('id, display_name');
+    const aya = String(kids!.find((k) => k['display_name'] === 'Aya')!['id']);
+    const badr = String(kids!.find((k) => k['display_name'] === 'Badr')!['id']);
+
+    await adminClient().from('exercise_progress').insert([
+      { child_id: aya, exercise_slug: 'mat-du-couloir', kind: 'exercise', solved: true, attempts: 0, hint_used: false, solved_at: '2026-01-01T00:00:00Z' },
+    ]);
+
+    /* The tablet holds Aya's store — including a step the cloud never got —
+       and this device now has Badr chosen. */
+    await seedOnce(page, {
+      [AUTH_FLAG]: '1',
+      'mcc:child:v1': { chosen: { [user.id]: { id: badr, name: 'Badr', isSelf: false } } },
+      [PROGRESS_KEY]: {
+        exercises: {
+          'mat-du-couloir': solved('2026-01-01T00:00:00.000Z'),
+          'tutorial:la-tour': solved('2026-01-02T00:00:00.000Z'),
+        },
+        games: {},
+        guest: { batch: '', games: {} },
+        owner: aya,
+        announced: [],
+        log: [],
+      },
+    });
+    await signIn(page, email);
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+
+    expect(await progressRows(badr), 'Aya\'s work reached Badr in the cloud').toEqual([]);
+    const local = await readLocal(page);
+    expect(local.owner).toBe(badr);
+    expect(Object.keys(local.exercises), 'Aya\'s work is on Badr\'s screen').toEqual([]);
+    const held = await page.evaluate(() => Object.keys(JSON.parse(window.localStorage.getItem('mcc:progress-held:v1') ?? '{}')));
+    expect(held, 'Aya\'s store was not held for her').toContain(aya);
+
+    /* Back to Aya on "Qui joue ?": her held work returns, and reaches HER rows. */
+    await page.locator(`.child-choice[data-child-id="${aya}"]`).click();
+    await expect
+      .poll(async () => (await readLocal(page)).owner, { timeout: 20_000 })
+      .toBe(aya);
+    await expect
+      .poll(async () => progressRows(aya), { timeout: 20_000 })
+      .toEqual(['mat-du-couloir', 'tutorial:la-tour']);
+    expect(await progressRows(badr)).toEqual([]);
+  });
+
+  /* ═══ Signing out — the device goes back to a guest, once the work is safe ═══ */
+
+  /**
+   * ⚠️ REWRITTEN IN v0.34.0 — the rule moved (Seàn, 2026-12-07). This test
+   * used to assert that signing out KEPT the local progress, and that is
+   * exactly what let the next student on a club tablet inherit it. Sign-out
+   * now hands back an EMPTY guest store — but only once the upload is
+   * confirmed. The work is in the cloud before the device forgets it.
+   */
+  test('signing out empties the device once the work is confirmed in the cloud', async ({ page }) => {
     const email = e2eEmail('signout');
     const user = await createConfirmedUser({ email, displayName: 'Leïla' });
     created.push(user.id);
 
-    await seedLocal(page, {
-      exercises: { 'mat-du-couloir': solved('2026-01-01T10:00:00.000Z') },
-      games: {},
-      announced: [],
+    await seedOnce(page, {
+      [AUTH_FLAG]: '1',
+      [PROGRESS_KEY]: { exercises: { 'mat-du-couloir': solved('2026-01-01T10:00:00.000Z') }, games: {}, announced: [] },
     });
     await signIn(page, email);
-    await expect(page.getByTestId('sync-import')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
 
     await page.getByTestId('account-signout').click();
     await page.waitForURL(atSignedOutLanding, { timeout: 20_000 });
-    /**
-     * ⚠️ SETTLE THE SIGN-OUT'S OWN NAVIGATION BEFORE STARTING ANOTHER ONE.
-     *
-     * `signOut()` ends in `window.location.assign('/')` — a full document load,
-     * deliberately, so the header re-reads a cleared flag. `waitForURL` resolves
-     * as soon as the URL MATCHES, which is before that load has finished; the
-     * `page.goto()` further down then supersedes a navigation still in flight
-     * and the engine aborts it. WebKit says so in as many words:
-     *
-     *     Navigation to "http://localhost:4321/progres/" is interrupted by
-     *     another navigation to "http://localhost:4321/"
-     *
-     * Firefox calls the same thing `NS_BINDING_ABORTED`. Chromium tolerates it
-     * silently, which is exactly why this sat here undetected: `progress-sync`
-     * is auth-gated, so it skipped in every accounts-OFF matrix, and until
-     * v0.14.0 that was the only shape the matrix ever ran. The first ON matrix
-     * failed it on three projects out of five.
-     */
+    /* Settle the sign-out's own full-document navigation first — see the
+       WebKit/Firefox note in git history for this test. */
     await page.waitForLoadState('load');
 
+    expect(await progressRows(await childOf(user.id, false)), 'the work never reached the cloud').toEqual([
+      'mat-du-couloir',
+    ]);
     const local = await readLocal(page);
-    expect(
-      local.exercises?.['mat-du-couloir']?.solved,
-      'the student keeps working as a guest, with their work',
-    ).toBe(true);
+    expect(Object.keys(local.exercises ?? {}), 'the device kept the last student\'s work').toEqual([]);
+    expect(local.owner ?? null).toBeNull();
 
-    /* And the site still shows it. */
     await page.goto('/progres/');
-    await expect(page.locator('[data-score-points]').first()).not.toHaveText('0');
+    await expect(page.locator('[data-score-points]').first()).toHaveText('0');
+  });
+
+  /**
+   * ⚠️ AND WHEN THE UPLOAD CANNOT BE CONFIRMED, NOTHING IS LOST AND NOTHING
+   * LEAKS. The store is kept, tagged with its owner; the next account to sign
+   * in on the device does not receive one record of it.
+   */
+  test('a sign-out that cannot upload keeps the store, and the next account never gets it', async ({ page }) => {
+    const first = await createConfirmedUser({ email: e2eEmail('signout-offline-a'), displayName: 'Hamza' });
+    const second = await createConfirmedUser({ email: e2eEmail('signout-offline-b'), displayName: 'Salma' });
+    created.push(first.id, second.id);
+
+    await seedOnce(page, {
+      [AUTH_FLAG]: '1',
+      [PROGRESS_KEY]: { exercises: { 'mat-du-couloir': solved('2026-01-01T10:00:00.000Z') }, games: {}, announced: [] },
+    });
+    await signIn(page, first.email);
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+    const firstChild = await childOf(first.id, false);
+
+    /* Work the cloud has not seen, then the database becomes unreachable. */
+    await page.evaluate((key) => {
+      const s = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+      s.exercises['tutorial:la-dame'] = { solved: true, attempts: 0, hintUsed: false, solvedAt: '2026-01-03T00:00:00.000Z' };
+      window.localStorage.setItem(key, JSON.stringify(s));
+    }, PROGRESS_KEY);
+    await page.route('**/rest/v1/**', (route) => route.abort());
+    await page.getByTestId('account-signout').click();
+    await page.waitForURL(atSignedOutLanding, { timeout: 30_000 });
+    await page.waitForLoadState('load');
+    await page.unroute('**/rest/v1/**');
+
+    const kept = await readLocal(page);
+    expect(Object.keys(kept.exercises).sort(), 'unconfirmed work was thrown away').toEqual([
+      'mat-du-couloir',
+      'tutorial:la-dame',
+    ]);
+    expect(kept.owner, 'the kept store lost its owner tag').toBe(firstChild);
+
+    /* Somebody else signs in on the same device. */
+    await signIn(page, second.email);
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+    const secondChild = await childOf(second.id, false);
+
+    expect(await progressRows(secondChild), 'the last student\'s work leaked into the next account').toEqual([]);
+    const local = await readLocal(page);
+    expect(local.owner).toBe(secondChild);
+    expect(Object.keys(local.exercises)).toEqual([]);
   });
 });

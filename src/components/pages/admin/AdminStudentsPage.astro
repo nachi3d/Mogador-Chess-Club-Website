@@ -270,7 +270,8 @@ const COLUMNS = [
       return {
         id: child.id,
         name: child.displayName || 'Élève',
-        solved: Object.values(value?.exercises ?? {}).filter((e) => e.solved).length,
+        /* ⚠️ CATALOGUE EXERCISES ONLY — not solved rows. See `solvedExercises`. */
+        solved: ledger.solvedExercises,
         lessons: value?.lessons.size ?? 0,
         points: ledger.points,
         rankId: ledger.rank,

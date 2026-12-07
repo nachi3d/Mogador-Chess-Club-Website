@@ -26,6 +26,7 @@
  */
 
 import { getProfile, getSupabase } from '@lib/supabase';
+import { selectAll } from '@lib/paged';
 
 export type SessionStatus = 'draft' | 'published' | 'cancelled';
 export type AttendanceStatus = 'present' | 'absent' | 'excuse';
@@ -339,10 +340,16 @@ export async function listChildren(): Promise<AdminChild[]> {
  */
 export async function listProgress(): Promise<AdminProgressRow[]> {
   const supabase = await getSupabase();
-  const { data } = await supabase
-    .from('exercise_progress')
-    .select('child_id,exercise_slug,kind,solved,hint_used,attempts,solved_at');
-  return (data ?? []).map((row) => ({
+  /* ⚠️ PAGED — a bare select stops at the project's row cap. See `paged.ts`. */
+  const { data } = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase
+      .from('exercise_progress')
+      .select('child_id,exercise_slug,kind,solved,hint_used,attempts,solved_at')
+      .order('child_id')
+      .order('exercise_slug')
+      .range(from, to),
+  );
+  return data.map((row) => ({
     childId: String(row['child_id']),
     slug: String(row['exercise_slug']),
     kind: String(row['kind'] ?? 'exercise'),
@@ -355,8 +362,15 @@ export async function listProgress(): Promise<AdminProgressRow[]> {
 
 export async function listGames(): Promise<AdminGameRow[]> {
   const supabase = await getSupabase();
-  const { data } = await supabase.from('game_results').select('child_id,level,outcome');
-  return (data ?? []).map((row) => ({
+  const { data } = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase
+      .from('game_results')
+      .select('child_id,level,outcome')
+      .order('child_id')
+      .order('id')
+      .range(from, to),
+  );
+  return data.map((row) => ({
     childId: String(row['child_id']),
     level: String(row['level']),
     outcome: String(row['outcome']),
@@ -365,13 +379,16 @@ export async function listGames(): Promise<AdminGameRow[]> {
 
 export async function listAwards(childId?: string): Promise<AdminAward[]> {
   const supabase = await getSupabase();
-  let query = supabase
-    .from('point_awards')
-    .select('id,child_id,points,reason,awarded_at')
-    .order('awarded_at', { ascending: false });
-  if (childId) query = query.eq('child_id', childId);
-  const { data } = await query;
-  return (data ?? []).map((row) => ({
+  const { data } = await selectAll<Record<string, unknown>>((from, to) => {
+    let query = supabase
+      .from('point_awards')
+      .select('id,child_id,points,reason,awarded_at')
+      .order('awarded_at', { ascending: false })
+      .order('id');
+    if (childId) query = query.eq('child_id', childId);
+    return query.range(from, to);
+  });
+  return data.map((row) => ({
     id: String(row['id']),
     childId: String(row['child_id']),
     points: Number(row['points'] ?? 0),

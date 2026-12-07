@@ -435,6 +435,73 @@ and `src/lib/progress.ts`.
 one tablet each get their own first-sign-in merge; keying on the account would
 give the second one silently nothing.
 
+#### ⚠️ WHOSE STORE IS IT — the owner tag (v0.34.0, Critical Features 88–89)
+
+**Read when:** touching `progress.ts`, `progress-sync.ts`, the picker, or
+sign-out.
+
+The paragraph above was true about the bookmark and blind to what the merge
+*merged*. `mcc:progress:v1` is **one store per device**, and the merge folded
+it into whichever child was active. The points audit (2026-12-07) found three
+ways that crossed learners, all live:
+
+- **Siblings.** Picking Badr on "Qui joue ?" changed only where the sync wrote.
+  Aya's store stayed on screen under Badr's name, and the next `/compte/` visit
+  wrote it into Badr's rows, and later back into Aya's. Both drifted to the
+  union, in the cloud, where a prof reads it.
+- **A club tablet.** Sign-out kept the store (a spec pinned it: "signing out
+  does NOT delete local progress"). The next student to sign in inherited the
+  last one's whole record.
+- **The queue.** Entries carried no child, so an unflushed queue drained into
+  whoever signed in next.
+
+**The rule now.** `Progress.owner` is a child id, or `null` for a guest.
+`classifyStore()` in `progress-sync.ts` decides **own / guest / foreign**. Only
+own and guest stores merge. A foreign store is **held** under its owner in
+`mcc:progress-held:v1` (eight owners, oldest dropped), and the active child's
+own copy is loaded instead. A held store comes back only when its owner is
+active again, through `takeHeld()`. An untagged store from before this change
+is judged by the import bookmark: never imported here means a guest's,
+imported for this child means its own, imported only for others means foreign,
+held under `unknown` and **never merged anywhere**.
+
+Adoption happens on `/compte/`'s import, on the flush after a write, and on
+`CHILD_EVENT`. With an empty queue the flush checks `activeChild()`
+synchronously and makes no request.
+
+**Sign-out (Seàn, 2026-12-07)** calls `releaseDevice()`, which runs the merge
+and then the flush. Only when both are confirmed, and this learner's queue is
+empty, does the device become an **empty guest store**. Otherwise it is
+**kept, tagged**. If it had no owner (several children, picker never answered),
+it is tagged `account:<id>` and so are its queued entries, so it can never read
+as a guest's.
+
+⚠️ **The residual window, stated:** work done in the first moments of a page
+load after an account change, before the flush has adopted, is recorded
+against the store's old owner, and so held for them. It is never merged into a
+stranger; at worst it waits for its owner.
+
+#### ⚠️ ONLY GUEST GAMES BECOME NEW ROWS (Critical Feature 89)
+
+`gameEntriesFrom()` used to turn **every** game counter into
+`legacy:<level>:<outcome>:<n>` ids on every import. A game played signed in
+already had its row under a random id, so it came back as a `legacy:`
+duplicate, **on every `/compte/` visit, without end**. A Node harness on the
+old code measured one signed-in win as 2 rows after one visit and 7 after
+three, with 80 points instead of 40. Points cap at 2 wins per level, so the
+inflation is at most **+60** per child. Rows, draws and losses were unbounded.
+
+`Progress.guest` now counts games recorded with **no account signed in**, under
+a `batch` id. Only those are converted, as `guest:<batch>:…` (deterministic, so
+a lost clear is a no-op). They are cleared once the upload succeeds, and the
+counters are **rebuilt from the rows**, plus queued games not yet flushed. A
+store from before the field reads as `legacy: true` with its whole counter set,
+which is the old behaviour, honoured **only on a child's first import on that
+device**.
+
+Measuring what reached production: [`docs/audits/points-audit-2026-12.md`](../audits/points-audit-2026-12.md)
+(read-only SQL; no clean-up, Seàn's decision).
+
 ⚠️ **`child.ts` may not statically import `@lib/supabase`**, same rule as
 `progress-sync.ts` — one static import puts 207 KB of client into every page
 with a board, and `auth.spec.ts` asserts against the network log that a guest

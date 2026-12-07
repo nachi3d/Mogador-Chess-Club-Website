@@ -381,7 +381,7 @@ const t = useTranslations(locale);
     /* ⚠️ v2-S3 — through `progress.ts` ONLY. This page never touches the sync
        module or Supabase for progress: `progress.ts` is still the single
        reader, and it is the one that decides what the durable copy does. */
-    import { importFromCloud, startSync, syncState } from '@lib/progress';
+    import { importFromCloud, releaseDevice, startSync, syncState } from '@lib/progress';
 
     const root = document.querySelector('[data-testid="account"]') as HTMLElement | null;
     const signedOut = document.querySelector('[data-testid="account-signed-out"]') as HTMLElement | null;
@@ -592,6 +592,13 @@ const t = useTranslations(locale);
     });
 
     signOutBtn?.addEventListener('click', async () => {
+      /* ⚠️ THE DEVICE GOES BACK TO AN EMPTY GUEST STORE — BUT ONLY ONCE THE
+         WORK ON IT IS CONFIRMED IN THE CLOUD (Seàn, 2026-12-07). A club tablet
+         is shared; the next student must start from nothing, not from the last
+         one's record. If the upload cannot be confirmed the store is kept,
+         tagged with its owner, and is never merged into anybody else. */
+      signOutBtn.disabled = true;
+      await releaseDevice();
       await signOut();
       /* Full document load, not a client-side swap: it guarantees the header
          re-reads the (now cleared) flag from scratch. */

@@ -265,7 +265,8 @@ const rankLabels: Record<string, string> = {
 
     set('points', ledger.points);
     set('rank', rankLabels[ledger.rank] ?? ledger.rank);
-    set('solved', mine.filter((p) => p.solved).length);
+    /* ⚠️ CATALOGUE EXERCISES ONLY — not solved rows. See `solvedExercises`. */
+    set('solved', ledger.solvedExercises);
     set('lessons', lessons.size);
     set('jetons', jetons ? String(jetons.get(childId)?.balance ?? 0) : '—');
 

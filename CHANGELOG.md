@@ -11,6 +11,47 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Fixed — the points audit
+
+- **One learner's progress was merged into another's.** The sign-in merge folded
+  the device's single store into whichever child was active. Siblings switching
+  on "Qui joue ?", and students signing in one after another on a club tablet,
+  received each other's work, in the cloud too, where a prof reads it. The store
+  now carries an **owner**; anybody else's is **held** for them and never
+  merged, and queued writes carry their child. (Critical Feature 88.)
+- **Signed-in games were counted again on every `/compte/` visit.** The merge
+  turned every game counter into `legacy:` rows, duplicating games that already
+  had one. A single win at Avancé read 80 points after the first visit; rows,
+  draws and losses grew without end. Only games played **with no account
+  signed in** are converted now, once. (Critical Feature 89.)
+- **Prof and family totals were computed from at most 1000 rows.** PostgREST
+  caps a bare select, silently and in no order; past about a dozen active
+  students the class list, a student's page and the family cards read a
+  truncated set. Every such read is paged (`src/lib/paged.ts`). (Critical
+  Feature 90.)
+- **"N exercices résolus" counted rows, not exercises**: tutorial steps, every
+  lesson board, and slugs cut from the site, 73–76 against 40. It now counts
+  catalogue exercises on every staff and family surface.
+- **Measuring what already reached production:** read-only SQL for phantom game
+  rows and merged learners in `docs/audits/points-audit-2026-12.md`. No
+  clean-up (Seàn's decision).
+
+### Changed — rules (Seàn's decisions, 2026-12-07)
+
+- ⚠️ **Signing out now empties the device**, once the work is confirmed in the
+  cloud. If the upload cannot be confirmed the store is kept, tagged with its
+  owner, and never merged into anybody else. The spec that asserted "signing
+  out does NOT delete local progress" is rewritten to say this.
+- **A hint opened on an exercise already solved costs nothing.** It can only
+  raise totals. **It restores nothing already recorded**: a stored `hintUsed`
+  has no timestamp, so a post-solve hint cannot be told apart from a
+  pre-solve one. From now on it protects up to the whole hint discount: 582
+  points across the site (1455 at full marks against 873 with every hint).
+- ⚠️ **RULE CHANGE THAT CAN REMOVE A BADGE: "Dix exercices résolus" counts
+  catalogue exercises only.** Ten of the thirteen tutorial steps used to earn it
+  before any exercise was opened. A reader with fewer than ten real exercises
+  solved **loses the badge**. No points or rank move with it.
+
 ## [0.33.0] — 2026-10-09
 
 ### Added

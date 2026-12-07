@@ -138,6 +138,45 @@ off the build.
 - ⚠️ **Demotion.** A reader between 450 and 789 drops from Tour to Fou; one
   between 740 and 1379 from Dame to Tour or Fou. Every record is intact.
 
+### The points audit (v0.34.0, 2026-12-07)
+
+**Read when:** changing an award, a hint rule, an achievement condition, or any
+surface that prints a total or an "exercices résolus" count.
+
+**Measured off the build, not the docs:** learning ceiling **1455**
+(65 basics + 180 lessons + 1210 exercises), **1575** with games. That is the
+figure in `points.ts`; Dame (1380) is still below the learning ceiling. The FR
+and EN catalogues hold the same 73 progress keys.
+
+**What agreed:** `/progres/`, `/moi/` and the home dashboard read one resolver;
+admin and family read `computeLedger()`; the spec pins the two equal. Re-solves
+and retries score once. Jetons stay out of points. The three cut exercises
+score nothing.
+
+**Two rule changes, both Seàn's call:**
+
+- ⚠️ **A hint opened on a board ALREADY SOLVED costs nothing.** The hint button
+  stays live after a solve, and opening it, out of curiosity on a revisit, used
+  to cut an award already earned (p − h: 2 on a tutorial step, 4 on a lesson,
+  6–18 on an exercise), silently, on the next page. `recordHintUsed()` now
+  records nothing for a solved key. Per KEY: on a lesson, a hint on a board
+  still open costs as before. **It can only raise totals, and it raises
+  nobody's today**: a `hintUsed` already stored carries no timestamp, so a
+  post-solve hint cannot be told from a pre-solve one and none is reversed. The
+  most it protects from now on is the whole hint discount, **582 points**
+  (1455 at full marks − 873 with every hint).
+- ⚠️ **"Dix exercices résolus" counts catalogue EXERCISES only** (condition
+  `{ kind: 'solved', n: 10, s: 'exercises' }`). Counting every entry let ten of
+  the thirteen tutorial steps earn it before an exercise was opened. **It can
+  remove the badge** from a reader with fewer than ten real exercises. Being
+  derived, it is simply no longer earned, and nothing announces the loss.
+
+**And one display fix that moves no total:** "N exercices résolus" on the prof
+pages, the class dashboard and the family cards counted solved ROWS: tutorial
+steps, every lesson board, cut slugs. A student who had done everything read
+73–76 against 40 exercises. All of them now read
+`computeLedger().solvedExercises`.
+
 ### ⚠️ NO DAILY STREAK. NOT NOW, NOT LATER.
 
 **The club meets weekly.** A consecutive-day streak would break every week by
