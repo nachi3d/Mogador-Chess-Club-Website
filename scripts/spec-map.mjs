@@ -226,6 +226,26 @@ export const SPEC_MAP = [
      equal. A change to the summation that only ran one of them would prove
      nothing about the thing the split exists to protect. */
   [/^src\/lib\/ledger\./, ['admin.spec.ts', 'progression.spec.ts', 'shop-ui.spec.ts']],
+  /* v0.34.0 points audit — the readers a PROF and a PARENT see. The row-cap
+     pager, the admin list readers, and the surfaces printing a total or an
+     "exercices résolus" count all reach the spec that seeds past the cap.
+     `progress.ts` and the account page reach the sync suite because the
+     device store's owner tag, guest-game count and sign-out release live there. */
+  [
+    /^src\/(lib\/(ledger|paged|admin)\.|components\/(account\/FamilySection|pages\/admin\/Admin(Student|Students|Dashboard)Page)\.)/,
+    ['points-integrity.spec.ts'],
+  ],
+  [/^src\/lib\/progress\./, ['progress-sync.spec.ts']],
+  [/^src\/components\/pages\/AccountPage\./, ['progress-sync.spec.ts']],
+  /* The offline sync check proves the logic; this spec proves it in a browser
+     against real PostgREST and RLS. Both, whenever either half moves. */
+  [/^(tests\/sync\/|scripts\/check-sync\.|src\/lib\/(child|paged)\.)/, ['progress-sync.spec.ts']],
+  /* The share sheet: the dialog, its triggers, the committed codes, the
+     generator, and the two places a trigger sits. */
+  [
+    /^(src\/components\/share\/|src\/data\/share-qr\.json|public\/share\/|scripts\/build-share-qr\.|tests\/e2e\/helpers\/qr\.|src\/components\/Footer\.|src\/components\/pages\/ClubPage\.)/,
+    ['share.spec.ts'],
+  ],
   [
     /^src\/lib\/admin\./,
     [
@@ -312,7 +332,7 @@ export const SPEC_MAP = [
     /^(src\/config\/fixtures\.|src\/content\/traps\/fixture-)/,
     ['video.spec.ts', 'index-cards.spec.ts', 'lessons.spec.ts', 'smoke.spec.ts'],
   ],
-  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts']],
+  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'progress-sync.spec.ts']],
   [/^src\/components\/pages\/(Cours|Exercices|Pieges|TutorialIndex)Page\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'resume.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/pages\/ExercicesPage\./, ['exercise-filters.spec.ts']],
   /* Both consume the fixture predicates â€” the index draws the cards and the hub

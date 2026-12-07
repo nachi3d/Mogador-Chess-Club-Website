@@ -1,0 +1,17 @@
+{
+  "origin": "https://mogadorchess.nachi3dlabs.com",
+  "level": "M",
+  "quiet": 4,
+  "codes": {
+    "fr": {
+      "url": "https://mogadorchess.nachi3dlabs.com/",
+      "file": "/share/qr-fr.svg",
+      "modules": 29
+    },
+    "en": {
+      "url": "https://mogadorchess.nachi3dlabs.com/en/",
+      "file": "/share/qr-en.svg",
+      "modules": 29
+    }
+  }
+}

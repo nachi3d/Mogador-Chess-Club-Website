@@ -379,6 +379,39 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     **by award id, forward only** — never a browser timestamp (ms vs µs leaves
     it unread for ever). Staff get no exemption. See
     [`docs/reference/supabase.md`](./docs/reference/supabase.md) → "The award notice".
+88. **The device's progress store has an OWNER, and is merged only into that
+    child — or from a guest.** `Progress.owner` is a child id, `null` for a
+    guest. Anybody else's store is HELD (`mcc:progress-held:v1`), never merged,
+    and returns only to its owner. Queue entries carry their child too.
+    ⚠️ **A held store leaves the device only once READ BACK** — a sibling's
+    queued work is uploaded, its rows re-read, and every record found there.
+    "Nothing queued" is NOT proof; another account's store is never released.
+    ⚠️ **Sign-out empties the device ONLY after the upload is confirmed**
+    (`releaseDevice()`); otherwise the store is kept, tagged, and still never
+    merged into anybody else. See supabase.md → "Whose store is it".
+89. **Only GUEST games become new cloud rows.** `Progress.guest` counts games
+    played with no account; a signed-in game already has its row. Converting the
+    whole counter set at every import is the phantom-row bug (v0.34.0).
+90. **A read that a total or a count depends on is PAGED** — `selectAll()` in
+    `src/lib/paged.ts`, ordered on a unique key. A bare `.select()` stops at
+    PostgREST's `max_rows` silently, in no order.
+91. **The share sheet shares the HOME page in the reader's locale — never the
+    current page, nothing about the account — from a COMMITTED SVG.** No
+    runtime QR library; the build fails if `src/data/share-qr.json` disagrees
+    with `site.url`. ⚠️ **Never round, filter or dim the code** — a 14px
+    radius ate the quiet zone in dark mode. See
+    [`ui-navigation.md`](./docs/reference/ui-navigation.md) → "The share sheet".
+92. **The sync LOGIC is proved with no network: `node scripts/check-sync.mjs`,
+    a step of `npm run build`.** Real `src/lib/` against an in-memory fake
+    (row cap + write RLS), one process per scenario, a hang is a FAILURE. Every
+    scenario was watched to fail. A sync change adds a scenario in the same
+    commit; the e2e specs still prove it against real PostgREST.
+93. ⚠️ **`flush()` YIELDS BEFORE ITS FIRST LINE, and a call made during a flush
+    gets ONE follow-up — never absorbed.** An async body that finishes
+    synchronously ran its `finally` before `flushing` was assigned, and every
+    later flush on the page was swallowed. Both pinned in `tests/sync/`.
+94. **A failed read never empties a mirror.** `readAwards()` returns NULL on
+    error, never `[]` — mirroring `[]` erased a student's jetons from screen.
 
 ---
 
@@ -770,6 +803,11 @@ Ranks are **Pion → Cavalier → Fou → Tour → Dame**.
   work is untouched**, because points are DERIVED (Critical Feature 33).
   ⚠️ **Say so in the CHANGELOG when it happens** — a rank that moves without
   explanation is the part a student notices.
+- ⚠️ **A HINT OPENED ON A BOARD ALREADY SOLVED COSTS NOTHING** (v0.34.0, Seàn's
+  call) — `recordHintUsed()` records nothing for a solved key. ⚠️ **"N
+  exercices résolus" and "Dix exercices résolus" count CATALOGUE EXERCISES**
+  (`computeLedger().solvedExercises`), never solved rows — rows include
+  tutorial steps, every lesson board and slugs since cut.
 - ⚠️ **When accounts land, the balance must be computed SERVER-SIDE.** No endpoint
   may take a total, a rank or an achievement list as input. The client may send
   *what it solved*; the server decides what that is worth. Nothing in `points.ts`
@@ -1482,6 +1520,14 @@ everything else is in the reference.
 **➡️ The `.invalid` reasoning, the `auth.users` write, the normaliser, the
 throttle and the reset flow in full:
 [`docs/reference/supabase.md`](./docs/reference/supabase.md).**
+
+### ⚠️ A PAUSED TEST PROJECT IS THE ENVIRONMENT — and it is kept awake
+
+`keep-test-awake.yml` reads the test project twice a week (from `main` only).
+**A red run there means the project is paused: restore it in the Supabase
+dashboard before blaming a gate.** Signature: the test host does not resolve,
+or answers 521 while REST answers 401. See
+[`docs/reference/testing.md`](./docs/reference/testing.md).
 
 ### ⚠️ Symptoms that are the ENVIRONMENT, not the application
 

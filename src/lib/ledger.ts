@@ -85,8 +85,18 @@ export interface LedgerInput {
 export interface LedgerResult {
   readonly points: number;
   readonly sources: Readonly<Record<LedgerSource, number>>;
-  /** Catalogue entries fully solved — what "10 exercises" counts. */
+  /** Catalogue entries fully solved, of every kind. */
   readonly solvedEntries: number;
+  /**
+   * STANDALONE EXERCISES solved — catalogue entries of source `exercises`.
+   *
+   * ⚠️ THE ONLY NUMBER THAT MAY BE PRINTED AS "N exercices résolus", and what
+   * "Dix exercices résolus" counts (v0.34.0). Counting solved ROWS instead —
+   * what the prof and family cards did — counted tutorial steps, every board
+   * of every lesson, and slugs since cut from the site: 73–76 for a student
+   * who had done everything, against 40 exercises.
+   */
+  readonly solvedExercises: number;
   /** True when any completed entry ends in checkmate. */
   readonly mate: boolean;
   readonly rank: string;
@@ -125,6 +135,7 @@ export function computeLedger(
   const hinted = (key: string) => input.exercises[key]?.hintUsed === true;
 
   let solvedEntries = 0;
+  let solvedExercises = 0;
   let mate = false;
 
   for (const entry of catalogue.entries) {
@@ -136,6 +147,7 @@ export function computeLedger(
     }
     if (!all) continue;
     solvedEntries += 1;
+    if (entry.s === 'exercises') solvedExercises += 1;
     if (entry.m) mate = true;
     sources[entry.s] += usedHint ? entry.h : entry.p;
   }
@@ -160,6 +172,7 @@ export function computeLedger(
     points,
     sources,
     solvedEntries,
+    solvedExercises,
     mate,
     rank: rank.id,
     next: next ? next.id : null,

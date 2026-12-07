@@ -2248,3 +2248,76 @@ supplying a second `.env.test` that differed only in `E2E_EMAIL_DOMAIN`:
 backdated through the admin API, so the "older than an hour, any scope" branch
 for users is verified by reading only. It uses the same age guard as the
 session sweep, which was exercised.
+
+## The offline sync check — `scripts/check-sync.mjs` (v0.34.0)
+
+**Read when:** changing `src/lib/progress.ts`, `progress-sync.ts`, `child.ts`
+or `paged.ts`; or when the test Supabase project is unreachable and you need
+to know whether the sync logic is sound anyway.
+
+- **What it is.** `tests/sync/scenarios.ts` runs the REAL libraries, bundled by
+  esbuild (Astro's own copy, via the lockfile), with `@lib/supabase` aliased
+  to `tests/sync/fake-supabase.ts`. The fake imitates the two things the sync
+  bugs depended on: PostgREST's silent 1000-row cap, and RLS refusing a WRITE
+  that names a child the signed-in account does not own. Reads are NOT
+  ownership-filtered (the `paging` scenario reads as staff).
+- **Each scenario is its own Node process**, because the libraries keep
+  module state (the active child, the in-flight flush, the bound store).
+- **A scenario that does not finish in 30 s FAILS.** A promise that never
+  settles is the exact shape of the sign-out hang below, and a runner that
+  waited for ever would have hidden it.
+- **It is a build step**, after `check-contrast`, so Cloudflare, `npm run
+  quick`, `test:branch` and every CI job run it, in about five seconds.
+- **Every scenario was watched to fail.** The first nine against v0.33.0; the
+  rest by mutating the guard each one defends. Two guards are defended twice —
+  `held-kept-foreign-account` survives removing the sibling check alone,
+  because the fake's RLS refuses the upload too; it fails only with both
+  removed. That is recorded rather than "fixed": two independent guards is the
+  design.
+- **It does not replace `progress-sync.spec.ts`.** It found the stale-flush bug
+  only after the e2e spec, running against real Supabase, showed its symptom.
+  The e2e spec proves the browser and the database; this proves the logic
+  without either, which is the half that must not depend on a free-tier
+  project being awake.
+
+### The two flush bugs it pins
+
+1. **The idle flush that swallowed every later flush (pre-existing).** An
+   `async` IIFE runs synchronously up to its first `await`. A flush with
+   nothing to do reached none, so its `finally { flushing = null }` ran BEFORE
+   `flushing = (async …)()` assigned — which then stored a finished promise
+   nobody cleared. Every later `flush()` on that page returned it: writes sat
+   in the queue until the next page load. Fixed by `await Promise.resolve()`
+   as the body's first line. Scenario: `flush-after-idle-flush`.
+2. **The choice absorbed by a flush in flight.** A call during a flush joined
+   it, but the flush had read its inputs before the call's reason (a child
+   chosen on "Qui joue ?") existed. The e2e sibling spec failed on its FIRST
+   run against real Supabase: owner stayed Badr after the click on Aya. Now a
+   call during a flush gets ONE shared follow-up. Scenario:
+   `switch-during-flush`.
+   ⚠️ **The two interact.** With the follow-up and the stale promise together,
+   each follow-up scheduled another, for ever — sign-out hung (two e2e specs
+   timed out on the navigation) and the offline scenario ran out of heap.
+
+## The keep-awake workflow — `.github/workflows/keep-test-awake.yml`
+
+**Read when:** the gate fails in every accounts-ON job at once, or the test
+host does not resolve.
+
+- A paused test project blocked the gate **four times**. Supabase pauses a free
+  project after 7 days with no database activity, and only the gate touched it.
+- The workflow makes ONE anon read of `sessions` (`scripts/keep-test-awake.mjs`)
+  on **Monday and Thursday**. Asked for weekly; tightened because a weekly
+  schedule sits exactly on the 7-day threshold and GitHub starts scheduled runs
+  late.
+- It **refuses production** by ref, needs no service role, prints no secret.
+- ⚠️ **It runs from `main` only** (GitHub's rule for schedules), and GitHub
+  **disables schedules in a public repo after 60 days without a commit** — it
+  mails the owner; re-enable it from the Actions tab.
+- ⚠️ **A paused project does not wake on a read.** The job goes red and GitHub
+  mails the failure: restore the project from the dashboard.
+- **Signatures of a paused or waking project:** the host does not resolve
+  (`ENOTFOUND`); then, for a few minutes after a restore, `/auth/v1/health`
+  answers Cloudflare **521** while `/rest/v1/` already answers 401. A build in
+  that window fails in `fetch-agenda` with a Cloudflare error page in its log.
+  Wait for auth to answer 200 before re-running anything.

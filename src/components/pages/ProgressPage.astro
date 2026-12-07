@@ -567,13 +567,16 @@ function achievementLabel(id: string): string {
   import {
     activeWeeks,
     awards,
+    AWARDS_EVENT,
     currentWeek,
     gameLog,
     GAME_LOG_MAX,
+    refreshAwards,
     startSync,
     syncState,
     SYNC_EVENT,
   } from '@lib/progress';
+  import { refreshScore } from '@lib/score';
 
   /**
    * The weekly habit mark.
@@ -725,9 +728,11 @@ function achievementLabel(id: string): string {
    * next to a student's points would be worse than printing nothing.
    */
   const list = document.querySelector('[data-award-list]') as HTMLElement | null;
-  if (list) {
+  function drawAwards() {
+    if (!list) return;
     const pattern = list.dataset.onPattern ?? '';
     const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
+    list.replaceChildren();
     for (const award of awards()) {
       const row = document.createElement('li');
       row.className = 'progress-row award-row';
@@ -761,6 +766,19 @@ function achievementLabel(id: string): string {
       list.appendChild(row);
     }
   }
+  drawAwards();
+
+  /* ⚠️ THE JETONS ARE REFRESHED HERE, NOT ONLY ON /compte/ (v0.34.0). They
+     used to move only when the account page ran the full merge, so a student
+     given jetons in class opened this page and saw last week's number. A
+     signed-in reader's mirror is re-read now; when it changed, the list is
+     redrawn and the resolver recomputes the subtotal and the block's
+     visibility. A guest has no flag and pays nothing — no module, no request. */
+  window.addEventListener(AWARDS_EVENT, () => {
+    drawAwards();
+    refreshScore();
+  });
+  void refreshAwards();
 
   const el = document.querySelector('[data-testid="progress-sync-state"]') as HTMLElement | null;
   const root = document.querySelector('[data-progress-root]') as HTMLElement | null;

@@ -214,7 +214,10 @@ function buildAchievements(
 ): Achievement[] {
   const achievements: Achievement[] = [
     { id: 'first-mate', condition: { kind: 'mate' } },
-    { id: 'ten-exercises', condition: { kind: 'solved', n: TEN_EXERCISES } },
+    /* ⚠️ EXERCISES ONLY (v0.34.0, Seàn's call). Counting every entry let ten of
+       the thirteen tutorial steps earn "Dix exercices résolus" before a single
+       exercise was opened. It can REMOVE the badge from a reader who held it. */
+    { id: 'ten-exercises', condition: { kind: 'solved', n: TEN_EXERCISES, s: 'exercises' } },
     { id: 'streak-five', condition: { kind: 'streak', n: STREAK_ACHIEVEMENT } },
     { id: 'first-win-debutant', condition: { kind: 'wins', level: 'debutant' } },
     { id: 'first-win-intermediaire', condition: { kind: 'wins', level: 'intermediaire' } },

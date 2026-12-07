@@ -1055,13 +1055,62 @@ will actually do it.
       month's work, stop — that is the failure that looks like success
 - [ ] Sign in on a SECOND device with no history. Everything arrives
 - [ ] Do one exercise on each device, then reload both. Both have both
-- [ ] **Sign out.** Your progress is still there and still works — you are a
-      guest again, with your work
+- [ ] ⚠️ **Sign out — the rule changed in v0.34.0.** With wifi on, the device
+      goes back to an EMPTY guest: `/progres/` reads 0. Sign back in and
+      everything returns from the cloud. **This is correct** — a club tablet is
+      shared, and the next student must not start from the last one's record
+- [ ] Sign out with **wifi off**. The device keeps the work (`/progres/` still
+      shows it). Then sign in as a **different** account on the same device:
+      it starts from that account's own progress, with **none** of the first
+      student's — and signing the first one back in brings theirs back
+- [ ] ⚠️ **Two children on one account, one tablet.** Solve something as the
+      first, then pick the second on "Qui joue ?". The second's points are
+      their own, not the first's, on `/progres/` AND on the family cards. Pick
+      the first again: their work is back
+- [ ] Win a game signed in, then open `/compte/` three times. `/progres/`
+      still counts **one** win — the points did not double
 - [ ] Turn wifi off, do a whole session, lock the phone, unlock it, turn wifi
       back on and open `/progres/`. Everything arrives. This is the classroom
       case and it is why the queue survives a reload
 - [ ] `/progres/` shows one discreet sync line and does not become a page about
       syncing. As a guest it shows nothing at all
+
+### v0.34.0 — the points audit
+
+- [ ] On an exercise you have already solved, open the hint. The hint shows;
+      your points on `/progres/` do **not** drop, even after a reload
+- [ ] On one you have not solved, open the hint, then solve it: the award is
+      the reduced one, as before
+- [ ] As a guest, finish the tutorial only. "Dix exercices résolus" is **not**
+      earned. Solve ten exercises: it is
+- [ ] As a prof, `/admin/eleve/`: "exercices résolus" counts real exercises
+      only — never more than the number of exercises on the site
+
+### v0.34.0 — jetons and shared devices
+
+- [ ] Signed in as a student, open `/progres/`. A prof gives jetons on
+      `/admin/jetons/`. Reload `/progres/` (**not** `/compte/`): the jetons
+      block shows the new total and the reason
+- [ ] Two children on one account, wifi **off**: solve one exercise as the
+      first child, then switch to the second on "Qui joue ?". Wifi **on**,
+      reload. Switch back to the first: their solve is there, and it shows on
+      their family card
+- [ ] Same, wifi on throughout: switching back and forth never shows one
+      child's work on the other's `/progres/`
+
+### v0.34.0 — share the site
+
+- [ ] Footer of any page, phone and desktop: "Partager le site" opens a sheet
+      with a QR code, the address, Copier, WhatsApp
+- [ ] ⚠️ **Scan the code with a real phone camera**, in a DARK theme as well as
+      a light one. It opens `https://mogadorchess.nachi3dlabs.com/` (or `/en/`
+      from an English page), never the page you were on
+- [ ] Copier: paste somewhere, it is the home address. "Adresse copiée." shows
+- [ ] On a phone, "Partager…" opens the phone's own share sheet. On a desktop
+      browser without one, the button is not there at all
+- [ ] WhatsApp opens with the message prefilled and **no contact chosen**
+- [ ] `/club/`: the "Faire connaître le club" card opens the same sheet
+- [ ] Escape, the ✕, and a tap outside the sheet all close it
 
 ### The sweep, before a release run
 

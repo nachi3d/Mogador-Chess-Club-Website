@@ -1,0 +1,370 @@
+/**
+ * The sync scenarios run by `scripts/check-sync.mjs`, against the REAL
+ * `src/lib/progress.ts`, `progress-sync.ts`, `child.ts` and `admin.ts`, with
+ * `@lib/supabase` swapped for `./fake-supabase.ts`. No network, no browser, no
+ * test project — so a paused Supabase cannot hide a sync regression.
+ *
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️ EACH SCENARIO RUNS IN ITS OWN NODE PROCESS. The libraries hold module
+ * state (the active child, the in-flight flush, the bound store), and a
+ * scenario that inherited the previous one's would prove nothing.
+ *
+ * ⚠️ EVERY SCENARIO WAS WATCHED TO FAIL against the code it guards — the
+ * first nine against v0.33.0, the held-store ones against the tree before
+ * the held stores were released. A scenario that has never failed is a claim,
+ * not a check. Add a new one the same way: break the code, watch it fail,
+ * restore it.
+ *
+ * ⚠️ THE E2E SPECS ARE NOT REPLACED. `progress-sync.spec.ts` drives a real
+ * browser against real PostgREST and RLS; this proves the LOGIC without
+ * either, which is the half that must not depend on a free-tier project
+ * being awake.
+ * ═════════════════════════════════════════════════════════════════════════
+ */
+import { fakeDb, type Row } from './fake-supabase';
+
+/* ── A browser, as far as these libraries can tell ──────────────────────── */
+
+const memory = new Map<string, string>();
+const storage = {
+  getItem: (k: string) => memory.get(k) ?? null,
+  setItem: (k: string, v: string) => void memory.set(k, String(v)),
+  removeItem: (k: string) => void memory.delete(k),
+};
+const scope = globalThis as unknown as Record<string, unknown>;
+scope['localStorage'] = storage;
+scope['sessionStorage'] = { getItem: () => null, setItem() {}, removeItem() {} };
+scope['window'] = Object.assign(new EventTarget(), {
+  localStorage: storage,
+  sessionStorage: scope['sessionStorage'],
+});
+
+const db = fakeDb();
+const T = (name: string): Row[] => (db.tables[name] ??= []);
+const P = 'mcc:progress:v1';
+const QUEUE = 'mcc:sync:v1';
+
+interface Stored {
+  exercises: Record<string, { hintUsed?: boolean }>;
+  games: Record<string, unknown>;
+  guest?: { games: Record<string, unknown> };
+  owner?: string | null;
+}
+const read = (): Stored => JSON.parse(storage.getItem(P) ?? '{}') as Stored;
+const write = (value: unknown) => storage.setItem(P, JSON.stringify(value));
+const queued = (): { c?: string | null }[] =>
+  (JSON.parse(storage.getItem(QUEUE) ?? '{}') as { queue?: { c?: string | null }[] }).queue ?? [];
+
+const SOLVED = { solved: true, attempts: 0, hintUsed: false, solvedAt: '2026-01-01T00:00:00.000Z' };
+const child = (id: string, account = 'acct-1', created = id) => ({
+  id,
+  account_id: account,
+  display_name: id,
+  is_self: false,
+  created_at: created,
+});
+const rowsOf = (tableName: string, childId: string) => T(tableName).filter((r) => r['child_id'] === childId);
+
+let failures = 0;
+function check(name: string, ok: boolean, detail = ''): void {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
+  if (!ok) failures += 1;
+}
+
+/* ── The scenarios ──────────────────────────────────────────────────────── */
+
+const progressLib = () => import('@lib/progress');
+const syncLib = () => import('@lib/progress-sync');
+const childLib = () => import('@lib/child');
+
+const SCENARIOS: Record<string, () => Promise<void>> = {
+  /* v0.34.0 fix 2 — a signed-in game is never re-created by the import. */
+  async phantom() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    T('game_results').push({ child_id: 'kid-a', id: 'uuid-1', level: 'avance', outcome: 'win' });
+    write({ exercises: {}, games: { avance: { wins: 1, draws: 0, losses: 0 } }, guest: { batch: '', games: {} }, owner: null, announced: [], log: [] });
+    await progress.importFromCloud();
+    check('first import: one row for one signed-in win', T('game_results').length === 1, `rows=${T('game_results').length}`);
+    T('game_results').push({ child_id: 'kid-a', id: 'uuid-2', level: 'avance', outcome: 'loss' });
+    const s = read() as Stored & { games: { avance: { losses: number } } };
+    s.games.avance.losses += 1;
+    write(s);
+    await progress.importFromCloud();
+    await progress.importFromCloud();
+    check('two more visits: one row per game', T('game_results').length === 2, `rows=${T('game_results').length}`);
+    check('counters match rows', JSON.stringify(read().games['avance']) === '{"wins":1,"draws":0,"losses":1}', JSON.stringify(read().games['avance']));
+  },
+
+  /* v0.34.0 fix 2 — a guest's games are carried up once. */
+  async 'guest-games'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    const g = { intermediaire: { wins: 1, draws: 1, losses: 0 } };
+    write({ exercises: {}, games: g, guest: { batch: 'b1', games: g }, owner: null, announced: [], log: [] });
+    await progress.importFromCloud();
+    await progress.importFromCloud();
+    check('guest games carried up once', T('game_results').length === 2, `rows=${T('game_results').length}`);
+    check('guest record cleared', JSON.stringify(read().guest?.games) === '{}', JSON.stringify(read().guest));
+  },
+
+  /* A pre-v0.34.0 store: its counters are guest games, carried up exactly once. */
+  async 'legacy-store'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    write({ exercises: { x: SOLVED }, games: { debutant: { wins: 2, draws: 0, losses: 1 } }, announced: [] });
+    await progress.importFromCloud();
+    await progress.importFromCloud();
+    check('legacy guest counters carried up exactly once', T('game_results').length === 3, `rows=${T('game_results').length}`);
+  },
+
+  /* v0.34.0 fix 1 — choosing a sibling never merges the other one's work. */
+  async siblings() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    T('exercise_progress').push({ child_id: 'aya', exercise_slug: 'mat-du-couloir', solved: true, attempts: 0, hint_used: false, solved_at: '2026-01-01T00:00:00Z' });
+    storage.setItem('mcc:child:v1', JSON.stringify({ chosen: { 'acct-1': { id: 'badr', name: 'badr', isSelf: false } } }));
+    write({ exercises: { 'mat-du-couloir': SOLVED, 'tutorial:la-tour': SOLVED }, games: {}, guest: { batch: '', games: {} }, owner: 'aya', announced: [], log: [] });
+    await progress.importFromCloud();
+    check("Badr receives none of Aya's rows", rowsOf('exercise_progress', 'badr').length === 0, `badr rows=${rowsOf('exercise_progress', 'badr').length}`);
+    check("the device now shows Badr's (empty) store", Object.keys(read().exercises).length === 0 && read().owner === 'badr', JSON.stringify(read().exercises));
+    (await childLib()).chooseChild('acct-1', { id: 'aya', name: 'aya', isSelf: false });
+    await (await syncLib()).flush();
+    const aya = rowsOf('exercise_progress', 'aya').map((r) => String(r['exercise_slug'])).sort();
+    check("Aya's work is hers again", JSON.stringify(aya) === '["mat-du-couloir","tutorial:la-tour"]' && read().owner === 'aya', JSON.stringify(aya));
+  },
+
+  /* Sign-out empties the device once the work is confirmed. */
+  async signout() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    write({ exercises: { 'mat-du-couloir': SOLVED }, games: {}, announced: [] });
+    const r = await progress.releaseDevice();
+    check('release confirms and clears', r === 'cleared' && Object.keys(read().exercises ?? {}).length === 0, `result=${r}`);
+    check('the work is in the cloud first', T('exercise_progress').length === 1);
+  },
+
+  /* …and keeps it, tagged, when it cannot confirm. */
+  async 'signout-offline'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    write({ exercises: { 'mat-du-couloir': SOLVED }, games: {}, announced: [] });
+    await progress.importFromCloud();
+    const s = read();
+    s.exercises['tutorial:la-dame'] = SOLVED;
+    write(s);
+    db.fail = true;
+    const r = await progress.releaseDevice();
+    check('an unconfirmed release keeps the store, tagged', r === 'kept' && read().owner === 'kid-a' && Object.keys(read().exercises).length === 2, `result=${r} owner=${read().owner}`);
+  },
+
+  /* Several children, none chosen: the kept store is the ACCOUNT's, never the next reader's. */
+  async unchosen() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('k1', 'acct-1', '1'), child('k2', 'acct-1', '2'));
+    write({ exercises: { 'mat-du-couloir': SOLVED }, games: {}, guest: { batch: '', games: {} }, owner: null, announced: [], log: [] });
+    const r = await progress.releaseDevice();
+    check('no child chosen: kept, tagged with the account', r === 'kept' && read().owner === 'account:acct-1', `owner=${read().owner}`);
+    db.user = { id: 'acct-2' };
+    T('child_profiles').push(child('other', 'acct-2', '3'));
+    await progress.importFromCloud();
+    const leaked = rowsOf('exercise_progress', 'other').length;
+    check('the next account receives none of it', leaked === 0 && Object.keys(read().exercises).length === 0, `leaked=${leaked}`);
+  },
+
+  /* v0.34.0 fix 3 — staff reads page past the row cap. */
+  async paging() {
+    const admin = await import('@lib/admin');
+    for (let i = 0; i < 1001; i += 1) {
+      T('exercise_progress').push({ child_id: 'bulk', exercise_slug: `f-${String(i).padStart(4, '0')}`, solved: true });
+    }
+    T('exercise_progress').push({ child_id: 'zineb', exercise_slug: 'mat-du-couloir', solved: true });
+    const rows = await admin.listProgress();
+    check('listProgress returns every row past the cap', rows.length === 1002, `rows=${rows.length}`);
+  },
+
+  /* v0.34.0 rule — a hint after solving costs nothing. */
+  async hint() {
+    const progress = await progressLib();
+    write({ exercises: { 'mat-du-couloir': SOLVED }, games: {}, announced: [] });
+    progress.recordHintUsed('mat-du-couloir');
+    check('a hint after solving is not recorded', read().exercises['mat-du-couloir']?.hintUsed === false);
+    progress.recordHintUsed('other');
+    check('a hint before solving is recorded', read().exercises['other']?.hintUsed === true);
+  },
+
+  /* ── Held stores are released once their upload is confirmed ─────────── */
+
+  /* A sibling's held store, its queued work uploaded, is cleared from the
+     device — and comes back whole from the cloud. */
+  async 'held-released'() {
+    const progress = await progressLib();
+    const childApi = await childLib();
+    const sync = await syncLib();
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    childApi.chooseChild('acct-1', { id: 'aya', name: 'aya', isSelf: false });
+    await progress.importFromCloud();
+    /* Aya solves one while the network is down: it waits in the queue. */
+    db.fail = true;
+    progress.recordSolved('mat-du-couloir');
+    await sync.flush();
+    check('setup: Aya has queued work', queued().some((q) => q.c === 'aya'), JSON.stringify(queued()));
+    db.fail = false;
+    childApi.chooseChild('acct-1', { id: 'badr', name: 'badr', isSelf: false });
+    await sync.flush();
+    check("Aya's queued work reached HER rows", rowsOf('exercise_progress', 'aya').length === 1, `aya rows=${rowsOf('exercise_progress', 'aya').length}`);
+    check("none of it reached Badr's", rowsOf('exercise_progress', 'badr').length === 0);
+    check("Aya's held copy is cleared from the device", !progress.heldOwners().includes('aya'), `held=${progress.heldOwners().join(',')}`);
+    childApi.chooseChild('acct-1', { id: 'aya', name: 'aya', isSelf: false });
+    await sync.flush();
+    check('and Aya gets it back from the cloud', read().owner === 'aya' && read().exercises['mat-du-couloir'] !== undefined, JSON.stringify(read().exercises));
+  },
+
+  /* Another ACCOUNT's held store cannot be uploaded from here — RLS says no —
+     so it is never cleared, and nothing of it lands anywhere. */
+  async 'held-kept-foreign-account'() {
+    /* The device as an offline sign-out leaves it (see 'signout-offline'):
+       kid-a's store, tagged, with kid-a's solve still queued. A different
+       account, acct-2, now signs in on this device. */
+    T('child_profiles').push(child('kid-a', 'acct-1', '1'), child('kid-z', 'acct-2', '2'));
+    write({ exercises: { 'mat-du-couloir': SOLVED }, games: {}, guest: { batch: '', games: {} }, owner: 'kid-a', announced: [], log: [] });
+    storage.setItem(QUEUE, JSON.stringify({ queue: [{ t: 'exercise', slug: 'mat-du-couloir', p: SOLVED, c: 'kid-a' }], imported: ['kid-a'] }));
+    db.user = { id: 'acct-2' };
+    const progress = await progressLib();
+    const sync = await syncLib();
+    await progress.importFromCloud();
+    await sync.flush();
+    check("kid-a's store is still held on the device", progress.heldOwners().includes('kid-a'), `held=${progress.heldOwners().join(',')}`);
+    check("nothing of kid-a's reached anybody", rowsOf('exercise_progress', 'kid-z').length === 0 && rowsOf('exercise_progress', 'kid-a').length === 0);
+  },
+
+  /* A held store with guest games still to carry up is not confirmed. */
+  async 'held-kept-guest-games'() {
+    const progress = await progressLib();
+    const childApi = await childLib();
+    const sync = await syncLib();
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    write({ exercises: {}, games: { debutant: { wins: 1, draws: 0, losses: 0 } }, guest: { batch: 'g1', games: { debutant: { wins: 1, draws: 0, losses: 0 } } }, owner: 'aya', announced: [], log: [] });
+    childApi.chooseChild('acct-1', { id: 'badr', name: 'badr', isSelf: false });
+    await sync.flush();
+    check('a held store with un-uploaded guest games stays', progress.heldOwners().includes('aya'), `held=${progress.heldOwners().join(',')}`);
+  },
+
+
+  /* A choice made WHILE a flush is in flight must not be lost. Found by the
+     e2e sibling test on its first run against real Supabase: the click on
+     "Aya" joined a flush that had already decided the store was Badr's. */
+  async 'switch-during-flush'() {
+    const progress = await progressLib();
+    const childApi = await childLib();
+    const sync = await syncLib();
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    /* Badr's store is live; Aya's is held with a step the cloud never got,
+       so it cannot be released and the empty flush has work to do. */
+    storage.setItem('mcc:progress-held:v1', JSON.stringify({ aya: { exercises: { 'tutorial:la-tour': SOLVED }, games: {}, guest: { batch: '', games: {} }, owner: 'aya', announced: [], log: [] } }));
+    childApi.chooseChild('acct-1', { id: 'badr', name: 'badr', isSelf: false });
+    await progress.importFromCloud();
+    check('setup: the device is Badr\'s', read().owner === 'badr');
+    const inFlight = sync.flush();
+    childApi.chooseChild('acct-1', { id: 'aya', name: 'aya', isSelf: false });
+    await sync.flush();
+    await inFlight;
+    check('the switch to Aya took effect', read().owner === 'aya', `owner=${read().owner}`);
+    check("and her held step came back to her", read().exercises['tutorial:la-tour'] !== undefined, JSON.stringify(read().exercises));
+  },
+
+  /* A flush with nothing to do finished SYNCHRONOUSLY, before \`flushing\` was
+     even assigned — so its own \`finally\` cleared nothing and every later
+     flush on that page was swallowed. Writes then waited for a reload. */
+  async 'flush-after-idle-flush'() {
+    const progress = await progressLib();
+    const childApi = await childLib();
+    const sync = await syncLib();
+    T('child_profiles').push(child('kid-a'));
+    childApi.chooseChild('acct-1', { id: 'kid-a', name: 'kid-a', isSelf: false });
+    await progress.importFromCloud();
+    await sync.flush();
+    progress.recordSolved('mat-du-couloir');
+    await sync.flush();
+    check('a solve after an idle flush still reaches the cloud', rowsOf('exercise_progress', 'kid-a').length === 1, `rows=${rowsOf('exercise_progress', 'kid-a').length}`);
+  },
+
+  /* ── The award mirror (jetons) ─────────────────────────────────────────── */
+
+  /* /progres/ refreshes the jetons without the full merge. */
+  async 'awards-refresh'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    await progress.importFromCloud();
+    let fired = 0;
+    window.addEventListener(progress.AWARDS_EVENT, () => (fired += 1));
+    T('point_awards').push({ id: 'aw-1', child_id: 'kid-a', points: 5, reason: 'Présent', awarded_at: '2026-12-01T10:00:00Z' });
+    const changed = await progress.refreshAwards();
+    check('a new award reaches the mirror', changed && progress.awards().length === 1 && progress.awards()[0]?.points === 5, JSON.stringify(progress.awards()));
+    check('and the page is told', fired === 1, `fired=${fired}`);
+    check('nothing changed: no write, no event', (await progress.refreshAwards()) === false && fired === 1);
+  },
+
+  /* …but never into somebody else's store. */
+  async 'awards-refresh-foreign-store'() {
+    T('child_profiles').push(child('kid-a'));
+    T('point_awards').push({ id: 'aw-1', child_id: 'kid-a', points: 5, reason: 'Présent', awarded_at: '2026-12-01T10:00:00Z' });
+    write({ exercises: {}, games: {}, guest: { batch: '', games: {} }, owner: 'somebody-else', announced: [], log: [], awards: [] });
+    const progress = await progressLib();
+    await progress.refreshAwards();
+    const held = JSON.parse(storage.getItem('mcc:progress-held:v1') ?? '{}') as Record<string, { awards?: unknown[] }>;
+    check("the other learner's store is held, and none of kid-a's awards went into it", held['somebody-else']?.awards?.length === 0, JSON.stringify(held['somebody-else']?.awards));
+    check("kid-a's awards land in kid-a's own store, adopted by the merge", read().owner === 'kid-a' && progress.awards().length === 1, `owner=${read().owner} awards=${progress.awards().length}`);
+  },
+
+  /* Left /compte/ before the merge finished: /progres/ adopts and shows the jetons. */
+  async 'awards-refresh-unadopted'() {
+    T('child_profiles').push(child('kid-a'));
+    T('point_awards').push({ id: 'aw-1', child_id: 'kid-a', points: 7, reason: 'Belle partie', awarded_at: '2026-12-01T10:00:00Z' });
+    write({ exercises: {}, games: {}, announced: [] });
+    const progress = await progressLib();
+    let fired = 0;
+    window.addEventListener(progress.AWARDS_EVENT, () => (fired += 1));
+    const changed = await progress.refreshAwards();
+    check('an un-adopted store is adopted, and the jetons appear', changed && read().owner === 'kid-a' && progress.awards()[0]?.points === 7, `owner=${read().owner}`);
+    check('and the page is told', fired === 1, `fired=${fired}`);
+  },
+
+  /* A failed award read must not wipe the jetons a student was shown. */
+  async 'awards-failed-read'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    T('point_awards').push({ id: 'aw-1', child_id: 'kid-a', points: 5, reason: 'Présent', awarded_at: '2026-12-01T10:00:00Z' });
+    await progress.importFromCloud();
+    check('setup: one award mirrored', progress.awards().length === 1);
+    db.failTables = ['point_awards'];
+    await progress.importFromCloud();
+    check('the merge keeps the mirror when the award read fails', progress.awards().length === 1, JSON.stringify(progress.awards()));
+    check('and so does the refresh', (await progress.refreshAwards()) === false && progress.awards().length === 1);
+  },
+};
+
+/* ── Runner ─────────────────────────────────────────────────────────────── */
+
+const name = process.argv[2] ?? '';
+if (name === '--list') {
+  console.log(Object.keys(SCENARIOS).join('\n'));
+} else {
+  const run = SCENARIOS[name];
+  if (!run) {
+    console.log(`ERROR unknown scenario "${name}"`);
+    process.exitCode = 2;
+  } else {
+    storage.setItem('mcc:auth:v1', '1');
+    db.user = { id: 'acct-1' };
+    run().then(
+      () => {
+        process.exitCode = failures > 0 ? 1 : 0;
+      },
+      (error: unknown) => {
+        console.log(`ERROR ${error instanceof Error ? error.message : String(error)}`);
+        process.exitCode = 2;
+      },
+    );
+  }
+}

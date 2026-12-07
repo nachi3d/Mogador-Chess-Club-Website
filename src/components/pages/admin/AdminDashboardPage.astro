@@ -14,9 +14,19 @@
  * total is stored anywhere — the same rule the student's own ledger follows.
  */
 import AdminShell from '@components/admin/AdminShell.astro';
+import { scoreCatalogue } from '@lib/scoreboard';
+
+/* ⚠️ "exercices résolus" counts CATALOGUE EXERCISES, not solved rows — rows
+   include tutorial steps, every lesson board and slugs since cut (v0.34.0).
+   The slugs ride on the page so the class total uses the same definition as
+   `computeLedger().solvedExercises`. */
+const exerciseSlugs = (await scoreCatalogue('fr')).entries
+  .filter((entry) => entry.s === 'exercises')
+  .map((entry) => entry.k[0]);
 ---
 
 <AdminShell title="Tableau de bord" current="dashboard" intro="Le club, en un coup d’œil.">
+  <script type="application/json" data-exercise-slugs set:html={JSON.stringify(exerciseSlugs)} />
   <ul class="admin-tiles">
     <li class="admin-tile"><b data-tile="children">–</b><span>élèves</span></li>
     <li class="admin-tile"><b data-tile="sessions">–</b><span>séances à venir</span></li>
@@ -96,7 +106,10 @@ import AdminShell from '@components/admin/AdminShell.astro';
 
     set('children', children.length);
     set('sessions', upcoming.length);
-    set('solved', progress.filter((p) => p.solved).length);
+    const exerciseSlugs = new Set<string>(
+      JSON.parse(document.querySelector('[data-exercise-slugs]')?.textContent || '[]') as string[],
+    );
+    set('solved', progress.filter((p) => p.solved && exerciseSlugs.has(p.slug)).length);
     set(
       'awards',
       awards.reduce((sum, a) => sum + a.points, 0),

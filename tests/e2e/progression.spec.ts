@@ -823,3 +823,76 @@ test.describe('the weekly habit mark', () => {
     await expect(page.locator('[data-habit-count]')).toContainText('2');
   });
 });
+
+/* ═══ v0.34.0 points audit — two rule changes (Seàn, 2026-12-07) ═══════════ */
+
+test.describe('the points audit — rule changes', () => {
+  /**
+   * ⚠️ A HINT OPENED ON A BOARD ALREADY SOLVED COSTS NOTHING. The button stays
+   * live after a solve, and opening it out of curiosity used to cut an award
+   * already earned — silently, on the next page. Asserted on the record AND on
+   * the total, after a reload, because the old cut only showed on the next page.
+   */
+  test('a hint opened after solving does not reduce the award', async ({ page }) => {
+    await seed(page, { exercises: { 'mat-du-couloir': SOLVED } });
+    await page.goto('/progres/');
+    const before = await page.evaluate(() => (window as never as { MCC_SCORE: { points: number } }).MCC_SCORE.points);
+    expect(before, 'the seeded solve scored nothing').toBeGreaterThan(0);
+
+    await openExercise(page);
+    await page.getByTestId('exercise-hint-button').click();
+    await expect(page.getByTestId('exercise-hint'), 'the hint is still SHOWN').toBeVisible();
+
+    const record = await page.evaluate(
+      (k) => JSON.parse(window.localStorage.getItem(k) ?? '{}').exercises?.['mat-du-couloir'],
+      PROGRESS_KEY,
+    );
+    expect(record.hintUsed, 'a post-solve hint was recorded').toBe(false);
+
+    /* The init script re-seeds on every navigation, so read the total off the
+       record that was just written rather than re-navigating over it. */
+    await page.evaluate(() => (window as never as { MCC_SCORE: { refresh: () => void } }).MCC_SCORE.refresh());
+    const after = await page.evaluate(() => (window as never as { MCC_SCORE: { points: number } }).MCC_SCORE.points);
+    expect(after, 'the hint cut an award already earned').toBe(before);
+  });
+
+  /** The other half: before a solve, a hint still costs what the table says. */
+  test('a hint opened BEFORE solving is still recorded', async ({ page }) => {
+    await openExercise(page);
+    await page.getByTestId('exercise-hint-button').click();
+    const record = await page.evaluate(
+      (k) => JSON.parse(window.localStorage.getItem(k) ?? '{}').exercises?.['mat-du-couloir'],
+      PROGRESS_KEY,
+    );
+    expect(record?.hintUsed).toBe(true);
+  });
+
+  /**
+   * ⚠️ "DIX EXERCICES RÉSOLUS" COUNTS CATALOGUE EXERCISES ONLY. Ten of the
+   * thirteen tutorial steps used to earn it before a single exercise was
+   * opened. Both directions are asserted: tutorial steps and lessons alone do
+   * not earn it, and ten real exercises do.
+   */
+  test('ten tutorial steps and lessons do not earn "ten exercises"', async ({ page }) => {
+    const catalogue = await catalogueOf(page);
+    const exercises: Record<string, unknown> = {};
+    const others = catalogue.entries.filter((e) => e.s !== 'exercises');
+    expect(others.length, 'not enough non-exercise entries to test with').toBeGreaterThanOrEqual(10);
+    for (const entry of others) for (const key of entry.k) exercises[key] = SOLVED;
+
+    await seed(page, { exercises });
+    await page.goto('/progres/');
+    await expect(page.getByTestId('achievement-ten-exercises')).not.toHaveAttribute('data-earned', 'true');
+  });
+
+  test('ten catalogue exercises earn "ten exercises"', async ({ page }) => {
+    const catalogue = await catalogueOf(page);
+    const exercises: Record<string, unknown> = {};
+    for (const entry of catalogue.entries.filter((e) => e.s === 'exercises').slice(0, 10)) {
+      exercises[entry.k[0]!] = SOLVED;
+    }
+    await seed(page, { exercises });
+    await page.goto('/progres/');
+    await expect(page.getByTestId('achievement-ten-exercises')).toHaveAttribute('data-earned', 'true');
+  });
+});

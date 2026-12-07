@@ -11,6 +11,108 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.34.0] — 2026-12-07
+
+**In short:** a points audit, with four defects fixed (one learner's progress
+merged into another's; phantom game rows on every `/compte/` visit; staff and
+family totals truncated at 1,000 rows; "exercices résolus" counting rows rather
+than exercises). Signing out now empties the device once the upload is
+confirmed. A hint opened after solving costs nothing. A quick-share sheet with
+a QR code generated at build time. An offline sync check in every build. And a
+`keep-test-awake` workflow so the free tier stops pausing the test project.
+
+⚠️ **Read before upgrading a reader's expectations:** "Dix exercices résolus"
+now counts catalogue exercises only, and **can disappear** for a reader who
+earned it through tutorial steps (see "Changed — rules" below). No points or
+rank move with it. Nothing already recorded is restored by the hint rule.
+
+### Fixed — the points audit
+
+- **One learner's progress was merged into another's.** The sign-in merge folded
+  the device's single store into whichever child was active. Siblings switching
+  on "Qui joue ?", and students signing in one after another on a club tablet,
+  received each other's work, in the cloud too, where a prof reads it. The store
+  now carries an **owner**; anybody else's is **held** for them and never
+  merged, and queued writes carry their child. (Critical Feature 88.)
+- **Signed-in games were counted again on every `/compte/` visit.** The merge
+  turned every game counter into `legacy:` rows, duplicating games that already
+  had one. A single win at Avancé read 80 points after the first visit; rows,
+  draws and losses grew without end. Only games played **with no account
+  signed in** are converted now, once. (Critical Feature 89.)
+- **Prof and family totals were computed from at most 1000 rows.** PostgREST
+  caps a bare select, silently and in no order; past about a dozen active
+  students the class list, a student's page and the family cards read a
+  truncated set. Every such read is paged (`src/lib/paged.ts`). (Critical
+  Feature 90.)
+- **"N exercices résolus" counted rows, not exercises**: tutorial steps, every
+  lesson board, and slugs cut from the site, 73–76 against 40. It now counts
+  catalogue exercises on every staff and family surface.
+- **Measuring what already reached production:** read-only SQL for phantom game
+  rows and merged learners in `docs/audits/points-audit-2026-12.md`. No
+  clean-up (Seàn's decision).
+
+### Fixed — found by running the sync specs against real Supabase
+
+- ⚠️ **Sync silently stopped for the rest of a page after an idle flush**
+  (pre-existing). A flush with nothing to do finished before it was registered
+  as running, so every later flush on that page was swallowed. A solve made
+  after such a page loaded waited in the queue until the next page load.
+- **Choosing a child on "Qui joue ?" during a flush was lost**: the device stayed
+  on the previous child. A call during a flush now gets one follow-up.
+- **A failed award read emptied the jetons on screen** until the next
+  successful merge. It now keeps what was shown.
+- The merge's exercise, game and award reads are paged (Critical Feature 90).
+
+### Added — the three proposals Seàn chose
+
+- **`npm run check:sync`**: the sync logic proved with no network, as a step of
+  `npm run build`. 18 scenarios run the real libraries against an in-memory
+  Supabase that caps reads at 1000 rows and refuses writes RLS would refuse.
+  Each scenario was watched to fail.
+- **Held progress is released once its upload is confirmed.** A sibling's
+  queued work is uploaded to that sibling, the rows are read back, and the held
+  copy is deleted from the device only if every record is there. Another
+  account's held copy is never released from here. The copy's device-only game
+  log and achievement bookmark go with it (a toast may show once more).
+- **The jetons on `/progres/` refresh on that page**, not only after a visit
+  to `/compte/`.
+- **`keep-test-awake.yml`**: one read of the test project, Monday and Thursday,
+  so the free tier stops pausing it. Twice rather than weekly, because a weekly
+  run sits exactly on the 7-day pause threshold. It runs from `main` only.
+
+### Added — share the site
+
+- **A share sheet**: a QR code of the home page, the address, a copy button,
+  the device's own share sheet where one exists, and WhatsApp. It sits in the
+  footer of every page and on `/club/`. It shares the **home page in the
+  reader's language**, never the current page, and nothing about the account.
+- The QR codes are **generated at build time and committed** as SVG
+  (`scripts/build-share-qr.mjs`, with `qrcode-generator` (MIT) installed
+  transiently). No runtime library, no third-party request, nothing in
+  `package.json`. The build fails if they no longer match `site.url`.
+- `share.spec.ts` decodes a screenshot of the painted code in all four themes,
+  in both modes. **It caught a real defect on its first run**: the rounded
+  corner removed the quiet zone in three dark modes.
+- `whatsappShareUrl()`: an outbound share with no recipient. `whatsappUrl()`
+  addresses the club's number and was the wrong tool for a share. Trap and
+  exercise pages now use it too, with identical output.
+
+### Changed — rules (Seàn's decisions, 2026-12-07)
+
+- ⚠️ **Signing out now empties the device**, once the work is confirmed in the
+  cloud. If the upload cannot be confirmed the store is kept, tagged with its
+  owner, and never merged into anybody else. The spec that asserted "signing
+  out does NOT delete local progress" is rewritten to say this.
+- **A hint opened on an exercise already solved costs nothing.** It can only
+  raise totals. **It restores nothing already recorded**: a stored `hintUsed`
+  has no timestamp, so a post-solve hint cannot be told apart from a
+  pre-solve one. From now on it protects up to the whole hint discount: 582
+  points across the site (1455 at full marks against 873 with every hint).
+- ⚠️ **RULE CHANGE THAT CAN REMOVE A BADGE: "Dix exercices résolus" counts
+  catalogue exercises only.** Ten of the thirteen tutorial steps used to earn it
+  before any exercise was opened. A reader with fewer than ten real exercises
+  solved **loses the badge**. No points or rank move with it.
+
 ## [0.33.0] — 2026-10-09
 
 ### Added
@@ -7995,7 +8097,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.30.0...v0.31.0
