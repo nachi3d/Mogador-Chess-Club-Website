@@ -3085,3 +3085,52 @@ award id gets `no_award`, `anon` cannot call it, the cursor only moves forward,
 marking read leaves `jeton_balances()` untouched, and a prof's undo empties the
 notice; then the page at 360px and 1280px, `/boutique/`, EN, axe, the guest
 zero-request check, and the OFF build carrying no notice at all.
+
+## Held stores are released only once read back (v0.34.0)
+
+**Read when:** touching `releaseSiblings()`, `cloudHolds()` or anything that
+removes a held store.
+
+Seàn's rule (2026-12-07): clear set-aside progress once its upload is
+confirmed, never before.
+
+- **Confirmed means read back, not inferred.** "Nothing queued for that child"
+  is not proof: a store kept after an offline sign-out and then used by a
+  GUEST takes solves that are neither queued (a guest never enqueues) nor
+  counted as guest games. So `cloudHolds()` reads the owner's
+  `exercise_progress` and `game_results` (paged) and requires every record of
+  the held copy to be there: each solve solved, attempts at least as many, the
+  hint flag if the copy has one, at least as many games of every level and
+  outcome, and no guest games outstanding.
+- **Only a sibling can be confirmed.** The owner must be one of the signed-in
+  account's children (`knownChildren()`, or one `fetchChildren()` read when the
+  page has not resolved the list). Another account's held store is unreadable
+  and unwritable from here and stays until its owner signs in on the device.
+- **The sibling's queued work is uploaded first**, to that sibling's rows
+  (`pushQueuedFor()`). That is what makes the common case confirmable: a switch
+  on "Qui joue ?" while one child's last solve was still in the queue.
+- **What a release loses, stated:** the copy's device-only game LOG and its
+  achievement bookmark. Neither is in the cloud. Exercises, hints, attempts,
+  games and awards come back from the cloud when the child is chosen again. A
+  released child may therefore see an achievement toast once more.
+- **When it runs:** at the end of every flush that has a signed-in user, and in
+  the empty-queue path only when a held store exists, so an ordinary page pays
+  nothing.
+
+## The jetons on /progres/ are refreshed there (v0.34.0)
+
+`refreshAwards()` re-reads the child's `point_awards` (paged) and, when the
+mirror changed, writes it and fires `AWARDS_EVENT`. `/progres/` redraws the list
+and calls `refreshScore()`, so the resolver recomputes the subtotal and un-hides
+the block. Previously the mirror moved only on `/compte/`'s full merge.
+
+- **Into the child's own store only.** If the device's store is not this
+  child's (the reader left `/compte/` before its merge finished, or it is
+  somebody else's), it runs the MERGE instead, which adopts correctly and
+  mirrors as it goes. It never writes awards around the merge.
+- **A failed read keeps the mirror.** `readAwards()` returns null on error. The
+  merge used to mirror `cloudAwardsRes.data ?? []`, so one dropped request
+  erased a student's jetons from the screen until the next successful merge.
+- **The merge's own reads are paged now** (exercises, games, awards), per
+  Critical Feature 90: the game counters are rebuilt from those rows.
+- **A guest pays nothing:** no flag, no module fetch, no request.

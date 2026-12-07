@@ -1,0 +1,57 @@
+# ════════════════════════════════════════════════════════════════════════════
+# KEEP THE TEST PROJECT AWAKE — one database read, twice a week.
+#
+# ⚠️ A PAUSED TEST PROJECT HAS BLOCKED THE GATE FOUR TIMES. Supabase pauses a
+# free project after 7 days with no database activity, and nothing but the gate
+# touched it — so a quiet week between releases turned the next promotion red
+# in every accounts-ON job, and the failure read like a regression.
+#
+# ⚠️ TWICE A WEEK, NOT ONCE, AND THAT IS ON PURPOSE. A weekly run is exactly the
+# 7-day threshold, and GitHub starts scheduled runs late under load — sometimes
+# by hours. Monday and Thursday leave three and four days of margin. Asked for
+# as "weekly"; tightened for that reason.
+#
+# ⚠️ IT RUNS FROM `main` ONLY. GitHub runs scheduled workflows from the default
+# branch, so this does nothing until it is promoted. And GitHub DISABLES
+# scheduled workflows in a public repository after 60 days with no commit —
+# it mails the owner first; re-enable it from the Actions tab.
+#
+# ⚠️ A FAILURE HERE IS THE SIGNAL, NOT NOISE. A project already paused does not
+# wake on a read; the job goes red and GitHub mails it, days before a gate
+# would have found out. Restore the project from the Supabase dashboard.
+#
+# Secrets: the TEST project's URL and anon key, and the production ref so the
+# script can refuse it. Never the service role — a read needs nothing more.
+# ════════════════════════════════════════════════════════════════════════════
+name: keep-test-awake
+
+on:
+  schedule:
+    # 06:17 UTC on Monday and Thursday. Off the hour, because on-the-hour
+    # schedules are the ones GitHub delays most.
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    name: one read against the test project
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/keep-test-awake.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Values through `env:`, never interpolated into the command line.
+      - name: Read the sessions table with the anon key
+        env:
+          TEST_PUBLIC_SUPABASE_URL: ${{ secrets.TEST_PUBLIC_SUPABASE_URL }}
+          TEST_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.TEST_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_PRODUCTION_REF: ${{ secrets.SUPABASE_PRODUCTION_REF }}
+        run: node scripts/keep-test-awake.mjs

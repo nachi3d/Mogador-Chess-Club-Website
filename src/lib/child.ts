@@ -187,6 +187,19 @@ export async function fetchChildren(
 /* ── Resolution ──────────────────────────────────────────────────────────── */
 
 let active: Child | null = null;
+/** The account's children, as last read on this page. Empty until resolved. */
+let known: readonly Child[] = [];
+
+/**
+ * The children the signed-in account holds, as read by this page's
+ * resolution — so a caller can tell a SIBLING (whose rows this account may
+ * write and read) from somebody else's learner (whose rows RLS refuses).
+ * Empty until `resolveChild()` has read the list; a caller must treat empty as
+ * "unknown", never as "no siblings".
+ */
+export function knownChildren(): readonly Child[] {
+  return known;
+}
 let resolving: Promise<Child | null> | null = null;
 
 /** The synchronous answer, for a caller that must not await. */
@@ -225,6 +238,7 @@ export async function resolveChild(): Promise<Child | null> {
       /* ⚠️ A FAILED READ IS NOT AN EMPTY ACCOUNT. Falling through here would
          reach the `length === 0` branch below and insert a duplicate learner. */
       if (!children) return null;
+      known = children;
 
       /* ⚠️ The remembered choice is re-validated against what the account
          actually holds. A child that was graduated away, or deleted, must not

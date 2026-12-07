@@ -625,4 +625,35 @@ test.describe('v2-S3 — progress sync', () => {
     expect(local.owner).toBe(secondChild);
     expect(Object.keys(local.exercises)).toEqual([]);
   });
+
+  /* ═══ The jetons on /progres/ are refreshed there (v0.34.0) ═══════════ */
+
+  /**
+   * ⚠️ THE AWARD LANDS AFTER THE STUDENT'S LAST /compte/ VISIT, which is the
+   * whole point: before v0.34.0 the mirror moved only on the account page's
+   * full merge, so this read 0 — and the block stayed hidden — until the
+   * student happened to open /compte/ again. Watched to fail on that code.
+   */
+  test('jetons given in class show on /progres/ without a visit to /compte/', async ({ page }) => {
+    const email = e2eEmail('jetons-refresh');
+    const user = await createConfirmedUser({ email, displayName: 'Nour' });
+    created.push(user.id);
+    await signIn(page, email);
+    /* The merge on /compte/ has FINISHED — this is the "last visit". (Leaving
+       before it finishes is a different path, covered by tests/sync/ →
+       'awards-refresh-unadopted'.) */
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+    const child = await childOf(user.id, false);
+
+    const { error } = await adminClient()
+      .from('point_awards')
+      .insert([{ child_id: child, points: 7, reason: 'Belle partie en séance' }]);
+    expect(error, error?.message).toBeNull();
+
+    await page.goto('/progres/');
+    const block = page.getByTestId('progress-teacher');
+    await expect(block).toBeVisible();
+    await expect(block.locator('[data-score-jetons]')).toHaveText('7');
+    await expect(block.locator('[data-award-list]')).toContainText('Belle partie en séance');
+  });
 });
