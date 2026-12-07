@@ -11,6 +11,21 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.34.0] — 2026-12-07
+
+**In short:** a points audit, with four defects fixed (one learner's progress
+merged into another's; phantom game rows on every `/compte/` visit; staff and
+family totals truncated at 1,000 rows; "exercices résolus" counting rows rather
+than exercises). Signing out now empties the device once the upload is
+confirmed. A hint opened after solving costs nothing. A quick-share sheet with
+a QR code generated at build time. An offline sync check in every build. And a
+`keep-test-awake` workflow so the free tier stops pausing the test project.
+
+⚠️ **Read before upgrading a reader's expectations:** "Dix exercices résolus"
+now counts catalogue exercises only, and **can disappear** for a reader who
+earned it through tutorial steps (see "Changed — rules" below). No points or
+rank move with it. Nothing already recorded is restored by the hint rule.
+
 ### Fixed — the points audit
 
 - **One learner's progress was merged into another's.** The sign-in merge folded
@@ -8082,7 +8097,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.30.0...v0.31.0
