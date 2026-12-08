@@ -330,6 +330,71 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
     check('and the page is told', fired === 1, `fired=${fired}`);
   },
 
+  /* v0.35.0 — the history on /progres/ and the counters are the SAME rows of
+     the SAME child: every cloud row (paged past the cap), plus what waits to
+     upload, and nothing of a sibling's. A switch switches both. */
+  async 'history-agrees'() {
+    const progress = await progressLib();
+    const childApi = await childLib();
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    /* 1,002 rows for Aya — over the 1,000-row cap — including a loss and two
+       counter-derived rows whose played_at is only an upload time. */
+    for (let i = 0; i < 1000; i++) {
+      T('game_results').push({
+        child_id: 'aya', id: `uuid-${String(i).padStart(4, '0')}`, level: 'debutant',
+        outcome: i % 3 === 0 ? 'loss' : 'win',
+        played_at: new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString(),
+      });
+    }
+    T('game_results').push(
+      { child_id: 'aya', id: 'legacy:avance:loss:0', level: 'avance', outcome: 'loss', played_at: '2026-12-01T09:00:00Z' },
+      { child_id: 'aya', id: 'guest:b1:avance:draw:0', level: 'avance', outcome: 'draw', played_at: '2026-12-01T09:00:00Z' },
+      { child_id: 'badr', id: 'uuid-b1', level: 'intermediaire', outcome: 'win', played_at: '2026-11-02T10:00:00Z' },
+      { child_id: 'badr', id: 'uuid-b2', level: 'intermediaire', outcome: 'loss', played_at: '2026-11-03T10:00:00Z' },
+    );
+    /* Aya's device: stale counters (3 games — the bug report) and one game
+       still queued, played at the club; one queued game is Badr's. */
+    write({ exercises: {}, games: { debutant: { wins: 2, draws: 0, losses: 1 } }, guest: { batch: '', games: {} }, owner: 'aya', announced: [], log: [] });
+    storage.setItem(QUEUE, JSON.stringify({
+      queue: [
+        { t: 'game', id: 'q-aya', level: 'avance', o: 'win', c: 'aya', a: '2026-12-08T17:00:00.000Z' },
+        { t: 'game', id: 'q-badr', level: 'avance', o: 'win', c: 'badr', a: '2026-12-08T16:00:00.000Z' },
+      ],
+      imported: ['aya'],
+    }));
+    childApi.chooseChild('acct-1', { id: 'aya', name: 'aya', isSelf: false });
+
+    const tally = (rows: readonly { level: string; outcome: string }[]) => {
+      const out: Record<string, { wins: number; draws: number; losses: number }> = {};
+      for (const g of [...rows].sort((a, b) => a.level.localeCompare(b.level))) {
+        const b = (out[g.level] ??= { wins: 0, draws: 0, losses: 0 });
+        if (g.outcome === 'win') b.wins += 1;
+        else if (g.outcome === 'draw') b.draws += 1;
+        else b.losses += 1;
+      }
+      return JSON.stringify(out);
+    };
+    const sorted = (games: Record<string, unknown>) =>
+      JSON.stringify(Object.fromEntries(Object.entries(games).sort(([a], [b]) => a.localeCompare(b))));
+
+    const aya = await progress.loadGameHistory();
+    check('Aya: a history is returned', aya !== null);
+    const list = aya ?? [];
+    check('Aya: every cloud row, paged past 1,000, plus her queued game', list.length === 1003, `listed=${list.length}`);
+    check('Aya: none of Badr’s', !list.some((g) => g.id.startsWith('uuid-b') || g.id === 'q-badr'));
+    check('Aya: the counters count exactly the listed games', sorted(read().games) === tally(list), `${sorted(read().games)} vs ${tally(list)}`);
+    const truth = [...rowsOf('game_results', 'aya').map((r) => ({ level: String(r['level']), outcome: String(r['outcome']) })), { level: 'avance', outcome: 'win' }];
+    check('Aya: and those are her rows', tally(list) === tally(truth));
+    check('Aya: the queued game is first, pending, with its club date', list[0]?.id === 'q-aya' && list[0].pending && list[0].at === '2026-12-08T17:00:00.000Z', JSON.stringify(list[0]));
+    const undated = list.filter((g) => g.at === null).map((g) => g.id).sort();
+    check('Aya: counter-derived rows carry no date, and come last', JSON.stringify(undated) === '["guest:b1:avance:draw:0","legacy:avance:loss:0"]' && list.slice(-2).every((g) => g.at === null), JSON.stringify(undated));
+
+    childApi.chooseChild('acct-1', { id: 'badr', name: 'badr', isSelf: false });
+    const badr = (await progress.loadGameHistory()) ?? [];
+    check('Badr: his two rows and his queued game, nothing of Aya’s', JSON.stringify(badr.map((g) => g.id)) === '["q-badr","uuid-b2","uuid-b1"]', `${badr.length} listed: ${JSON.stringify(badr.slice(0, 5).map((g) => g.id))}`);
+    check('Badr: the counters switched with the list', read().owner === 'badr' && sorted(read().games) === tally(badr), sorted(read().games));
+  },
+
   /* A failed award read must not wipe the jetons a student was shown. */
   async 'awards-failed-read'() {
     const progress = await progressLib();

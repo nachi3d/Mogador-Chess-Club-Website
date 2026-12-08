@@ -11,6 +11,39 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Changed — a signed-in learner's game history is their rows
+
+The list of games on `/progres/` was a device-only log (the last 50 games on
+this device) while the counters beside it counted every device, so a history of
+3 games could sit beside points from 5 wins.
+
+- **Signed in:** the list is the chosen child's `game_results` rows plus any
+  games still waiting to upload, read in pages (no 1,000-row ceiling). The
+  counters are rebuilt from the **same rows by the same rule** —
+  `gameRowsFor()` in `progress-sync.ts`, which the sign-in merge now uses
+  too — so the two cannot disagree except through a second copy of it.
+  Choosing another child on "Qui joue ?" switches both.
+- **Guests keep the device log** exactly as before.
+- **Games with no real date are listed apart, under "Sans date" / "No date".**
+  Rows built from old counters (`legacy:…`) **and** guest play carried up at
+  sign-in (`guest:…`) got `played_at` from the column default — the moment of
+  upload, not of play. Printing it would date a term of games to the afternoon
+  somebody signed in, so those rows show no date, below the dated ones, with
+  one line saying they count but their day was not recorded. ⚠️ `guest:` rows
+  were not in the brief: same defect, same treatment.
+- **A game played offline now keeps its date.** Queued games carry the time
+  they were played and send it as `played_at`; until now the upload time was
+  stored. Entries queued by an older build send the upload time, as before.
+- **If the rows cannot be read** (offline, an expired session), the page draws
+  the device log — behind, but not empty.
+- A loss is drawn exactly like a win (Critical Feature 35) — asserted on the
+  computed style, not assumed. The rows are styled from
+  `src/styles/progress-rows.css`, including the new subheading.
+- `check:sync` gains **`history-agrees`** (19 scenarios, 48 checks): 1,002 rows
+  over the cap, a sibling's rows and queue, stale counters, a switch. Watched to
+  fail five ways — no paging, counters not rebuilt, no child filter, legacy rows
+  dated, the queue unfiltered.
+
 ## [0.34.0] — 2026-12-07
 
 **In short:** a points audit, with four defects fixed (one learner's progress

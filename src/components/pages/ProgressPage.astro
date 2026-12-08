@@ -474,9 +474,12 @@ function achievementLabel(id: string): string {
         it cost something after all. Nothing here is summed; the points block
         above owns the arithmetic.
 
-        ⚠️ IT RENDERS FROM `localStorage`, so a guest has one too. That is the
-        guest-first rule, and it is also why the list is bounded — see
-        GAME_LOG_MAX in progress.ts. */}
+        ⚠️ A GUEST'S LIST IS THE DEVICE LOG, bounded by GAME_LOG_MAX. A SIGNED-IN
+        LEARNER'S IS THAT CHILD'S `game_results` ROWS plus what waits to upload
+        (v0.35.0) — the same rows the counters are rebuilt from, by the same
+        rule in progress-sync.ts, so the list can no longer show 3 games beside
+        points from 5 wins. Undated rows (counted before dates were kept) are
+        listed apart under their own heading, never given an invented day. */}
     {/* Strings ride on the element, like the awards block above: a bundled
         module script cannot call `t()`, and the i18n layer stays server-side. */}
     <section
@@ -499,6 +502,11 @@ function achievementLabel(id: string): string {
       <p class="progress-block-intro">{t('games.intro')}</p>
       <ol class="game-log" data-game-log></ol>
       <p class="game-log-trimmed" data-games-trimmed hidden></p>
+      <div data-games-undated hidden>
+        <h3 class="game-log-subtitle">{t('games.undated.title')}</h3>
+        <p class="progress-block-intro">{t('games.undated.intro')}</p>
+        <ol class="game-log" data-game-log-undated></ol>
+      </div>
     </section>
 
     {/* Shown instead of the block above when nothing has been played. Separate
@@ -571,12 +579,15 @@ function achievementLabel(id: string): string {
     currentWeek,
     gameLog,
     GAME_LOG_MAX,
+    loadGameHistory,
     refreshAwards,
     startSync,
     syncState,
     SYNC_EVENT,
   } from '@lib/progress';
   import { refreshScore } from '@lib/score';
+  import { hasAuthFlag } from '@lib/auth-flag';
+  import { CHILD_EVENT } from '@lib/child';
 
   /**
    * The weekly habit mark.
@@ -633,89 +644,141 @@ function achievementLabel(id: string): string {
   const gamesBlock = document.querySelector('[data-games-block]') as HTMLElement | null;
   const gamesEmpty = document.querySelector('[data-games-empty]') as HTMLElement | null;
   const gameList = document.querySelector('[data-game-log]') as HTMLElement | null;
+  const undatedBox = document.querySelector('[data-games-undated]') as HTMLElement | null;
+  const undatedList = document.querySelector('[data-game-log-undated]') as HTMLElement | null;
+  const trimmed = document.querySelector('[data-games-trimmed]') as HTMLElement | null;
 
-  if (gamesBlock && gameList) {
-    const entries = gameLog();
+  interface ListedGame {
+    readonly level: string;
+    readonly outcome: string;
+    readonly at: string | null;
+    readonly pending?: boolean;
+  }
+
+  /**
+   * Draw a list of games, replacing whatever was drawn before.
+   *
+   * `bounded` is true for the device log, which keeps only GAME_LOG_MAX and
+   * says so when full; a signed-in learner's list is every row, and says
+   * nothing of the kind. `splitUndated` puts games with no real date under
+   * their own heading — only the cloud list has those by construction (a
+   * device-log entry without `at` predates timestamps and keeps the old
+   * presentation: simply no date).
+   */
+  function drawGames(entries: readonly ListedGame[], bounded: boolean, splitUndated: boolean) {
+    if (!gamesBlock || !gameList) return;
+    gameList.replaceChildren();
+    undatedList?.replaceChildren();
+    if (undatedBox) undatedBox.hidden = true;
+    if (trimmed) trimmed.hidden = true;
 
     if (entries.length === 0) {
       /* Nothing played: the block stays hidden and the one line shows. */
+      gamesBlock.hidden = true;
       if (gamesEmpty) gamesEmpty.hidden = false;
-    } else {
-      gamesBlock.hidden = false;
-
-      const d = gamesBlock.dataset;
-      const outcomeLabel: Record<string, string> = {
-        win: d.labelWin ?? '',
-        draw: d.labelDraw ?? '',
-        loss: d.labelLoss ?? '',
-      };
-      let levelLabel: Record<string, string> = {};
-      try {
-        levelLabel = JSON.parse(d.levelLabels ?? '{}') as Record<string, string>;
-      } catch {
-        /* A malformed attribute must not cost the reader the list; the raw
-           level id is a worse label and still a true one. */
-      }
-
-      const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
-      const dayFmt = new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
-
-      const countEl = document.querySelector('[data-games-count]') as HTMLElement | null;
-      if (countEl) {
-        countEl.textContent =
-          entries.length === 1
-            ? (d.countOne ?? '')
-            : (d.countPattern ?? '').replace('%s', String(entries.length));
-      }
-
-      for (const game of entries) {
-        const row = document.createElement('li');
-        row.className = 'progress-row game-row';
-        row.dataset['outcome'] = game.outcome;
-
-        const label = document.createElement('span');
-        label.className = 'progress-row-label';
-        /* The LEVEL is the label, because "which opponent" is the thing a
-           student remembers a game by. */
-        label.textContent = levelLabel[game.level] ?? game.level;
-
-        /* A date when the row carries a usable one, and simply nothing when it
-           does not — the same rule as the awards list. A game with no
-           timestamp is still a game that happened; "Invalid Date" beside it
-           would be worse than silence. */
-        if (game.at) {
-          const stamp = Date.parse(game.at);
-          if (!Number.isNaN(stamp)) {
-            const when = document.createElement('span');
-            when.className = 'award-when';
-            when.textContent = dayFmt.format(new Date(stamp));
-            label.appendChild(when);
-          }
-        }
-
-        const outcome = document.createElement('span');
-        /* ⚠️ ONE CLASS FOR ALL THREE OUTCOMES. A `.game-loss` in red would make
-           a loss cost something on a site whose rules say it costs nothing
-           (Critical Feature 35). The word is the signal. */
-        outcome.className = 'progress-row-count game-outcome';
-        outcome.textContent = outcomeLabel[game.outcome] ?? game.outcome;
-
-        row.append(label, outcome);
-        gameList.appendChild(row);
-      }
-
-      /* Said out loud when the log is full, rather than letting a student
-         wonder where their first games went. */
-      const trimmed = document.querySelector('[data-games-trimmed]') as HTMLElement | null;
-      if (trimmed && entries.length >= GAME_LOG_MAX) {
-        trimmed.textContent = (d.trimmedPattern ?? '').replace('%s', String(GAME_LOG_MAX));
-        trimmed.hidden = false;
-      }
+      return;
     }
+    gamesBlock.hidden = false;
+    if (gamesEmpty) gamesEmpty.hidden = true;
+
+    const d = gamesBlock.dataset;
+    const outcomeLabel: Record<string, string> = {
+      win: d.labelWin ?? '',
+      draw: d.labelDraw ?? '',
+      loss: d.labelLoss ?? '',
+    };
+    let levelLabel: Record<string, string> = {};
+    try {
+      levelLabel = JSON.parse(d.levelLabels ?? '{}') as Record<string, string>;
+    } catch {
+      /* A malformed attribute must not cost the reader the list; the raw
+         level id is a worse label and still a true one. */
+    }
+
+    const locale = document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR';
+    const dayFmt = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    const countEl = document.querySelector('[data-games-count]') as HTMLElement | null;
+    if (countEl) {
+      countEl.textContent =
+        entries.length === 1
+          ? (d.countOne ?? '')
+          : (d.countPattern ?? '').replace('%s', String(entries.length));
+    }
+
+    for (const game of entries) {
+      const row = document.createElement('li');
+      row.className = 'progress-row game-row';
+      row.dataset['outcome'] = game.outcome;
+      if (game.pending) row.dataset['pending'] = 'true';
+
+      const label = document.createElement('span');
+      label.className = 'progress-row-label';
+      /* The LEVEL is the label, because "which opponent" is the thing a
+         student remembers a game by. */
+      label.textContent = levelLabel[game.level] ?? game.level;
+
+      /* A date when the row carries a usable one, and simply nothing when it
+         does not. A game with no timestamp is still a game that happened;
+         "Invalid Date" beside it would be worse than silence. */
+      const stamp = game.at ? Date.parse(game.at) : Number.NaN;
+      if (!Number.isNaN(stamp)) {
+        const when = document.createElement('span');
+        when.className = 'award-when';
+        when.textContent = dayFmt.format(new Date(stamp));
+        label.appendChild(when);
+      }
+
+      const outcome = document.createElement('span');
+      /* ⚠️ ONE CLASS FOR ALL THREE OUTCOMES. A `.game-loss` in red would make
+         a loss cost something on a site whose rules say it costs nothing
+         (Critical Feature 35). The word is the signal. */
+      outcome.className = 'progress-row-count game-outcome';
+      outcome.textContent = outcomeLabel[game.outcome] ?? game.outcome;
+
+      row.append(label, outcome);
+      const target = splitUndated && Number.isNaN(stamp) && undatedList ? undatedList : gameList;
+      target.appendChild(row);
+    }
+    if (undatedBox && undatedList && undatedList.childElementCount > 0) undatedBox.hidden = false;
+
+    /* Said out loud when the log is full, rather than letting a student
+       wonder where their first games went. */
+    if (bounded && trimmed && entries.length >= GAME_LOG_MAX) {
+      trimmed.textContent = (d.trimmedPattern ?? '').replace('%s', String(GAME_LOG_MAX));
+      trimmed.hidden = false;
+    }
+  }
+
+  /**
+   * ⚠️ A SIGNED-IN READER'S LIST WAITS FOR THEIR ROWS rather than painting the
+   * device log first: the device log is the thing that disagreed with the
+   * counters, and flashing it before the real list is the bug for a second.
+   * When the rows cannot be read (offline, a dead session) the device log is
+   * what there is, and it is drawn — a list that is behind beats no list.
+   * After the rows land the counters have been rebuilt from them, so the
+   * score is recomputed too.
+   */
+  async function drawCloudGames() {
+    const history = await loadGameHistory();
+    if (history === null) {
+      drawGames(gameLog(), true, false);
+      return;
+    }
+    drawGames(history, false, true);
+    refreshScore();
+  }
+
+  if (hasAuthFlag()) {
+    void drawCloudGames();
+    /* "Qui joue ?" switches the list with the learner. */
+    window.addEventListener(CHILD_EVENT, () => void drawCloudGames());
+  } else {
+    drawGames(gameLog(), true, false);
   }
 
   /**
