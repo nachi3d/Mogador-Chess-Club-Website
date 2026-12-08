@@ -2321,3 +2321,25 @@ host does not resolve.
   answers Cloudflare **521** while `/rest/v1/` already answers 401. A build in
   that window fails in `fetch-agenda` with a Cloudflare error page in its log.
   Wait for auth to answer 200 before re-running anything.
+
+## ⚠️ The test project's seeded sessions EXPIRE (found 2026-12-08)
+
+**Read when:** `mobile-app.spec.ts` "the next session is shown with its venue",
+an agenda spec or `booking-ui.spec.ts` fails with an element **not found**
+rather than a wrong value.
+
+`supabase/seed/seed-test.mjs` creates its sessions **7, 14 and 21 days after
+the day it is run**. It was last run in August; by December every seeded
+published session was in the past, and the only future rows were
+`role-separation.spec.ts`'s draft and cancelled ones. A build baked no upcoming
+session at all, and the dashboard had nothing to show.
+
+⚠️ **It passed anyway, sometimes** — a build that happened to bake another
+job's transient booking session found one. That is the likeliest explanation
+for the red 087cbad gate (agenda, booking-ui, mobile-app together) that went
+green on the next push with nothing changed.
+
+**The remedy is `node supabase/seed/seed-test.mjs`** (refuses production,
+idempotent, keeps the migrated session). Check first, read-only: a
+`sessions` select ordered by `starts_at desc` on the test project should show a
+**published** row in the future.
