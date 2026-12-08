@@ -1086,6 +1086,22 @@ will actually do it.
 - [ ] As a prof, `/admin/eleve/`: "exercices résolus" counts real exercises
       only — never more than the number of exercises on the site
 
+### v0.35.0 — game history for signed-in learners
+
+- [ ] Signed in, play two games on a phone and one on a laptop (one of them a
+      **loss**). `/progres/` on either device lists all three, newest first,
+      and the count reads "3 parties". The loss looks exactly like the wins
+- [ ] An account that existed before v2-S3, or that played as a guest before
+      signing up: its old games appear under **"Sans date"** at the bottom,
+      with no date and the sentence explaining why — never dated to the day of
+      sign-in
+- [ ] Two children on one account: switch on "Qui joue ?" in `/compte/`, open
+      `/progres/`. Only that child's games, and the points block agrees with
+      them
+- [ ] Wifi **off**, signed in: play a game, open `/progres/`. The game is
+      there. Wifi on, reload: still there, with the day it was played
+- [ ] Signed **out**: `/progres/` shows this device's games as before
+
 ### v0.34.0 — jetons and shared devices
 
 - [ ] Signed in as a student, open `/progres/`. A prof gives jetons on

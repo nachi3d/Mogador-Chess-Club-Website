@@ -70,3 +70,16 @@
   font-family: var(--font-notation);
   white-space: nowrap;
 }
+
+/* ── Games with no real date (v0.35.0) ──────────────────────────────────────
+   A signed-in learner's history lists counter-derived games (legacy counters,
+   guest play carried up at sign-in) apart, under their own heading, rather
+   than dating them to the upload. The rows inside are the SAME rows as above,
+   built by the same script — only the heading is new. Same outcome treatment:
+   nothing here distinguishes a loss (Critical Feature 35). */
+.progress-block .game-log-subtitle {
+  margin: var(--mcc-space-md) 0 var(--mcc-space-2xs);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--mcc-text-primary);
+}

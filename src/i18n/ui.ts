@@ -299,6 +299,10 @@ const fr = {
   'games.countOne': '1 partie',
   /* Shown when the log is full and older games have fallen off the end. */
   'games.trimmed': 'Les %s dernières.',
+  /* Games counted from before dates were kept (legacy counters, or guest play
+     carried up at sign-in): listed apart, never given an invented day. */
+  'games.undated.title': 'Sans date',
+  'games.undated.intro': 'Ces parties comptent, mais leur jour n’a pas été noté : elles datent d’avant que le site l’enregistre, ou d’avant ta connexion.',
   'score.achievements': 'Accomplissements',
   'score.achievements.count': '%s sur %s',
   'score.achievements.locked': 'Pas encore',
@@ -1453,6 +1457,8 @@ const en: Record<keyof typeof fr, string> = {
   'games.count': '%s games',
   'games.countOne': '1 game',
   'games.trimmed': 'The last %s.',
+  'games.undated.title': 'No date',
+  'games.undated.intro': 'These games count, but their day was not recorded: they were played before the site kept dates, or before you signed in.',
   'score.achievements': 'Achievements',
   'score.achievements.count': '%s of %s',
   'score.achievements.locked': 'Not yet',

@@ -412,6 +412,11 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     later flush on the page was swallowed. Both pinned in `tests/sync/`.
 94. **A failed read never empties a mirror.** `readAwards()` returns NULL on
     error, never `[]` — mirroring `[]` erased a student's jetons from screen.
+95. **A signed-in learner's game LIST and game COUNTERS come from one rule,
+    `gameRowsFor()`** — the child's rows (paged) plus what waits to upload.
+    A guest's list stays the device log. ⚠️ **A counter-derived row
+    (`legacy:`, `guest:`) is never dated** — its `played_at` is an upload
+    time; it is listed under "Sans date". See supabase.md → "The game history".
 
 ---
 
