@@ -247,3 +247,26 @@ unavoidable, do it in Node (`readFileSync(p, 'utf8')` → `writeFileSync(p, s,
 - **Check before trusting a file you scripted:** a scan for `Ã` or `Â` finds it
   instantly, and `git diff --stat` shows a whole-file rewrite where a small
   change was intended.
+
+## ⚠️ A BARE `tsc --noEmit` REPORTS ~20 ERRORS IN `src/lib/boutique.ts`. THEY ARE NOT REAL.
+
+`tsc` and `astro check` disagree because they read different content types.
+`astro:content`'s collection types come from `.astro/content.d.ts`, which is
+GENERATED (`astro sync`, which `astro check` runs first) and gitignored.
+
+- **`astro check`** (inside `npm run build`, so on every CI build) regenerates
+  the file from `src/content.config.ts`, where the `boutique` collection is
+  defined, then type-checks. It passes: the gate's web server is
+  `npm run build && npm run preview`, chained with `&&`, so not one spec could
+  have run if it had failed.
+- **A bare `tsc`** reads whatever `.astro/content.d.ts` is on disk. On the
+  Smart App Control machine that copy dates from 1 Sep 2026; `boutique`
+  arrived on 22 Sep (0a65926). So `getCollection('boutique')` is "not a
+  collection", its entries are `never`, and every field access after it errors.
+  `astro sync` cannot refresh the file there either: it hangs and writes
+  nothing (checked 16 Dec 2026, killed after 120 s).
+
+**So on that machine, treat those boutique.ts lines as the baseline and look
+only for NEW lines.** On any machine where Astro runs, `npx astro sync` clears
+them. Never "fix" them with casts in `boutique.ts`, because the code is right
+and the generated file is stale.
