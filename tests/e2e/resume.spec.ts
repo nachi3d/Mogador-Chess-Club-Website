@@ -452,8 +452,11 @@ test.describe('the index pages offer the same resume', () => {
        nothing has painted yet, which is what the inline resolver buys. */
     await expect(page.getByTestId('resume-exercices')).toBeVisible();
 
-    const cls = await readCls(page);
-    expect(cls, `/exercices/ shifted by ${cls} when the resume card appeared`).toBeLessThan(0.001);
+    const { cls, sources } = await readCls(page);
+    expect(
+      cls,
+      `/exercices/ shifted by ${cls} when the resume card appeared. Moved: ${sources.join('; ') || '(no sources)'}`,
+    ).toBeLessThan(0.001);
   });
 
   test('the resume card never appears without JavaScript', async ({ browser }) => {
