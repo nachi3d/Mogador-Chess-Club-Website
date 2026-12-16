@@ -1384,7 +1384,11 @@ throttle and the reset flow in full:
 
 ### ⚠️ A PAUSED TEST PROJECT IS THE ENVIRONMENT — and it is kept awake
 
-`keep-test-awake.yml` reads the test project twice a week (from `main` only).
+`keep-test-awake.yml` runs **three times a day** (from `main` only), three
+counted reads each, and each read must prove **Postgres** answered (PostgREST's
+counted `Content-Range`, the test project's `sb-project-ref`). ⚠️ **Never thin
+it back to "a few times a week"**: twice a week was green while the project
+paused — Supabase wants a few database requests *every day*.
 **A red run there means the project is paused: restore it in the Supabase
 dashboard before blaming a gate.** Signature: the test host does not resolve,
 or answers 521 while REST answers 401. See
