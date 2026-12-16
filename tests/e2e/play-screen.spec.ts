@@ -103,7 +103,7 @@ test.describe('full screen — the native API, where it exists', () => {
     );
   });
 
-  test('enters with the button, and leaves with the button or Escape', async ({ page }) => {
+  test('enters with the button, and leaves with the button or when the browser leaves', async ({ page }) => {
     await openPlay(page);
     await toggle(page).click();
     await expect(shell(page)).toHaveAttribute('data-screen', 'native');
@@ -118,9 +118,16 @@ test.describe('full screen — the native API, where it exists', () => {
     await expect(shell(page)).toHaveAttribute('data-screen', 'off');
     expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
 
+    /* ⚠️ ESCAPE IN NATIVE FULL SCREEN BELONGS TO THE BROWSER, and headless
+       Chromium consumes the key WITHOUT leaving full screen — the first gate
+       (run 49824880399) saw `data-screen` stay "native" with the press
+       delivered. A real browser leaves, fires `fullscreenchange`, and the hook
+       follows. That following is the page's half, so the spec makes the
+       browser leave the way Escape does and checks the page notices. The
+       hook's OWN Escape handler is proved by the focus-mode test below. */
     await toggle(page).click();
     await expect(shell(page)).toHaveAttribute('data-screen', 'native');
-    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.exitFullscreen());
     await expect(shell(page)).toHaveAttribute('data-screen', 'off');
     expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
     await expect(toggle(page)).toHaveText('Plein écran');

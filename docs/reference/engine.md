@@ -351,6 +351,11 @@ the random-move implementation. **Read it before re-tuning a level.**
 - **The way out is the same button and Escape, in both modes.** The browser
   handles Escape in native full screen and usually swallows the key; the hook
   handles it for the focus mode and, harmlessly, for native as well.
+  ⚠️ **Headless Chromium consumes Escape in native full screen WITHOUT
+  leaving** (gate run 49824880399: `data-screen` stayed `native`). So the spec
+  makes the browser leave (`document.exitFullscreen()`) and checks the page
+  follows `fullscreenchange`. A real Escape on a real browser is in
+  MANUAL-TESTS.
 - ⚠️ **Nothing remounts.** The shell (`data-testid="play-shell"`) wraps both
   the setup form and the game, and only its `data-screen` attribute changes.
   `play-screen.spec.ts` marks the `cg-board` element, holds the engine's reply,
