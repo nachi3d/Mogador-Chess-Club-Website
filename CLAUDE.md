@@ -417,6 +417,13 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     A guest's list stays the device log. ⚠️ **A counter-derived row
     (`legacy:`, `guest:`) is never dated** — its `played_at` is an upload
     time; it is listed under "Sans date". See supabase.md → "The game history".
+96. **Full screen on `/jouer/` is chosen by FEATURE, never by user agent.** The
+    element Fullscreen API where it exists; otherwise (iPhone — no API) a CSS
+    focus mode, `<html data-play-focus>`. ⚠️ **Both change ATTRIBUTES, never
+    the tree** — a remount would reset the game. See engine.md → "Full screen".
+97. **Captured pieces are DERIVED from the move history, never stored, and a
+    captured promoted piece counts as the PAWN it was.** `deriveMaterial()`;
+    `scripts/check-captures.mjs`, a build step, proves it on random games.
 
 ---
 
@@ -563,6 +570,8 @@ rejected on exactly this ground.
   WEAK, `skill` below 20 makes it INACCURATE — not interchangeable. **Re-measure,
   do not re-reason.**
 - ⚠️ **The engine is just a `MoveProvider`** — `PlayView` talks to nothing else.
+- ⚠️ **Specs about what surrounds a game use `helpers/fake-engine.ts`**, a
+  scripted opponent; `play.spec.ts` alone keeps the real engine.
 
 **➡️ The measured table, what each level is FOR, and the levers in full:
 [`docs/reference/engine.md`](./docs/reference/engine.md) → "Play mode — Stockfish in a Worker". Read it before

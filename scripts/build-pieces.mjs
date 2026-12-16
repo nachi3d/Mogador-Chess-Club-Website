@@ -144,11 +144,22 @@ for (const id of SETS) {
    * page. The rest of the selector is Chessground's own — this file replaces
    * `chessground.cburnett.css`, which had exactly the same shape without the
    * set prefix.
+   *
+   * ⚠️ EVERY RULE CARRIES A SECOND SELECTOR: `.mcc-captured-piece` (v0.36).
+   * The captured rows on /jouer/ draw pieces OUTSIDE the board, in the same
+   * set. Grouped onto the same declaration, the artwork is not repeated — the
+   * cost is the selector text, a few hundred bytes a set before brotli. The
+   * alternative, a `cg-wrap` class on the rows, would have pulled in
+   * Chessground's absolute positioning and every `.cg-wrap` rule in board.css.
    */
   const css =
     HEADER(`Piece set: ${id}`) +
     pieces
-      .map((p) => `.pieces-${id} .cg-wrap piece.${p.role}.${p.colour}{background-image:${p.url}}`)
+      .map(
+        (p) =>
+          `.pieces-${id} .cg-wrap piece.${p.role}.${p.colour},` +
+          `.pieces-${id} .mcc-captured-piece.${p.role}.${p.colour}{background-image:${p.url}}`,
+      )
       .join('\n') +
     '\n';
 
