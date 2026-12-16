@@ -11,6 +11,15 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.35.0] — 2026-12-16
+
+**In short:** a signed-in learner's game history is now read from their saved
+games, so the list and the counters beside it agree on every device. Games with
+no real date are listed apart, under "Sans date". A game played offline keeps
+the time it was played. Also: `test:branch` fails loudly when its git diff
+fails, the gate re-dates the test project's seeded sessions before every build,
+and CLAUDE.md is split back to 78%.
+
 ### Changed — a signed-in learner's game history is their rows
 
 The list of games on `/progres/` was a device-only log (the last 50 games on
@@ -8171,7 +8180,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.31.0...v0.32.0
