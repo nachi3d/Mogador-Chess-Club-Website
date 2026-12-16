@@ -12,7 +12,12 @@
  * production all abort before a single request is made.
  * ─────────────────────────────────────────────────────────────────────────
  *
- * Usage:  node supabase/seed/seed-test.mjs
+ * Usage:  node supabase/seed/seed-test.mjs              everything
+ *         node supabase/seed/seed-test.mjs --sessions   re-date the sessions only
+ *
+ * ⚠️ THE GATE RUNS `--sessions` IN EVERY JOB, RIGHT BEFORE ITS BUILD
+ * (`.github/workflows/gate.yml`). Seeded dates are "N days from now", so they
+ * are only as fresh as the last run — the build has to be that run.
  */
 
 import { createClient } from '@supabase/supabase-js';
@@ -164,6 +169,33 @@ async function seedChildren(idByEmail) {
   }
 }
 
+/**
+ * `--sessions`: re-date the four seed sessions and nothing else — no users, no
+ * children, no deletes. What the gate runs before every build.
+ */
+const SESSIONS_ONLY = process.argv.includes('--sessions');
+
+/**
+ * ⚠️ FIXED IDS, SO A RE-SEED MOVES THE SAME ROWS RATHER THAN MAKING NEW ONES.
+ * Same shape as the migrated session's `5e5e0912-…` id, under a `5eed` prefix
+ * nothing else uses. Never reorder: index n is the n-th session below.
+ */
+const SEED_SESSION_IDS = [
+  '5eed0000-0000-4000-8000-000000000001',
+  '5eed0000-0000-4000-8000-000000000002',
+  '5eed0000-0000-4000-8000-000000000003',
+  '5eed0000-0000-4000-8000-000000000004',
+];
+
+/**
+ * ⚠️ RELATIVE TO *NOW*, AND "NOW" HAS TO BE THE BUILD. Dates computed from the
+ * day the seed ran are only future for three weeks after it: the August seed
+ * left a December project with no upcoming published session, and agenda,
+ * booking-ui and mobile-app went red together (docs/reference/testing.md,
+ * "The test project's seeded sessions EXPIRE"). The gate therefore runs
+ * `--sessions` in every job right before it builds, so the build is never
+ * more than minutes away from the moment the dates were computed.
+ */
 function isoDaysFromNow(days, hour) {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + days);
@@ -175,40 +207,47 @@ async function main() {
   console.log(`seed → project "${env.testRef}" (production is "${env.productionRef}")`);
 
   const ids = [];
-  const idByEmail = new Map();
-  for (const person of PEOPLE) {
-    const id = await upsertPerson(person);
-    ids.push(id);
-    if (id) idByEmail.set(person.email, id);
+  if (!SESSIONS_ONLY) {
+    const idByEmail = new Map();
+    for (const person of PEOPLE) {
+      const id = await upsertPerson(person);
+      ids.push(id);
+      if (id) idByEmail.set(person.email, id);
+    }
+    await seedChildren(idByEmail);
   }
 
-  await seedChildren(idByEmail);
-
-  const createdBy = ids[0] ?? null;
+  /* ⚠️ `--sessions` leaves `created_by` OUT of the payload rather than nulling
+     it: an upsert updates only the columns it is given, so a row the full seed
+     attributed to seed-admin keeps that attribution. */
+  const createdBy = SESSIONS_ONLY ? {} : { created_by: ids[0] ?? null };
   const sessions = [
     {
+      id: SEED_SESSION_IDS[0],
       starts_at: isoDaysFromNow(7, 16),
       title_fr: 'Séance découverte',
       title_en: 'Discovery session',
       level: 'debutant',
       status: 'published',
-      created_by: createdBy,
+      ...createdBy,
     },
     {
+      id: SEED_SESSION_IDS[1],
       starts_at: isoDaysFromNow(14, 16),
       title_fr: 'Tactiques : la fourchette',
       title_en: 'Tactics: the fork',
       level: 'intermediaire',
       status: 'published',
-      created_by: createdBy,
+      ...createdBy,
     },
     {
+      id: SEED_SESSION_IDS[2],
       starts_at: isoDaysFromNow(21, 16),
       title_fr: 'Finales de tours',
       title_en: 'Rook endgames',
       level: 'avance',
       status: 'draft',
-      created_by: createdBy,
+      ...createdBy,
     },
     /**
      * ⚠️ A CANCELLED SESSION, SEEDED ON PURPOSE — and it is in the FUTURE.
@@ -223,34 +262,46 @@ async function main() {
      * it would silently stop being covered.
      */
     {
+      id: SEED_SESSION_IDS[3],
       starts_at: isoDaysFromNow(10, 16),
       title_fr: 'Séance annulée (jour férié)',
       title_en: 'Session cancelled (public holiday)',
       level: 'debutant',
       status: 'cancelled',
-      created_by: createdBy,
+      ...createdBy,
     },
   ];
 
   /**
-   * Idempotent: clear previous seed sessions so re-running does not stack up
-   * duplicates. Test project only — the interlock above guarantees that.
+   * Idempotent by FIXED ID: an upsert moves the same four rows forward in time,
+   * so re-running never stacks duplicates and never deletes anything.
    *
-   * ⚠️ EXCEPT THE ROW MIGRATION 0006 INSERTED, WHICH THIS USED TO DESTROY.
+   * ⚠️⚠️ IT USED TO DELETE EVERY SESSION AND RE-INSERT, AND THAT CANNOT RUN IN
+   * THE GATE. Every gate job now runs this immediately before its build (see
+   * the header). A delete-all there would take other jobs' in-flight booking
+   * and attendance sessions with it — and a promotion runs TWO gates against
+   * this project seconds apart. An upsert by id touches only its own four
+   * rows, and two jobs upserting at once write the same values.
    *
-   * 0006 migrated the club's one git-collection session into `sessions` with a
-   * FIXED uuid, and this delete took `.not('id','is',null)` — every row. So on
-   * a freshly migrated project the seed silently removed real migrated content
-   * a moment after the migration created it, and `/agenda/` then rendered
-   * without it. Caught because `agenda.spec.ts` asserts that session is on the
-   * page; nothing else would have noticed.
-   *
-   * Seed data is the seed's to delete. Migrated data is not.
+   * ⚠️ IT ONCE DESTROYED THE ROW MIGRATION 0006 INSERTED, TOO. 0006 migrated
+   * the club's one git-collection session with a FIXED uuid, and the old
+   * delete took every row; `agenda.spec.ts` caught it. Seed data is the seed's
+   * to touch. Migrated data and other jobs' data are not.
    */
-  const MIGRATED_SESSION = '5e5e0912-0000-4000-8000-000000000912';
-  await sb.from('sessions').delete().not('id', 'is', null).neq('id', MIGRATED_SESSION);
-  const { error } = await sb.from('sessions').insert(sessions);
+  const { error } = await sb.from('sessions').upsert(sessions, { onConflict: 'id' });
   if (error) throw new Error(`sessions: ${error.message}`);
+
+  /* Rows an older seed created with random ids are the only thing a full
+     re-seed removes, and only those attributed to seed-admin: in the past by
+     now, and nobody else's. `--sessions` never deletes. */
+  if (!SESSIONS_ONLY && ids[0]) {
+    const { error: staleError } = await sb
+      .from('sessions')
+      .delete()
+      .eq('created_by', ids[0])
+      .not('id', 'in', `(${SEED_SESSION_IDS.join(',')})`);
+    if (staleError) throw new Error(`stale seed sessions: ${staleError.message}`);
+  }
   const tally = sessions.reduce((acc, s) => ({ ...acc, [s.status]: (acc[s.status] ?? 0) + 1 }), {});
   console.log(
     `  + ${sessions.length} sessions (${Object.entries(tally)
