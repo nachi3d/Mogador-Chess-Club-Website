@@ -11,6 +11,26 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Fixed — keep-test-awake was green while the test project paused
+
+Runs on 2026-12-10 and 2026-12-15 were green, and the project was paused by
+2026-12-16. Both logs show a 200 with a row list (`answered a database read in
+1219 ms` / `1199 ms`), so the reads reached Postgres. **There were too few of
+them.** Supabase's docs ask for "a few user requests to the database each day
+over the previous week". One read on Monday and Thursday is two a week, and
+GitHub started both runs 16 and 19½ hours late.
+
+- **Three runs a day** (`17 1,9,17 * * *`), **three reads per run.**
+- **Each read must prove Postgres answered:** `Prefer: count=exact`, and the
+  reply must carry PostgREST's counted `Content-Range`, `Content-Profile` and
+  the test project's `sb-project-ref`. A 2xx from the gateway alone, or from
+  another project behind a stale secret, is red.
+- **Red names its cause.** An unresolvable host is reported as a paused project.
+  Watched to fail: unresolvable host, connection refused, a fake gateway
+  answering 200 `[]`, a rejected key, production credentials, none at all.
+- ⚠️ **It takes effect only from `main`** (scheduled workflows run from the
+  default branch), so it does nothing until the next promotion.
+
 ## [0.35.0] — 2026-12-16
 
 **In short:** a signed-in learner's game history is now read from their saved
