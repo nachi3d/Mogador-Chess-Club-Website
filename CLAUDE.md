@@ -426,6 +426,12 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
 97. **Captured pieces are DERIVED from the move history, never stored, and a
     captured promoted piece counts as the PAWN it was.** `deriveMaterial()`;
     `scripts/check-captures.mjs`, a build step, proves it on random games.
+98. **No parser-blocking script inside the header or the bottom bar, and the bar
+    is its full height from the first frame.** Chromium can paint a page it has
+    not finished parsing; a script mid-header gave a half-built header that
+    then wrapped on a phone (CLS 0.0176, flaky in two gates). Per-page state
+    the header needs is set on `<html>` by the head script (`html.auth-in`).
+    `resume.spec.ts` → "a half-parsed page" pins both.
 
 ---
 

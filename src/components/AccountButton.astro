@@ -10,9 +10,21 @@
  *
  *   1. Is NOT an island. No Preact, no hydration — the board remains the only
  *      hydrated component on the site.
- *   2. Renders BOTH states as plain HTML, one of them `hidden`.
- *   3. Chooses between them from a `localStorage` flag, read by an `is:inline`
- *      script that imports nothing.
+ *   2. Renders BOTH states as plain HTML; CSS shows one.
+ *   3. Chooses between them from a `localStorage` flag, read by the THEME HEAD
+ *      SCRIPT in BaseLayout, which puts `auth-in` on <html> before <body>
+ *      exists. It imports nothing.
+ *
+ * ⚠️ NO SCRIPT MAY SIT INSIDE THE HEADER. This component used to carry its
+ * own inline script right after the two links. Chromium can paint after
+ * running a parser-blocking script, so on a phone it sometimes painted a
+ * header holding only the brand and the sign-in link. They fit on ONE row
+ * at 390px; the full cluster (+ theme + language) does not, so the next
+ * frame wrapped it to a second row and the brand jumped: CLS 0.0176. That
+ * was the resume.spec "CLS is 0 … phone, seeded: false" flake (gates
+ * 49824880399 and 49916370890), reproduced on 6 of 20 throttled loads of
+ * the live page and on 0 of 20 with the script out of the header.
+ * Choosing in <head> is also flash-free for a signed-in reader.
  *
  * The signed-in link is a link to `/compte/`, not a session read. Nothing here
  * asks Supabase anything — `/compte/` does that, once the reader goes there.
@@ -20,7 +32,7 @@
  * page.
  * ─────────────────────────────────────────────────────────────────────────
  *
- * ⚠️ The key string below is DUPLICATED from `src/lib/auth-flag.ts`, exactly as
+ * ⚠️ The key string in BaseLayout's head script is DUPLICATED from `src/lib/auth-flag.ts`, exactly as
  * the theme head script duplicates `applyTheme()` and for the same reason:
  * importing the module would reintroduce the request this exists to avoid.
  * Keep the two in step by hand. `tests/e2e/auth.spec.ts` drives this key
@@ -66,32 +78,12 @@ const t = useTranslations(locale);
     href={localizePath('/compte/', locale)}
     data-account-signed-in
     data-testid="header-account"
-    hidden
   >
     {t('auth.account')}
   </a>
 </div>
   )
 }
-
-{AUTH_ENABLED && (
-<script is:inline>
-  /* Duplicated from src/lib/auth-flag.ts — see the component header. */
-  (function () {
-    try {
-      if (window.localStorage.getItem('mcc:auth:v1') !== '1') return;
-      var root = document.querySelector('[data-account-button]');
-      if (!root) return;
-      var out = root.querySelector('[data-account-signed-out]');
-      var inn = root.querySelector('[data-account-signed-in]');
-      if (out) out.hidden = true;
-      if (inn) inn.hidden = false;
-    } catch (e) {
-      /* Storage unavailable ⇒ the sign-in link stands. Never a broken header. */
-    }
-  })();
-</script>
-)}
 
 <style>
   .account-link {
@@ -111,6 +103,17 @@ const t = useTranslations(locale);
   .account-link:focus-visible {
     outline: 2px solid var(--mcc-focus-ring-inverse);
     outline-offset: 2px;
+  }
+
+  /* Which link shows: `html.auth-in` is set by BaseLayout's head script.
+     Without JS, or without the flag, the sign-in link stands. */
+  .account-link.is-account,
+  :global(html.auth-in) .account-link:not(.is-account) {
+    display: none;
+  }
+
+  :global(html.auth-in) .account-link.is-account {
+    display: inline-block;
   }
 
   .account-link.is-account {

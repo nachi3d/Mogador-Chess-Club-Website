@@ -125,8 +125,10 @@ and must not download `@supabase/supabase-js` at all. Three mechanisms:
    whether showing an account link is worth it, and never asks Supabase.
 
 ⚠️ **`auth-flag.ts` must never import `supabase.ts`, directly or transitively.**
-One static import and Vite hoists the client into every page's graph. The header
-script in `AccountButton.astro` duplicates the key string `mcc:auth:v1` verbatim
+One static import and Vite hoists the client into every page's graph. The theme
+head script in `BaseLayout.astro` (which sets `html.auth-in` for
+`AccountButton`; since 2026-12-16 no script sits inside the header, see that
+component) duplicates the key string `mcc:auth:v1` verbatim
 for the same reason the theme head script duplicates `applyTheme()` — importing
 would reintroduce the request it exists to avoid. Three copies exist
 (`auth-flag.ts`, the inline script, and `tests/e2e/helpers/auth.ts`); the spec
