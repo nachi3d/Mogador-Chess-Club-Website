@@ -376,10 +376,17 @@ the random-move implementation. **Read it before re-tuning a level.**
   board growing in front of the reader would be motion on the board (CF16).
   The toggle uses the shared press tokens, which become 1ms under reduced
   motion.
-- **A known limit:** native full screen shows only the shell, so the
-  achievement toast (outside it) is not visible while in it. The win is still
-  recorded and the result is stated in the status region. The focus mode keeps
-  the toast above the shell on purpose.
+- **The achievement toast follows the shell into native full screen (v0.36).**
+  Native full screen paints the shell and nothing else, and the toast lives at
+  the end of `<body>` (ScoreResolver), so a first win in full screen was shown
+  to nobody. While native is on, `useFullscreen` MOVES the toast element into
+  the shell and puts it back on exit: the same element, so the live region, the
+  resolver's timers and its `querySelector` all keep working, and a toast
+  still showing at exit goes on showing on the page. The shell sets
+  `--mcc-bottom-nav: 0px`, which the toast inherits there. Preact never owns
+  that node, and its diff ignores a trailing foreign child. The focus mode
+  needs none of this, because the toast (60) already sits above the fixed
+  shell (50). Proved by `play-screen.spec.ts` → "a win in full screen".
 
 ### Captured pieces — derived, and a promoted pawn stays a pawn
 

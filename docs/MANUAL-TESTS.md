@@ -611,6 +611,9 @@ iPhone proves Safari has none and lays the focus mode out properly.
       the header and the bar come back and the game is where it was
 - [ ] Before the page has finished loading, the button is greyed out — never
       a button that does nothing when pressed
+- [ ] On a **fresh** device (no win yet at Débutant), win a game **in full
+      screen**: the achievement toast appears **inside** full screen, at the
+      bottom, not hidden behind it
 
 ### ⚠️ Captured pieces on `/jouer/` (v0.36)
 

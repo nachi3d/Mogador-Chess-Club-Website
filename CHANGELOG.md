@@ -48,12 +48,43 @@ the pieces stay legible in dark mode.
   `mobile-fit.spec.ts` (/jouer/ at 360 and 390, both axes). Both new specs use
   **`helpers/fake-engine.ts`**, a scripted opponent that can hold its reply.
   `play.spec.ts` still plays the real engine.
-- ⚠️ **NOT VERIFIED LOCALLY.** This machine cannot build the site (Smart App
-  Control blocks Astro's compiler), so no spec here has been run. The pure rule
-  (check-captures) and the type check (`tsc`, no new errors) were run here; CI
-  is the gate for the rest.
+- ⚠️ **NOT RUN LOCALLY.** This machine cannot build the site (Smart App
+  Control blocks Astro's compiler). The pure rule (check-captures) and the type
+  check (`tsc`, no new errors) were run here; the specs ran on the CI gate.
 - The replayer could show the same rows cheaply. It is not built: a lesson that
   starts from a FEN needs a content decision first (engine.md).
+
+### Fixed — the achievement toast in real full screen
+
+Native full screen shows the play shell and nothing else, and the toast lived
+outside it, so a student who won in full screen saw nothing. While native full
+screen is on, the toast element is now moved into the shell, and it is put back
+on exit (a toast still showing simply stays on the page). The iPhone focus mode
+already showed it, above the shell. Spec: `play-screen.spec.ts` → "a win in
+full screen".
+
+### Fixed — a flaky native full-screen spec
+
+The button sets its mode at once, and `document.exitFullscreen()` lands a
+moment later. The spec read `fullscreenElement` once, raced it, and was flaky
+in gate 49829571566. It now polls. The feature was right.
+
+### Fixed — mojibake in `scripts/spec-map.mjs`
+
+38 comment lines were double-encoded (and a BOM added) by the PowerShell
+round-trip in b639c77. They are repaired: each repaired line re-encodes to the
+damaged line exactly, the 38 accented lines that existed before b639c77 match
+that text, and `SPEC_MAP` is unchanged. Every commit since b639c77 was scanned,
+and no other file was hit.
+
+### Documented — why a bare `tsc` reports errors in `boutique.ts` and `astro check` does not
+
+They read different content types. `astro check` regenerates
+`.astro/content.d.ts` first and passes on every CI build (the gate's server is
+`npm run build && npm run preview`, so no spec could run otherwise). A bare
+`tsc` reads the generated file on disk, which on the Smart App Control machine
+predates the `boutique` collection, and `astro sync` cannot refresh it there.
+The code is right. See dev-environment.md.
 
 ### Changed — keep-test-awake: more reads, proof they reached Postgres (cause UNCONFIRMED)
 

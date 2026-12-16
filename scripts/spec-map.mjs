@@ -1,8 +1,8 @@
-﻿/**
- * Which chromium specs cover which source paths â€” the ONE mapping.
+/**
+ * Which chromium specs cover which source paths — the ONE mapping.
  *
- * â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
- * âš ï¸ IT LIVES HERE BECAUSE TWO SCRIPTS NEED IT, AND TWO COPIES WOULD DRIFT.
+ * ─────────────────────────────────────────────────────────────────────────
+ * ⚠️ IT LIVES HERE BECAUSE TWO SCRIPTS NEED IT, AND TWO COPIES WOULD DRIFT.
  *
  * `scripts/quick.mjs` (the fast path for a typo) and `scripts/test-branch.mjs`
  * (the per-session command) both answer "what covers what just moved". They
@@ -11,7 +11,7 @@
  *
  * A spec that is mapped from nothing is a spec that runs only at the release
  * gate. That is a real cost, so when a new spec file lands, map it.
- * â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+ * ─────────────────────────────────────────────────────────────────────────
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +25,7 @@ export const SPEC_MAP = [
      well as to its own spec: adding or removing an entry is exactly when a
      card can end up on a page with nowhere to go. */
   [/^src\/content\/traps\//, ['replayer.spec.ts', 'index-cards.spec.ts', 'video.spec.ts']],
-  /* âš ï¸ An exercise now feeds the FILTER routes as well as the index: its
+  /* ⚠️ An exercise now feeds the FILTER routes as well as the index: its
      level and its themes decide which static pages exist at all, so adding
      or retagging one can emit or delete a route. `index-cards.spec.ts` is
      what catches a card whose destination stopped being built. */
@@ -36,7 +36,7 @@ export const SPEC_MAP = [
   ],
   [/^src\/content\/(cours|lessons)\//, ['lessons.spec.ts', 'index-cards.spec.ts', 'video.spec.ts']],
   [/^src\/content\/tutoriel\//, ['tutorial.spec.ts']],
-  /* The public agenda. âš ï¸ The git collection is GONE â€” sessions come from the
+  /* The public agenda. ⚠️ The git collection is GONE — sessions come from the
      database via `scripts/fetch-agenda.mjs`, so the things that can break it
      are the script, the snapshot, the reader and the page. `main-menu` and
      `mobile-app` ride along because the home dashboard prints the next
@@ -108,7 +108,7 @@ export const SPEC_MAP = [
   /* The journey table and the shared resolver (M3). Everything that reads
      `mcc:progress:v1` on a page now goes through these two. */
   [/^src\/lib\/journey\./, ['resume.spec.ts', 'main-menu.spec.ts', 'mobile-app.spec.ts']],
-  /* E3 â€” the ledger, the ranks, the streak and the achievements. The policy
+  /* E3 — the ledger, the ranks, the streak and the achievements. The policy
      and the catalogue builder are one feature with one spec; the surfaces that
      display them are mapped alongside their own specs below. */
   [/^src\/lib\/(points|scoreboard|score)\./, ['progression.spec.ts']],
@@ -117,10 +117,10 @@ export const SPEC_MAP = [
   [/^src\/components\/progress\//, ['resume.spec.ts', 'main-menu.spec.ts', 'mobile-app.spec.ts']],
   [/^src\/lib\/theme\./, ['theme.spec.ts', 'themes.spec.ts']],
   [/^src\/lib\/motion\./, ['feel.spec.ts', 'motion.spec.ts']],
-  /* âš ï¸ `supabase.ts` now carries `deleteOwnAccount()`, so the erasure spec is
-     mapped from it as well â€” the one path on this site that cannot be undone
+  /* ⚠️ `supabase.ts` now carries `deleteOwnAccount()`, so the erasure spec is
+     mapped from it as well — the one path on this site that cannot be undone
      must not be able to change without its test running. */
-  /* âš ï¸ AND `markOnboarded()` â€” the first-run screen is the only caller, and the
+  /* ⚠️ AND `markOnboarded()` — the first-run screen is the only caller, and the
      landing rule in the auth callback reads `onboarded_at` off the profile this
      module fetches. A change here moves where every new parent lands. */
   /* ⚠️ AND SINCE 0015 IT CARRIES THE PSEUDO PATH: registration, password
@@ -145,15 +145,15 @@ export const SPEC_MAP = [
     ['pseudo-auth.spec.ts', 'auth.spec.ts', 'auth-disabled.spec.ts'],
   ],
   /* The welcome screen, its two routes, and the callback that decides between
-     `/bienvenue/` and `/compte/`. âš ï¸ `family.spec.ts` is here because skipping
-     onboarding must leave the family section doing the whole job â€” guidance,
-     not a gate â€” and that claim spans the two files. */
+     `/bienvenue/` and `/compte/`. ⚠️ `family.spec.ts` is here because skipping
+     onboarding must leave the family section doing the whole job — guidance,
+     not a gate — and that claim spans the two files. */
   [
     /^src\/(components\/pages\/OnboardingPage\.|pages\/(en\/)?bienvenue\/|pages\/auth\/callback\/)/,
     ['onboarding.spec.ts', 'family.spec.ts', 'auth.spec.ts', 'auth-disabled.spec.ts', 'pseudo-auth.spec.ts'],
   ],
 
-  /* 0005 â€” the parent/child model. `child.ts` decides WHO progress belongs to,
+  /* 0005 — the parent/child model. `child.ts` decides WHO progress belongs to,
      so it reaches the sync suite as well as its own; `progress-sync.ts` is the
      only writer of those rows. Both also touch the auth-off guarantee, because
      a guest must download none of it. */
@@ -161,7 +161,7 @@ export const SPEC_MAP = [
     /^src\/lib\/(child|progress-sync)\./,
     [
       'child-profiles.spec.ts',
-      /* âš ï¸ BOTH, and the split is the point: `child-profiles` proves the RLS
+      /* ⚠️ BOTH, and the split is the point: `child-profiles` proves the RLS
          boundary through PostgREST, `family` proves a browser can actually
          reach the controls. The add-a-child form was unreachable for two
          releases with the first of those fully green. */
@@ -185,7 +185,7 @@ export const SPEC_MAP = [
       'pseudo-auth.spec.ts',
     ],
   ],
-  /* The sign-up form. âš ï¸ `auth.spec.ts` covers the honeypot, and the honeypot's
+  /* The sign-up form. ⚠️ `auth.spec.ts` covers the honeypot, and the honeypot's
      one load-bearing behaviour is that it CLEARS itself so a false positive
      costs a parent one extra press rather than an email that never comes. */
   /* ⚠️ TWO DOORS SINCE v0.18.0: the pseudo form is primary and the magic
@@ -203,7 +203,7 @@ export const SPEC_MAP = [
       'child-profiles.spec.ts',
       'role-separation.spec.ts',
       'progress-sync.spec.ts',
-      /* v2-S4 part 2 â€” the admin surfaces read every one of these tables. */
+      /* v2-S4 part 2 — the admin surfaces read every one of these tables. */
       'admin.spec.ts',
       /* 0011 hangs the rebuild trigger on `sessions` and 0012 adds the series
          label; this is the only spec that counts the trigger's firings. */
@@ -227,11 +227,11 @@ export const SPEC_MAP = [
     ],
   ],
   /* The recurrence expansion is pure and its spec runs with no credentials and
-     in both flag shapes â€” so a change to it is always covered. */
+     in both flag shapes — so a change to it is always covered. */
   [/^src\/lib\/recurrence\./, ['recurring-sessions.spec.ts', 'admin.spec.ts']],
 
-  /* v2-S4 part 2 â€” the admin surfaces.
-     âš ï¸ `ledger.ts` reaches BOTH specs on purpose: `progression.spec.ts` covers
+  /* v2-S4 part 2 — the admin surfaces.
+     ⚠️ `ledger.ts` reaches BOTH specs on purpose: `progression.spec.ts` covers
      the student's own total and `admin.spec.ts` pins the two implementations
      equal. A change to the summation that only ran one of them would prove
      nothing about the thing the split exists to protect. */
@@ -262,15 +262,15 @@ export const SPEC_MAP = [
       'admin.spec.ts',
       'role-separation.spec.ts',
       'attendance-timing.spec.ts',
-      /* âš ï¸ The session writers live here, and "one statement, one rebuild" is a
+      /* ⚠️ The session writers live here, and "one statement, one rebuild" is a
          property of THEM rather than of the trigger. A loop reintroduced in this
          file is invisible everywhere else. */
       'recurring-sessions.spec.ts',
     ],
   ],
   [/^src\/components\/admin\//, ['admin.spec.ts', 'auth-disabled.spec.ts']],
-  /* âš ï¸ The sessions page carries the attendance marker, whose SPEED is the
-     design constraint of the whole feature â€” so a change to it re-measures
+  /* ⚠️ The sessions page carries the attendance marker, whose SPEED is the
+     design constraint of the whole feature — so a change to it re-measures
      rather than merely re-asserting that the buttons exist. */
   [
     /^src\/components\/pages\/admin\/AdminSessionsPage\./,
@@ -292,22 +292,22 @@ export const SPEC_MAP = [
   [/^src\/styles\//, ['themes.spec.ts', 'theme.spec.ts', 'feel.spec.ts']],
 
   [/^src\/layouts\//, ['smoke.spec.ts', 'mobile-app.spec.ts', 'pwa.spec.ts', 'mobile-fit.spec.ts']],
-  /* âš ï¸ THE BAR AND THE TRAIL ARE ONE FEATURE (M4). The bar says which SECTION
+  /* ⚠️ THE BAR AND THE TRAIL ARE ONE FEATURE (M4). The bar says which SECTION
      you are in; the trail says how to leave the page you are on. Changing one
      without running the spec for the other is how the two halves of "where am
-     I" drift apart â€” which is the state M4 found the site in. */
+     I" drift apart — which is the state M4 found the site in. */
   [/^src\/components\/MobileNav\./, ['mobile-app.spec.ts', 'wayfinding.spec.ts']],
   [/^src\/components\/nav\//, ['wayfinding.spec.ts', 'mobile-app.spec.ts']],
   /* Every page below a section landing carries a Trail, so any page component
      is a candidate for having lost it. */
   [/^src\/components\/pages\/(LearnHub|Me)Page\./, ['wayfinding.spec.ts', 'mobile-app.spec.ts']],
-  /* E2 â€” the sound module and everything that can make one. `feel.spec.ts`
+  /* E2 — the sound module and everything that can make one. `feel.spec.ts`
      rides along on the board views because a sound call sits next to the
      motion it accompanies. */
   [/^src\/lib\/sound\./, ['sound.spec.ts', 'exercise.spec.ts', 'play.spec.ts', 'theme.spec.ts']],
   [/^src\/components\/board\/(Exercise|Play)View\./, ['sound.spec.ts']],
-  /* âš ï¸ The site header mapped to NOTHING until the desktop-progress-nav
-     session, so editing the navigation selected no specs at all â€” which is
+  /* ⚠️ The site header mapped to NOTHING until the desktop-progress-nav
+     session, so editing the navigation selected no specs at all — which is
      part of how `/progres/` came to be reachable on one layout only. Both
      files matter: mobile-app owns the breakpoint divergence and the
      bar-vs-header reachability rule, main-menu owns the shared `nav.*`
@@ -317,25 +317,25 @@ export const SPEC_MAP = [
   [/^src\/components\/home\//, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'progression.spec.ts']],
   [/^src\/components\/pages\/HomePage\./, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'award-notice.spec.ts']],
   [/^src\/components\/pages\/(Trap|Exercice)Page\./, ['mobile-fit.spec.ts']],
-  /* Both mount the facade â€” the two placements the one rule produces. */
+  /* Both mount the facade — the two placements the one rule produces. */
   [/^src\/components\/pages\/(Trap|CourseDetail)Page\./, ['video.spec.ts']],
   [/^src\/components\/pages\/SettingsPage\./, ['theme.spec.ts', 'themes.spec.ts', 'sound.spec.ts']],
-  /* âš ï¸ THE LEGAL NOTICE AND THE FACADE ARE ONE FEATURE. `#video` on
+  /* ⚠️ THE LEGAL NOTICE AND THE FACADE ARE ONE FEATURE. `#video` on
      `/mentions-legales/` is what every facade links to and where the site
      states what pressing play sends to Google; renaming the section would
      break a link on every video page and nothing else would notice. */
   [/^src\/components\/pages\/LegalPage\./, ['legal.spec.ts', 'video.spec.ts']],
 
-  /* The video facade â€” the component, its stylesheet and the poster pipeline.
-     âš ï¸ `pwa.spec.ts` rides along on the poster script: posters are files in
+  /* The video facade — the component, its stylesheet and the poster pipeline.
+     ⚠️ `pwa.spec.ts` rides along on the poster script: posters are files in
      `public/`, so they land in the precache manifest and their size is charged
      to every first visit. */
   [/^src\/components\/VideoFacade\./, ['video.spec.ts', 'mobile-fit.spec.ts', 'themes.spec.ts']],
   [/^src\/styles\/video\./, ['video.spec.ts', 'themes.spec.ts', 'feel.spec.ts']],
   [/^(scripts\/fetch-video-posters\.|public\/video\/)/, ['video.spec.ts', 'pwa.spec.ts']],
-  /* âš ï¸ THE FIXTURE GATE. `isListed` keeps test content off every index and
+  /* ⚠️ THE FIXTURE GATE. `isListed` keeps test content off every index and
      every count, so a change here can put a fixture on `/pieges/` or make the
-     trap count on `/apprendre/` one too high â€” neither of which looks wrong on
+     trap count on `/apprendre/` one too high — neither of which looks wrong on
      the page. `index-cards.spec.ts` is the one that would catch a card with
      nowhere to go; `video.spec.ts` owns the reachability assertions. */
   [
@@ -345,7 +345,7 @@ export const SPEC_MAP = [
   [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'progress-sync.spec.ts']],
   [/^src\/components\/pages\/(Cours|Exercices|Pieges|TutorialIndex)Page\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'resume.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/pages\/ExercicesPage\./, ['exercise-filters.spec.ts']],
-  /* Both consume the fixture predicates â€” the index draws the cards and the hub
+  /* Both consume the fixture predicates — the index draws the cards and the hub
      prints the count, and a fixture must appear in neither. */
   [/^src\/components\/pages\/(Pieges|LearnHub)Page\./, ['video.spec.ts']],
   [/^src\/components\/pages\/(Lesson|CourseDetail|TutorialStep)Page\./, ['lessons.spec.ts', 'tutorial.spec.ts', 'board-pointer.spec.ts']],
@@ -375,20 +375,20 @@ export const SPEC_MAP = [
 /**
  * The spec files covering a set of changed repo-relative paths.
  *
- * Returns only specs that exist on disk, sorted â€” a mapping entry for a spec
+ * Returns only specs that exist on disk, sorted — a mapping entry for a spec
  * that has been renamed must not fail the run it is meant to protect.
  */
 export function specsFor(files, root) {
   const specs = new Set(['smoke.spec.ts']);
   for (const file of files) {
     /**
-     * âš ï¸ A SPEC YOU EDITED RUNS. This was missing until the
+     * ⚠️ A SPEC YOU EDITED RUNS. This was missing until the
      * desktop-progress-nav session, which added eight tests to
      * `progression.spec.ts` and watched `test:branch` select three other
      * files and not that one. Writing a test the gate then declines to run is
      * the worst possible outcome: it looks like coverage and is not.
      *
-     * Only top-level `tests/e2e/*.spec.ts` â€” a change under `helpers/` has no
+     * Only top-level `tests/e2e/*.spec.ts` — a change under `helpers/` has no
      * single owning spec, and guessing one would be worse than the existing
      * behaviour of falling through to the source-path rules.
      */

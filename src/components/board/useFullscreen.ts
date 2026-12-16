@@ -159,6 +159,32 @@ export function useFullscreen(target: RefObject<HTMLElement>) {
     return () => document.documentElement.removeAttribute(FOCUS_ATTR);
   }, [mode]);
 
+  /* ⚠️ THE ACHIEVEMENT TOAST FOLLOWS THE SHELL INTO NATIVE FULL SCREEN.
+     Native full screen paints the shell and nothing else, and the toast
+     (ScoreResolver, at the end of <body>) is outside it: a first win in full
+     screen would be announced to a screen reader and shown to nobody. So
+     while native is on, the toast element is MOVED into the shell, then put
+     back exactly where it was. It is the same element, so the live region,
+     the resolver's timers and its `querySelector` all keep working; a toast
+     still showing when the reader leaves simply goes on showing on the page.
+     Preact does not own that node, and the shell's own children are never
+     touched (a trailing foreign child is ignored by the diff).
+     The focus mode needs none of this: the toast (60) already sits above the
+     fixed shell (50). */
+  useEffect(() => {
+    if (mode !== 'native') return;
+    const shell = target.current;
+    const toast = document.querySelector<HTMLElement>('[data-score-toast]');
+    if (!shell || !toast || shell.contains(toast)) return;
+    const home = toast.parentNode;
+    const next = toast.nextSibling;
+    shell.appendChild(toast);
+    return () => {
+      if (!home || !home.isConnected) return;
+      home.insertBefore(toast, next && next.parentNode === home ? next : null);
+    };
+  }, [mode, target]);
+
   useEffect(() => {
     refreshBoardBounds();
   }, [mode]);

@@ -27,7 +27,7 @@ before touching that area, not speculatively.
 | The board island, views, `MoveInput`, board CSS/geometry/coordinates | [`docs/reference/board.md`](./docs/reference/board.md) |
 | Content: traps, lessons, exercises, tutorial steps, claims | [`docs/reference/content.md`](./docs/reference/content.md) |
 | Deploying, wrangler, the domain, the SW, the manifest, generated assets | [`docs/reference/deployment.md`](./docs/reference/deployment.md) |
-| Starting or ending a long-lived process; a test run that smells stale | [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md) |
+| Starting or ending a long-lived process; a test run that smells stale; a bare `tsc` erroring in `boutique.ts` (stale generated types, not real) | [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md) |
 | Stockfish, `/jouer/`, the level presets | [`docs/reference/engine.md`](./docs/reference/engine.md) |
 | Adding a dependency, piece set, font or any third-party asset | [`docs/reference/licence.md`](./docs/reference/licence.md) |
 | Any animation, duration, pacing delay or sound | [`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md) |
@@ -420,7 +420,9 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
 96. **Full screen on `/jouer/` is chosen by FEATURE, never by user agent.** The
     element Fullscreen API where it exists; otherwise (iPhone — no API) a CSS
     focus mode, `<html data-play-focus>`. ⚠️ **Both change ATTRIBUTES, never
-    the tree** — a remount would reset the game. See engine.md → "Full screen".
+    the tree** — a remount would reset the game. ⚠️ The achievement toast is
+    MOVED into the shell while native is on, or a win there is shown to nobody.
+    See engine.md → "Full screen".
 97. **Captured pieces are DERIVED from the move history, never stored, and a
     captured promoted piece counts as the PAWN it was.** `deriveMaterial()`;
     `scripts/check-captures.mjs`, a build step, proves it on random games.

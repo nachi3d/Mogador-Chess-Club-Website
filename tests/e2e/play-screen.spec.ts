@@ -116,7 +116,9 @@ test.describe('full screen — the native API, where it exists', () => {
 
     await toggle(page).click();
     await expect(shell(page)).toHaveAttribute('data-screen', 'off');
-    expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+    /* POLLED: the button flips the mode at once, and `exitFullscreen()` lands
+       a moment later. Read once, it raced — flaky in gate 49829571566. */
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
 
     /* ⚠️ ESCAPE IN NATIVE FULL SCREEN BELONGS TO THE BROWSER, and headless
        Chromium consumes the key WITHOUT leaving full screen — the first gate
@@ -129,7 +131,7 @@ test.describe('full screen — the native API, where it exists', () => {
     await expect(shell(page)).toHaveAttribute('data-screen', 'native');
     await page.evaluate(() => document.exitFullscreen());
     await expect(shell(page)).toHaveAttribute('data-screen', 'off');
-    expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
     await expect(toggle(page)).toHaveText('Plein écran');
   });
 
@@ -146,6 +148,49 @@ test.describe('full screen — the native API, where it exists', () => {
        padding — far past the 34rem it is capped at on the page. */
     expect(board.height, `the board is ${board.height}px in an 800px-high screen`).toBeGreaterThan(800 * 0.8);
     expect(board.y + board.height).toBeLessThanOrEqual(800);
+  });
+
+  /* Native full screen paints the shell and nothing else. The toast is moved
+     into it while native is on (useFullscreen.ts), and back out on exit. */
+  test('a win in full screen shows the achievement toast INSIDE full screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // 1.e4 e5 2.Bc4 Nc6 3.Qh5 Nf6 4.Qxf7# — a first win at the default level.
+    await scriptEngine(page, ['e7e5', 'b8c6', 'g8f6']);
+    await openPlay(page);
+    await startGame(page);
+    await toggle(page).click();
+    await expect(shell(page)).toHaveAttribute('data-screen', 'native');
+
+    for (const [move, reply] of [
+      ['e4', /e5/],
+      ['Bc4', /Nc6|Cc6/],
+      ['Qh5', /Nf6|Cf6/],
+    ] as const) {
+      await typeMove(page, move, 30_000);
+      await expect(page.getByTestId('play-move-list')).toContainText(reply, { timeout: 30_000 });
+      await expect(page.getByTestId('play')).toHaveAttribute('data-thinking', 'false', { timeout: 30_000 });
+    }
+    await typeMove(page, 'Qxf7', 30_000);
+    await expect(page.getByTestId('play')).toHaveAttribute('data-phase', 'over', { timeout: 30_000 });
+
+    const toast = page.locator('[data-score-toast]');
+    await expect(toast).toHaveAttribute('data-shown', 'true');
+    await expect(page.locator('[data-score-toast-name]')).toHaveText(/\S/);
+    expect(
+      await toast.evaluate((el) => !!document.fullscreenElement?.contains(el)),
+      'the toast is outside the full-screen element, so nobody sees it',
+    ).toBe(true);
+    const box = (await toast.boundingBox())!;
+    expect(box.y + box.height, 'the toast is below the screen').toBeLessThanOrEqual(800);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+
+    // Leaving hands it back to the page, where the resolver put it.
+    await toggle(page).click();
+    await expect(shell(page)).toHaveAttribute('data-screen', 'off');
+    /* Polled: the move back happens in an effect, a moment after the attribute. */
+    await expect
+      .poll(() => toast.evaluate((el) => el.isConnected && !el.closest('[data-testid="play-shell"]')))
+      .toBe(true);
   });
 });
 

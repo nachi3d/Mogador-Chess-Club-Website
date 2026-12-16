@@ -366,6 +366,10 @@
 .mcc-play-shell[data-screen='native'] {
   width: 100%;
   height: 100%;
+  /* The achievement toast is moved in here while native is on (see
+     useFullscreen.ts) and inherits this: there is no bottom bar on a full
+     screen to clear. */
+  --mcc-bottom-nav: 0px;
 }
 
 .mcc-play-shell[data-screen='focus'] {
