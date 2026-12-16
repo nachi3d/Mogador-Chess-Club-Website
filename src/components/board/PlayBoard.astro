@@ -61,6 +61,34 @@ const labels = {
   fiftyMove: t('play.result.fiftyMove'),
   resigned: t('play.result.resigned'),
   check: t('play.check'),
+  screen: { enter: t('play.screen.enter'), exit: t('play.screen.exit') },
+  // The captured rows' screen-reader sentence, assembled in the island from
+  // these words (`describeCaptures` in @lib/chess/captures).
+  captures: {
+    whiteTook: t('play.captures.white'),
+    blackTook: t('play.captures.black'),
+    whiteNone: t('play.captures.whiteNone'),
+    blackNone: t('play.captures.blackNone'),
+    ahead: t('play.captures.ahead'),
+    names: {
+      q: { one: t('piece.queen.one'), many: t('piece.queen.many') },
+      r: { one: t('piece.rook.one'), many: t('piece.rook.many') },
+      b: { one: t('piece.bishop.one'), many: t('piece.bishop.many') },
+      n: { one: t('piece.knight.one'), many: t('piece.knight.many') },
+      p: { one: t('piece.pawn.one'), many: t('piece.pawn.many') },
+    },
+    numbers: [
+      '',
+      '',
+      t('number.2'),
+      t('number.3'),
+      t('number.4'),
+      t('number.5'),
+      t('number.6'),
+      t('number.7'),
+      t('number.8'),
+    ],
+  },
   // Keyboard entry — the same labels the exercise board uses.
   move: {
     label: t('move.label'),

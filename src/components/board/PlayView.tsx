@@ -22,16 +22,32 @@
  * ── Both inputs, one path ──────────────────────────────────────────────────
  * Dragging a piece and typing "Cf3" both land in `playMove`. There is no
  * accessible variant of the game to drift out of sync.
+ *
+ * ── Full screen and captured pieces live AROUND the board ─────────────────
+ * The board stays sober (Critical Feature 16). Full screen changes attributes
+ * on the shell that wraps everything here — never the tree, so the game, the
+ * board and a search in flight survive it (`useFullscreen.ts`). The captured
+ * rows are DERIVED from the move history on every render
+ * (`@lib/chess/captures`); nothing about them is stored.
  */
 
+import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import BoardSurface from './BoardSurface';
 import { useMoveSource } from './useMoveSource';
+import { useFullscreen } from './useFullscreen';
+import CapturedRow from './CapturedRow';
 import MoveInput, { type MoveInputLabels } from './MoveInput';
 import { delay, remainingFloorMs, thinkingFloorMs } from '@lib/motion';
 import type { MoveProvider } from '@lib/chess/opponent';
 import type { EngineLevel, LevelId } from '@lib/engine/stockfish';
 import type { MoveTextResult } from '@lib/chess/notation';
+import {
+  deriveMaterial,
+  NO_MATERIAL,
+  type CaptureWords,
+  type MoveFacts,
+} from '@lib/chess/captures';
 import { type GameOutcome, recordGame } from '@lib/progress';
 import { refreshScore } from '@lib/score';
 /* ⚠️ The one sound module. No oscillator is built here — see src/lib/sound.ts. */
@@ -70,6 +86,10 @@ export interface PlayLabels {
   readonly resigned: string;
   readonly check: string;
   readonly move: MoveInputLabels;
+  /** The full-screen toggle's two labels. */
+  readonly screen: { readonly enter: string; readonly exit: string };
+  /** The words the captured rows' screen-reader sentence is built from. */
+  readonly captures: CaptureWords;
 }
 
 export interface PlayViewProps {
@@ -88,6 +108,8 @@ interface Snapshot {
   readonly lastMove: readonly [string, string] | undefined;
   readonly inCheck: boolean;
   readonly history: readonly { san: string; color: 'w' | 'b' }[];
+  /** What the captured rows are derived from — the history, not a tally. */
+  readonly moves: readonly MoveFacts[];
   readonly over: boolean;
 }
 
@@ -96,6 +118,11 @@ const NO_CIRCLES: readonly string[] = [];
 const NO_DESTS: ReadonlyMap<string, readonly string[]> = new Map();
 
 const LEVEL_IDS: readonly LevelId[] = ['debutant', 'intermediaire', 'avance'];
+
+/* Four corners out (enter) and four corners in (exit). Drawn, not a font
+   glyph, so it inherits the button's colour in every theme. */
+const ENTER_ICON = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
+const EXIT_ICON = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
 
 export default function PlayView(props: PlayViewProps) {
   const { locale, labels, coordinates = true } = props;
@@ -147,6 +174,10 @@ export default function PlayView(props: PlayViewProps) {
    */
   const startedByPointer = useRef(false);
 
+  /* The element that goes full screen: the board AND its controls. */
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const screen = useFullscreen(shellRef);
+
   /* chess.js and the engine arrive lazily and live in refs: they are mutable
      objects, not render state. The view re-renders off `snapshot` instead. */
   const gameRef = useRef<import('chess.js').Chess | null>(null);
@@ -195,6 +226,14 @@ export default function PlayView(props: PlayViewProps) {
       lastMove: last ? ([last.from, last.to] as const) : undefined,
       inCheck: game.isCheck(),
       history: history.map((m) => ({ san: m.san, color: m.color })),
+      moves: history.map((m) => ({
+        color: m.color,
+        from: m.from,
+        to: m.to,
+        captured: m.captured,
+        promotion: m.promotion,
+        flags: m.flags,
+      })),
       over: game.isGameOver(),
     };
   }, []);
@@ -430,9 +469,47 @@ export default function PlayView(props: PlayViewProps) {
     phase === 'playing' && !thinking && snapshot !== null && snapshot.turn === colour;
 
   /* ── Setup ─────────────────────────────────────────────────────────────── */
+  /**
+   * The shell: what goes full screen, and the toolbar that sends it there.
+   *
+   * ⚠️ THE TOGGLE IS SERVER-RENDERED, SO IT SHIPS DISABLED (Critical Feature
+   * 76). Before hydration a press would run no handler at all.
+   */
+  const shell = (content: ComponentChildren, stage: 'setup' | 'game') => (
+    <div
+      class="mcc-play-shell"
+      ref={shellRef}
+      data-testid="play-shell"
+      data-screen={screen.mode}
+      data-stage={stage}
+    >
+      <div class="mcc-play-toolbar">
+        <button
+          type="button"
+          class="mcc-play-button mcc-play-screen"
+          data-testid="play-screen"
+          disabled={!hydrated}
+          onClick={screen.toggle}
+          aria-keyshortcuts={screen.mode === 'off' ? undefined : 'Escape'}
+        >
+          <svg
+            class="mcc-play-screen-icon"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d={screen.mode === 'off' ? ENTER_ICON : EXIT_ICON} />
+          </svg>
+          <span>{screen.mode === 'off' ? labels.screen.enter : labels.screen.exit}</span>
+        </button>
+      </div>
+      {content}
+    </div>
+  );
+
   if (phase === 'setup' || phase === 'loading') {
     const busy = phase === 'loading';
-    return (
+    return shell(
       <div
         class="mcc-play mcc-play-setup"
         data-testid="play"
@@ -510,7 +587,8 @@ export default function PlayView(props: PlayViewProps) {
             {loadError ? labels.loadError : ''}
           </p>
         </form>
-      </div>
+      </div>,
+      'setup',
     );
   }
 
@@ -526,7 +604,11 @@ export default function PlayView(props: PlayViewProps) {
     rows.push(row);
   }
 
-  return (
+  /* Derived here, every render, from the moves — see @lib/chess/captures. */
+  const material = snapshot ? deriveMaterial(snapshot.moves) : NO_MATERIAL;
+  const opponent = colour === 'white' ? 'black' : 'white';
+
+  return shell(
     <div
       class="mcc-play"
       data-testid="play"
@@ -539,6 +621,8 @@ export default function PlayView(props: PlayViewProps) {
       data-turn={snapshot?.turn ?? ''}
     >
       <div class="mcc-play-board">
+        {/* The opponent sits at the top of the board, so their row does too. */}
+        <CapturedRow side={opponent} position="top" material={material} words={labels.captures} />
         <BoardSurface
           fen={fen}
           orientation={colour}
@@ -554,6 +638,7 @@ export default function PlayView(props: PlayViewProps) {
             ? { movableColor: colour, dests: snapshot.dests, onMove: moveSource.viaPointer(playMove) }
             : { dests: NO_DESTS })}
         />
+        <CapturedRow side={colour} position="bottom" material={material} words={labels.captures} />
 
         <p class="mcc-play-turn" data-testid="play-turn">
           {phase === 'over' ? '' : thinking ? labels.thinking : labels.yourTurn}
@@ -616,6 +701,7 @@ export default function PlayView(props: PlayViewProps) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    'game',
   );
 }

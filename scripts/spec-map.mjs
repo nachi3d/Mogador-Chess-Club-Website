@@ -90,6 +90,16 @@ export const SPEC_MAP = [
       'mobile-fit.spec.ts',
     ],
   ],
+  /* v0.36 — full screen and the captured rows on /jouer/. Both specs use a
+     SCRIPTED engine, so they are cheap; `play.spec.ts` keeps the real one. */
+  [
+    /^src\/components\/board\/(PlayView|PlayBoard|useFullscreen|CapturedRow|play)\./,
+    ['play.spec.ts', 'play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts'],
+  ],
+  [/^(src\/lib\/chess\/captures\.|tests\/captures\/|scripts\/check-captures\.)/, ['play-captures.spec.ts']],
+  [/^tests\/e2e\/helpers\/fake-engine\./, ['play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts']],
+  /* The piece sets now draw the captured rows as well as the board. */
+  [/^(public\/pieces\/|scripts\/build-pieces\.)/, ['themes.spec.ts', 'play-captures.spec.ts']],
   [/^src\/lib\/chess\/exercise\./, ['exercise.spec.ts', 'board-pointer.spec.ts']],
   [/^src\/lib\/chess\/replay\./, ['replayer.spec.ts']],
   [/^src\/lib\/chess\//, ['exercise.spec.ts', 'replayer.spec.ts']],

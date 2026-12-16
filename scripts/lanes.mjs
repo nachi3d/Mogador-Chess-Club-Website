@@ -91,8 +91,12 @@ export const LANES = {
   firefox: ['themes', 'theme', 'feel', 'motion', 'agenda', 'main-menu'],
 
   /* WebKit mobile — the tap-versus-bar collision, plus the board at phone
-     width, where the geometry and the touch surface meet. */
-  'iphone-13': [...TOUCH, 'board-pointer', 'board-frame'],
+     width, where the geometry and the touch surface meet.
+     `play-screen` (v0.36): the CSS focus mode is the ONLY full screen an
+     iPhone gets — Safari has no element Fullscreen API — so its fixed shell,
+     `100dvh` and hidden bar are proved on WebKit at phone size, not only in
+     Blink. */
+  'iphone-13': [...TOUCH, 'board-pointer', 'board-frame', 'play-screen'],
 
   /* Blink mobile — the same touch surface on the other engine. */
   'pixel-5': [...TOUCH],

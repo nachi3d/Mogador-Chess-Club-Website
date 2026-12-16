@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { typeMove } from './helpers/board';
+import { scriptEngine } from './helpers/fake-engine';
 
 /**
  * THE EXERCISE FITS A PHONE — the M3 compaction, pinned.
@@ -149,6 +151,98 @@ test.describe('no horizontal overflow on a phone', () => {
         expect(over, `${target.path} overflows by ${over}px — widest: ${widest || 'none'}`).toBe(0);
       });
     }
+  }
+});
+
+/* ═══ /jouer/ — the captured rows must not push the board off a phone ═══ */
+
+/**
+ * ⚠️ TWO ROWS WERE ADDED AROUND THE BOARD (v0.36), AND THE BOARD PAYS FOR
+ * NEITHER. Each is a reserved 1.75rem line, so the board keeps the size it had
+ * (Critical Feature 28: the board never compacts) and the question is only
+ * whether row + board + row still fits on a phone — on BOTH axes:
+ *
+ *   - sideways: nothing scrolls horizontally, portrait or landscape;
+ *   - vertically: in portrait, the three fit between the header and the bar.
+ *
+ * ⚠️ LANDSCAPE IS NOT ASKED TO FIT VERTICALLY HERE, AND THAT IS NOT NEW. At
+ * 640x360 the board alone is wider than the screen is tall (it fills its
+ * column up to 34rem), before these rows existed. Full screen is the answer
+ * for a phone on its side — `play-screen.spec.ts` asserts the board AND both
+ * rows on screen at 640x360 and 844x390.
+ *
+ * The opponent is scripted (`helpers/fake-engine.ts`) so a capture can be on
+ * screen when the measurement is taken, and no engine boots.
+ */
+async function openPlayGame(page: Page) {
+  await scriptEngine(page, ['d7d5', 'c7c6']);
+  await page.goto('/jouer/');
+  const play = page.getByTestId('play');
+  await play.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(play).toHaveAttribute('data-ready', 'true', { timeout: 15_000 });
+  await page.getByTestId('play-start').click();
+  await expect(play).toHaveAttribute('data-phase', 'playing', { timeout: 30_000 });
+  await typeMove(page, 'e4', 30_000);
+  await expect(page.getByTestId('play-move-list')).toContainText('d5', { timeout: 30_000 });
+  await typeMove(page, 'exd5', 30_000);
+  await expect(page.getByTestId('play-move-list')).toContainText('c6', { timeout: 30_000 });
+  await expect(page.getByTestId('captured-white-lead')).toHaveText('+1');
+}
+
+test.describe('/jouer/ — the captured rows fit a phone', () => {
+  for (const size of PHONE_SIZES.filter((s) => s.width !== 393)) {
+    test(`row, board and row fit between the header and the bar at ${size.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await openPlayGame(page);
+
+      const top = page.getByTestId('captured-black');
+      await top.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      /* A sticky header covers the top of the viewport; the fixed bar covers
+         the bottom. What is between them is what the reader sees. */
+      const band = await page.evaluate(() => {
+        const header = document.querySelector('.site-header');
+        const pos = header ? getComputedStyle(header).position : 'static';
+        const headerBottom =
+          header && (pos === 'sticky' || pos === 'fixed') ? header.getBoundingClientRect().bottom : 0;
+        const bar = document.querySelector('[data-mobile-nav]');
+        const barTop = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect().top : innerHeight;
+        return { headerBottom, barTop };
+      });
+      const rowTop = (await top.boundingBox())!;
+      const rowBottom = (await page.getByTestId('captured-white').boundingBox())!;
+      const total = rowBottom.y + rowBottom.height - rowTop.y;
+      expect(
+        total,
+        `row + board + row is ${Math.round(total)}px against ${Math.round(band.barTop - band.headerBottom)}px of screen`,
+      ).toBeLessThanOrEqual(band.barTop - band.headerBottom);
+
+      /* And the board did not pay for the rows. */
+      const board = (await page.locator('.mcc-board').boundingBox())!;
+      expect(board.height, `the board is only ${board.height}px — the rows came out of it`).toBeGreaterThan(
+        size.width * 0.8,
+      );
+    });
+  }
+
+  for (const size of [
+    { width: 360, height: 640 },
+    { width: 640, height: 360 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    test(`a live game does not scroll sideways at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openPlayGame(page);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(over, `/jouer/ overflows by ${over}px with the captured rows`).toBe(0);
+      const rows = page.locator('.mcc-captured');
+      for (let i = 0; i < (await rows.count()); i += 1) {
+        const b = (await rows.nth(i).boundingBox())!;
+        expect(b.x + b.width, 'a captured row runs off the right').toBeLessThanOrEqual(size.width + 0.5);
+      }
+    });
   }
 });
 

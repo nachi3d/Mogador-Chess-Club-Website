@@ -11,6 +11,50 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Added — full-screen play and captured pieces on `/jouer/`
+
+**Full screen.** A « Plein écran » button puts the board and its controls in
+full screen. It leaves the same way or with Escape. It uses the element
+Fullscreen API where one exists (desktop, Android, iPad). **An iPhone has none**
+(Safari offers fullscreen to `<video>` only, and every iOS browser is WebKit),
+so where the API is missing or refused the page switches to a CSS focus mode
+instead: `<html data-play-focus>` hides the header, the footer and the bottom
+bar, and the game is fixed over the viewport. The path is chosen by feature,
+never by user agent. The board sizes to the smaller viewport dimension
+(`100dvh` where supported); in landscape the controls move beside it. Both
+modes change attributes only, so the game, the board and a search in flight
+survive entering and leaving. The button ships disabled until the island has
+hydrated (CF76). Nothing animates, so the board stays sober.
+
+**Captured pieces.** Two rows beside the board — the opponent's above, the
+reader's below — show what each side has taken, in the theme's own piece set
+and ordered by value, with « +N » next to the side that is ahead. Screen
+readers get a sentence per row: « Les blancs ont pris : dame, deux pions.
+Avance matérielle : 3. » The rows are **derived from the move history on every
+render and never stored**. ⚠️ chess.js reports a captured promoted queen as a
+queen; the rows count it as the **pawn** it was. The tray is the board's light
+square, the colour `check-contrast.mjs` already proves every set against, so
+the pieces stay legible in dark mode.
+
+- New build step **`scripts/check-captures.mjs`**. It runs the rule against an
+  independent origin-tracking replay and against the final position's material,
+  over named lines and 100 seeded random games. It was watched failing against
+  three broken versions of the rule before the real one passed.
+- **`public/pieces/*.css`** are regenerated with a second selector per rule
+  (`.mcc-captured-piece`). The artwork is not duplicated.
+- **Specs:** `play-screen.spec.ts` (both paths; the iPhone path is reached by
+  removing the API, and joins the iphone-13 lane), `play-captures.spec.ts`
+  (the promotion rule in a page, four themes × two modes with axe) and
+  `mobile-fit.spec.ts` (/jouer/ at 360 and 390, both axes). Both new specs use
+  **`helpers/fake-engine.ts`**, a scripted opponent that can hold its reply.
+  `play.spec.ts` still plays the real engine.
+- ⚠️ **NOT VERIFIED LOCALLY.** This machine cannot build the site (Smart App
+  Control blocks Astro's compiler), so no spec here has been run. The pure rule
+  (check-captures) and the type check (`tsc`, no new errors) were run here; CI
+  is the gate for the rest.
+- The replayer could show the same rows cheaply. It is not built: a lesson that
+  starts from a FEN needs a content decision first (engine.md).
+
 ### Changed — keep-test-awake: more reads, proof they reached Postgres (cause UNCONFIRMED)
 
 Runs on 2026-12-10 and 2026-12-15 were green, and the project was paused by
