@@ -11,6 +11,19 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.36.0] — 2026-12-16
+
+**In short:** `/jouer/` can be played in full screen. Desktop, Android and
+iPad get real full screen. An iPhone, which has no element fullscreen API,
+gets a focus mode that hides the header, the footer and the bottom bar. The
+game survives entering and leaving, and a win in full screen still shows its
+achievement toast. Two rows beside the board show the captured pieces, ordered
+by value, with the material difference (+3) next to the side that is ahead. A
+captured promoted pawn counts as a pawn. Also: keep-test-awake reads the test
+project three times a day and proves each read reached Postgres. ⚠️ **What
+caused the 16 Dec pause is still UNCONFIRMED.** The new schedule only runs from
+`main`, so it starts with this release.
+
 ### Added — full-screen play and captured pieces on `/jouer/`
 
 **Full screen.** A « Plein écran » button puts the board and its controls in
@@ -8278,7 +8291,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.32.0...v0.33.0
