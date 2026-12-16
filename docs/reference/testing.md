@@ -2412,13 +2412,33 @@ The project was paused by 2026-12-16. Its two keep-alive runs before that —
   to a query, not something the gateway makes up. It logged no headers, so
   there is no stronger evidence for those two runs; the new script logs the
   count and the Supabase request id of every read.
-- **The schedule was the cause.** One read on Monday and Thursday is two
-  database requests a week. Supabase's docs
-  (`docs/guides/platform/free-project-pausing`; the FAQ was last updated
-  2026-10-27) say a project needs *"a few user requests to the database each
-  day over the previous week"* and that even this *"isn't a guarantee"*. The old
-  comment treated the pause as a 7-day timer that any single read resets. It is
-  not a timer; it is a volume of activity over a week.
+- ⚠️⚠️ **THE CAUSE IS UNCONFIRMED.** What Supabase's docs say
+  (`docs/guides/platform/free-project-pausing`, and the FAQ last updated
+  2026-10-27): a Free project is paused when it *"does not receive sufficient
+  user database activity over the past week"*; *"typically a few user requests
+  to the database each day over the previous week is enough"*, which *"isn't a
+  guarantee"*; *"opening the project in the dashboard or sending real requests
+  from your app both count as activity"*; and a warning email goes out
+  *"roughly one week before the pause takes effect"*. They do NOT define "user
+  database activity", and say nothing about anon-key PostgREST reads.
+
+  A read at 01:48 on Dec 15 and a pause by Dec 16 fits two explanations this
+  evidence cannot separate:
+  1. **Too few requests.** Two reads in seven days is well under "a few each
+     day". If the pause was already decided (warning ~Dec 8–9), one late read
+     may not undo it.
+  2. **These reads are not counted as activity at all.** Then more of them
+     changes nothing, and the next pause will come with green runs again.
+
+  **How to tell:** the date of Supabase's pause-warning email for the test
+  project, and whether the Dec 10/15 requests appear in the project's API logs
+  (Dashboard → Logs). The new script prints a Supabase `sb-request-id` for
+  every read, so from now on each run can be looked up there.
+
+  **Why the schedule changed anyway:** the old one was below the only bar the
+  docs state. That is a reason to change it, NOT evidence it caused the pause.
+  If the project pauses again with this schedule green, explanation 2 is the
+  live one and the fix is a different kind of activity, not more of this one.
 - **GitHub ran both schedules very late**: cron `17 6 * * 1,4` started at
   22:47 on Thursday and 01:48 the next Tuesday — 16 and 19½ hours late.
 - **A green run proved too little.** The script accepted any 200 with a JSON
@@ -2433,7 +2453,7 @@ red paths were each run and watched to fail: unresolvable host (what a paused
 project looks like), connection refused, a fake gateway answering 200 `[]`, a
 rejected key, credentials pointing at production, missing credentials.
 
-⚠️ **Supabase does not publish the exact threshold**, so this meets the
-documented bar with margin and nothing more. The earlier warning is the email
+⚠️ **Supabase does not publish the exact threshold, and the cause above is
+unconfirmed**, so this meets the documented bar with margin and nothing more. The earlier warning is the email
 Supabase sends about a week before a pause; the later one is this job going
 red once the host stops resolving.

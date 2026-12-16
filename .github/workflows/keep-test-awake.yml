@@ -7,13 +7,14 @@
 # in every accounts-ON job, and the failure read like a regression.
 #
 # ⚠️⚠️ TWICE A WEEK WAS GREEN WHILE THE PROJECT PAUSED (paused by 2026-12-16;
-# runs on Dec 10 and Dec 15 both green). The reasoning here used to be "the
-# threshold is 7 days, so twice a week leaves margin". It is not a 7-day
-# timer: Supabase's docs (free-project-pausing, checked 2026-12-16) want
-# "a few user requests to the database each day over the previous week",
-# and two requests a week was never that. GitHub also started both runs 16–20
-# hours late. So: THREE schedules a day, several reads each, and a skipped or
-# late schedule still leaves the day covered.
+# runs on Dec 10 and Dec 15 both green), AND WHY IS UNCONFIRMED: too few
+# requests, or anon reads not counting as activity at all. See
+# docs/reference/testing.md. Supabase's docs (free-project-pausing, checked
+# 2026-12-16) want "a few user requests to the database each day over the
+# previous week"; two a week was below that, and GitHub started both runs
+# 16–20 hours late. So this runs three times a day — the documented bar, not
+# a proven cure. If it goes red-free and the project pauses anyway, the reads
+# are not counting and a different kind of activity is needed.
 #
 # ⚠️ IT RUNS FROM `main` ONLY. GitHub runs scheduled workflows from the default
 # branch, so this does nothing until it is promoted. And GitHub DISABLES

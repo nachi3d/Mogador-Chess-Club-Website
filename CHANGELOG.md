@@ -11,14 +11,17 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
-### Fixed — keep-test-awake was green while the test project paused
+### Changed — keep-test-awake: more reads, proof they reached Postgres (cause UNCONFIRMED)
 
 Runs on 2026-12-10 and 2026-12-15 were green, and the project was paused by
 2026-12-16. Both logs show a 200 with a row list (`answered a database read in
-1219 ms` / `1199 ms`), so the reads reached Postgres. **There were too few of
-them.** Supabase's docs ask for "a few user requests to the database each day
-over the previous week". One read on Monday and Thursday is two a week, and
-GitHub started both runs 16 and 19½ hours late.
+1219 ms` / `1199 ms`), so the reads reached Postgres. **Why the project paused
+anyway is not known.** Supabase's docs ask for "a few user requests to the
+database each day over the previous week" without defining what counts. Two
+reads a week was below that, but a read the day before the pause fits equally
+well with anon reads not counting at all. The pause-warning email's date and
+the project's API logs would tell them apart (testing.md). GitHub also started
+both runs 16 and 19½ hours late.
 
 - **Three runs a day** (`17 1,9,17 * * *`), **three reads per run.**
 - **Each read must prove Postgres answered:** `Prefer: count=exact`, and the

@@ -16,8 +16,10 @@
  * ONE read TWICE A WEEK, and GitHub started both runs 16–20 hours late. Supabase's
  * own docs (docs/guides/platform/free-project-pausing, checked 2026-12-16) put
  * the bar at "a few user requests to the database each day over the previous
- * week", and say even that "isn't a guarantee". Two requests a week was never
- * going to clear it, and nothing about a 200 could say so. So now:
+ * week", and say even that "isn't a guarantee". Two requests a week was below
+ * that. ⚠️ WHETHER THAT CAUSED THE PAUSE IS UNCONFIRMED — anon reads may not
+ * count as activity at all (docs/reference/testing.md says how to tell). So
+ * now, to meet the documented bar and to leave evidence:
  *
  *   - THREE runs a day (the workflow), so one late or skipped schedule still
  *     leaves the day covered;
