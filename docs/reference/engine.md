@@ -276,3 +276,53 @@ the measured preset table and the reference bots, the fixed 64 MiB memory, and
 the random-move implementation. **Read it before re-tuning a level.**
 
 ---
+
+## Play mode — Stockfish in a Worker
+
+**Read when:** touching `/jouer/`, `PlayView`, the engine loader, or any level preset.
+
+*Moved verbatim from CLAUDE.md in v0.35.0; the rule and a pointer stay there.*
+
+`/jouer/`. A full game against the engine, entirely in the browser. Nothing is
+sent anywhere. The rules that bind other work:
+
+- ⚠️ **The engine loads on a CLICK.** `@lib/engine/stockfish` is reached by
+  `await import()` **inside the start handler**. Never hoist it, and never let
+  `PlayBoard.astro` reference it — Vite would pull 3.6 MB into the page's module
+  graph. `tests/e2e/play.spec.ts` asserts it against the network log.
+- ⚠️ **Stockfish is NEVER precached** (Critical Feature 6). `globIgnores` keeps it
+  out; a runtime `CacheFirst` rule caches it after the first game.
+- ⚠️ **The level presets are MEASURED, not reasoned** — every number is an output
+  of `scripts/engine-lab`, **60 games per pairing**, colours alternating:
+
+  | | skill | depth | movetime | blunder | vs `greedy` | vs `novice` |
+  |---|---|---|---|---|---|---|
+  | Débutant | 0 | 1 | 50ms | **0.4** | 66% | **18%** |
+  | Intermédiaire | 3 | 4 | 500ms | **0.20** | 97% | **66%** |
+  | Avancé | **20** | 12 | 1500ms | **0** | 100% | **100%** |
+
+  Ladder, head to head, 60 games: **Avancé 100% over Intermédiaire, Intermédiaire
+  95% over Débutant, Avancé 100% over Débutant.** Strictly ordered is the
+  property that matters.
+
+- ⚠️⚠️ **EACH LEVEL HAS A TARGET A WIN RATE CANNOT TELL YOU — READ THE REFERENCE
+  BEFORE RE-TUNING ONE.** A number with no target behind it gets moved by
+  whoever last found the engine annoying. **Intermédiaire is the one with a
+  stated target**: a student who has finished course 3 and plays accurately wins
+  about **one game in three**. **Avancé's job is to punish real mistakes, not to
+  make its own.** **Débutant looks absurd and is correct** — it must be beatable
+  by a beginner.
+- ⚠️ **THE TWO LEVERS ARE NOT INTERCHANGEABLE.** `blunderChance` makes a level
+  **WEAK** (a random legal move that often); `skill` below 20 makes it
+  **INACCURATE** (a deliberately worse root move). **A level that blunders wants
+  `blunderChance`; a level that plays second-best moves wants `skill`.**
+  Getting this backwards sent a whole retune looking in the wrong place.
+  Re-measure with `scripts/engine-lab`; do not re-reason.
+- ⚠️ **The engine is just a `MoveProvider`** (`src/lib/chess/opponent.ts`) — the
+  v2 online-play seam, and `PlayView` must talk to nothing else.
+- `stockfish` is **not** a project dependency; it is vendored under
+  `public/engine`, which must stay **out of the TypeScript project**.
+
+**➡️ [`docs/reference/engine.md`](./docs/reference/engine.md)** — why Stockfish 11,
+what each level is FOR in full, the accuracy table, the fixed 64 MiB memory and
+the random-move implementation. **Read it before re-tuning a level.**

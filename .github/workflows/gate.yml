@@ -254,6 +254,21 @@ jobs:
       - name: Preflight — credentials present, and NOT production
         run: node scripts/ci-preflight.mjs
 
+      # ⚠️ THE SEEDED SESSIONS ARE RE-DATED HERE, RIGHT BEFORE THIS JOB BUILDS.
+      # `seed-test.mjs` writes them "7, 14 and 21 days from now", so they are
+      # only as fresh as its last run. Run once by hand in August, they were all
+      # in the past by December and the agenda, booking-ui and mobile-app specs
+      # went red together. Here "now" is minutes before the build bakes them,
+      # every run, and nothing has to remember to do it.
+      #
+      # ⚠️ IN THE JOB, NOT ON A SCHEDULE. A schedule (keep-test-awake) runs
+      # only from main, runs late, and is disabled by GitHub after 60 days
+      # without a commit — and the seed would then expire quietly behind it.
+      # `--sessions` upserts four fixed ids and deletes nothing, so five jobs
+      # and a second gate running it at once write the same rows harmlessly.
+      - name: Re-date the seeded sessions
+        run: node supabase/seed/seed-test.mjs --sessions
+
       # Playwright's `webServer` builds and serves; PUBLIC_AUTH_ENABLED reaches
       # the build through it.
       # ⚠️ ONE WORKER COMES FROM playwright.config.ts UNDER CI, and it is what
@@ -347,6 +362,12 @@ jobs:
 
       - name: Preflight — credentials present, and NOT production
         run: node scripts/ci-preflight.mjs
+
+      # ⚠️ THE SEEDED SESSIONS ARE RE-DATED HERE, RIGHT BEFORE THIS JOB BUILDS.
+      # Same reason as the matrix job's step: the build bakes "now"-relative
+      # sessions, so "now" has to be this job.
+      - name: Re-date the seeded sessions
+        run: node supabase/seed/seed-test.mjs --sessions
 
       # ⚠️ PUBLIC_AUTH_ENABLED is EMPTY, not unset-by-deletion —
       # `playwright.config.ts` reads it with `?? ''` and passes it to the

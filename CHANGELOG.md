@@ -44,6 +44,47 @@ this device) while the counters beside it counted every device, so a history of
   fail five ways — no paging, counters not rebuilt, no child filter, legacy rows
   dated, the queue unfiltered.
 
+### Fixed — `test:branch` no longer reads a failed diff as "nothing changed"
+
+`scripts/test-branch.mjs` turned any failed git call into an empty string, which
+is also what a successful empty diff returns. A base that did not exist printed
+"Nothing differs from dev", ran only the smoke spec, and could go green having
+tested none of the change. A failed git call now stops the run (exit 2) with
+git's own message and runs nothing; "Nothing differs" is printed only when
+every diff succeeded and came back empty. Watched to fail with
+`BRANCH_BASE=no-such-branch`: before, smoke-only; after, exit 2 and no browser.
+
+### Fixed — the test project's seeded sessions can no longer expire
+
+`seed-test.mjs` dates its sessions "7, 14 and 21 days from now", and was run by
+hand, so by December every seeded session was in the past (see testing.md).
+**Every gate job now runs `seed-test.mjs --sessions` right before its build**,
+so the dates are computed minutes before they are baked. `--sessions` upserts
+four fixed ids and **deletes nothing**. The old delete-every-session step could
+not run in a gate, where five jobs and a second gate share the project. A full
+re-seed now removes only older seed rows attributed to seed-admin.
+
+Chosen over re-seeding from `keep-test-awake`: a scheduled workflow runs only
+from `main`, starts late, and is disabled by GitHub after 60 days without a
+commit, and the seed would then expire behind it silently. Seeding inside the
+job that builds has no clock of its own to run out.
+
+### Changed — CLAUDE.md split, 86% → 78%, nothing lost
+
+CLAUDE.md was at 128,314 characters. Seven blocks moved **verbatim** to the
+reference file for their area, each under a **Read when** line, and CLAUDE.md
+keeps the heading, the rules and a pointer:
+
+  Licence                          → licence.md
+  Play mode (level table, levers)  → engine.md
+  Mobile and desktop diverge       → ui-navigation.md
+  Motion, Sound                    → motion-sound.md
+  Design tokens and themes         → theming.md
+  Environment symptoms + "passing serially is not a clean bill" → testing.md
+
+`check-split.mjs`: 1,318 lines stayed, 239 moved into docs/, **nothing newly
+declared obsolete**. 128,314 → 117,453 characters (78% of the guard).
+
 ## [0.34.0] — 2026-12-07
 
 **In short:** a points audit, with four defects fixed (one learner's progress
