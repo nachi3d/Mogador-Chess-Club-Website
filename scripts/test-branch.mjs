@@ -108,9 +108,34 @@ const yellow = (s) => `[33m${s}[0m`;
 
 const all = process.argv.includes('--all');
 
+/**
+ * ⚠️⚠️ A FAILED GIT COMMAND STOPS THE RUN. IT USED TO READ AS "NOTHING CHANGED".
+ *
+ * This returned '' on any non-zero exit, and '' is also what a successful,
+ * EMPTY diff returns — so a base that did not exist (a `BRANCH_BASE` typo, a
+ * clone with no local `dev`, a worktree whose base was never fetched) printed
+ * "Nothing differs from dev", ran the smoke net, and could go GREEN having
+ * tested none of the change. Two outcomes that mean opposite things were one
+ * value.
+ *
+ * Now "Nothing differs" is printed only when every git call below SUCCEEDED
+ * and the diffs came back empty. A git that could not answer is a red run,
+ * with git's own words on it, before a browser starts.
+ */
 function git(args) {
   const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : '';
+  if (r.error || r.status !== 0) {
+    const why = r.error ? r.error.message : (r.stderr || '').trim() || `exit ${r.status}`;
+    console.error(red(`\n  ✗ test:branch: \`git ${args.join(' ')}\` failed:\n    ${why}\n`));
+    console.error(
+      '  The changed-file list cannot be trusted, so NOTHING is run: a smoke-only\n' +
+        '  pass here would test none of your change and still go green.\n' +
+        `  Make sure the base \`${BASE}\` exists locally (git fetch origin ${BASE}:${BASE}),\n` +
+        '  or set BRANCH_BASE to one that does.\n',
+    );
+    process.exit(2);
+  }
+  return r.stdout.trim();
 }
 
 const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']);

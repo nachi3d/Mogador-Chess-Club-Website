@@ -78,7 +78,15 @@ export const SYNC_EVENT = 'mcc:sync-state';
  */
 type QueueEntry =
   | { readonly t: 'exercise'; readonly slug: string; readonly p: ExerciseProgress; readonly c?: string | null }
-  | { readonly t: 'game'; readonly id: string; readonly level: string; readonly o: GameOutcome; readonly c?: string | null };
+  | {
+      readonly t: 'game';
+      readonly id: string;
+      readonly level: string;
+      readonly o: GameOutcome;
+      readonly c?: string | null;
+      /** When it was played, on this device's clock. Absent on entries queued before v0.35.0. */
+      readonly a?: string | null;
+    };
 
 interface SyncRecord {
   readonly queue: readonly QueueEntry[];
@@ -176,9 +184,35 @@ export function queueExercise(slug: string, progress: ExerciseProgress, owner: s
   enqueue({ t: 'exercise', slug, p: progress, c: owner });
 }
 
-export function queueGame(id: string, level: string, outcome: GameOutcome, owner: string | null = null): void {
+export function queueGame(
+  id: string,
+  level: string,
+  outcome: GameOutcome,
+  owner: string | null = null,
+  at: string | null = null,
+): void {
   if (!hasAuthFlag()) return;
-  enqueue({ t: 'game', id, level, o: outcome, c: owner });
+  enqueue({ t: 'game', id, level, o: outcome, c: owner, a: at });
+}
+
+/**
+ * The row a queued game becomes.
+ *
+ * ⚠️ `played_at` IS ALWAYS SENT, never left out for an entry without one. A
+ * bulk upsert names the union of its rows' keys, so a row missing the key
+ * would send NULL into a NOT NULL column and fail the whole batch. An entry
+ * queued before the date was recorded gets the upload time — exactly what the
+ * column default gave every row until v0.35.0. Played offline at the club and
+ * uploaded on Sunday, a game now keeps the club's date.
+ */
+function gameRow(childId: string, q: Extract<QueueEntry, { t: 'game' }>) {
+  return {
+    child_id: childId,
+    id: q.id,
+    level: q.level,
+    outcome: q.o,
+    played_at: q.a ?? new Date().toISOString(),
+  };
 }
 
 /** One row's identity in the queue — the child is part of it. */
@@ -295,7 +329,7 @@ async function pushQueuedFor(supabase: Client, owner: string): Promise<boolean> 
   }
   if (games.length > 0) {
     const { error } = await supabase.from('game_results').upsert(
-      games.map((q) => ({ child_id: owner, id: q.id, level: q.level, outcome: q.o })),
+      games.map((q) => gameRow(owner, q)),
       { onConflict: 'child_id,id', ignoreDuplicates: true },
     );
     if (error) return false;
@@ -551,12 +585,7 @@ export function flush(): Promise<void> {
       }
 
       if (games.length > 0) {
-        const rows = games.map((q) => ({
-          child_id: child.id,
-          id: q.id,
-          level: q.level,
-          outcome: q.o,
-        }));
+        const rows = games.map((q) => gameRow(child.id, q));
         /* `ignoreDuplicates` because a game is immutable: the same id arriving
            twice is a retry, not a correction. */
         const { error } = await supabase
@@ -760,15 +789,13 @@ async function runImport(): Promise<ImportReport> {
        ⚠️ ROWS ARE THE TRUTH; THE COUNTERS ARE REBUILT FROM THEM. New rows come
        ONLY from guest play (see `Progress.guest`). Signed-in games already
        have their own rows, or are still in the queue and counted from there. */
-    const cloudIds = new Set(cloudGames.map((g) => String(g['id'])));
-    const newGames = guestEntries(local, firstImportHere).filter((g) => !cloudIds.has(g.id));
-    const queuedGames = readSync()
-      .queue.filter(
-        (q): q is Extract<QueueEntry, { t: 'game' }> =>
-          q.t === 'game' && ((q.c ?? null) === null || q.c === child.id),
-      )
-      .filter((q) => !cloudIds.has(q.id))
-      .map((q) => ({ id: q.id, level: q.level, outcome: q.o }));
+    const { history: gameHistory, newGames } = gameRowsFor(
+      cloudGames,
+      local,
+      child.id,
+      firstImportHere,
+      readSync().queue,
+    );
 
     /* ── Push FIRST, apply after ──
        ⚠️ The guest games are cleared from the device only once they are in the
@@ -797,21 +824,7 @@ async function runImport(): Promise<ImportReport> {
       if (error) return EMPTY_REPORT;
     }
 
-    const games: Record<string, { wins: number; draws: number; losses: number }> = {};
-    const all = [
-      ...cloudGames.map((g) => ({
-        level: String(g['level']),
-        outcome: String(g['outcome']) as GameOutcome,
-      })),
-      ...newGames,
-      ...queuedGames,
-    ];
-    for (const g of all) {
-      const bucket = (games[g.level] ??= { wins: 0, draws: 0, losses: 0 });
-      if (g.outcome === 'win') bucket.wins += 1;
-      else if (g.outcome === 'draw') bucket.draws += 1;
-      else bucket.losses += 1;
-    }
+    const games = tallyGames(gameHistory);
 
     /* ⚠️ AWARDS ARE REPLACED, NOT MERGED — the server is the only author, so
        its list IS the list. See `mirrorAwards()`. ⚠️ BUT A FAILED READ KEEPS
@@ -955,6 +968,155 @@ function entriesFrom(
     }
   }
   return out;
+}
+
+/* ── The game history (v0.35.0) ──────────────────────────────────────────── */
+
+/**
+ * One game in a signed-in learner's history.
+ *
+ * ⚠️ `at` IS NULL WHEN THE ROW HAS NO REAL DATE, and that is not the same as
+ * a missing `played_at`. A row whose id was DERIVED FROM A COUNTER —
+ * `legacy:…` (counters from before v2-S3) or `guest:…` (games played with
+ * no account, carried up at sign-in) — was given `played_at` by the column
+ * default at the moment of UPLOAD. Printing that would date a whole term of
+ * games to the afternoon somebody signed in. So those rows are undated, and
+ * the page says so instead of inventing a day.
+ */
+export interface HistoryGame {
+  readonly id: string;
+  readonly level: string;
+  readonly outcome: GameOutcome;
+  readonly at: string | null;
+  /** Not in the cloud yet: still in the queue, or guest play still to carry up. */
+  readonly pending: boolean;
+}
+
+/** A counter-derived id: its `played_at` is an upload time, not a game time. */
+function undatedId(id: string): boolean {
+  return id.startsWith('legacy:') || id.startsWith('guest:');
+}
+
+/**
+ * ⚠️ THE ONE RULE FOR WHICH GAMES A LEARNER HAS — what the counters count AND
+ * what the history lists. The merge rebuilds the counters with it; the
+ * history on /progres/ is drawn with it; so "3 games in the list beside
+ * points from 5 wins" cannot happen by construction, only by a second copy of
+ * this. The cloud rows, then the guest games not yet carried up, then this
+ * child's queued games not yet in the cloud — each id once.
+ */
+function gameRowsFor(
+  cloudGames: readonly Record<string, unknown>[],
+  local: Progress,
+  childId: string,
+  firstImportHere: boolean,
+  queue: readonly QueueEntry[],
+): { history: HistoryGame[]; newGames: { id: string; level: string; outcome: GameOutcome }[] } {
+  const seen = new Set<string>();
+  const history: HistoryGame[] = [];
+  for (const g of cloudGames) {
+    const id = String(g['id']);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const playedAt = typeof g['played_at'] === 'string' ? g['played_at'] : null;
+    history.push({
+      id,
+      level: String(g['level']),
+      outcome: String(g['outcome']) as GameOutcome,
+      at: undatedId(id) ? null : canonicalTime(playedAt),
+      pending: false,
+    });
+  }
+  const newGames = guestEntries(local, firstImportHere).filter((g) => !seen.has(g.id));
+  for (const g of newGames) {
+    seen.add(g.id);
+    history.push({ ...g, at: null, pending: true });
+  }
+  for (const q of queue) {
+    if (q.t !== 'game' || !((q.c ?? null) === null || q.c === childId) || seen.has(q.id)) continue;
+    seen.add(q.id);
+    history.push({ id: q.id, level: q.level, outcome: q.o, at: canonicalTime(q.a ?? null), pending: true });
+  }
+  return { history, newGames };
+}
+
+/** Wins, draws and losses per level — the counters, from the same rows. */
+function tallyGames(rows: readonly { level: string; outcome: GameOutcome }[]): Record<string, GameRecord> {
+  const games: Record<string, { wins: number; draws: number; losses: number }> = {};
+  for (const g of rows) {
+    const bucket = (games[g.level] ??= { wins: 0, draws: 0, losses: 0 });
+    if (g.outcome === 'win') bucket.wins += 1;
+    else if (g.outcome === 'draw') bucket.draws += 1;
+    else bucket.losses += 1;
+  }
+  return games;
+}
+
+/** Newest first; the undated after every dated game, in id order. */
+function byPlayed(a: HistoryGame, b: HistoryGame): number {
+  if (a.at && b.at) return a.at < b.at ? 1 : a.at > b.at ? -1 : a.id.localeCompare(b.id);
+  if (a.at) return -1;
+  if (b.at) return 1;
+  return a.id.localeCompare(b.id);
+}
+
+/**
+ * The active child's whole game history, from that child's `game_results`
+ * rows plus whatever is still waiting to upload. Null for a guest, and null
+ * when it cannot be read — the page then keeps the device log it already has.
+ *
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️ THE COUNTERS ARE REBUILT FROM THE SAME ROWS, HERE. Rows another device
+ * wrote since the last merge would otherwise be listed and not counted —
+ * the same disagreement, turned round. They are written only when they
+ * differ, and the caller recomputes the score.
+ *
+ * ⚠️ THE QUEUE IS READ BEFORE THE CLOUD, not after. A flush landing between
+ * the two then leaves a game in both (deduplicated by id); read the other
+ * way round, it would be in neither, and missing from list and counters.
+ *
+ * ⚠️ PAGED (Critical Feature 90) — a learner with 1,001 games has 1,001.
+ *
+ * ⚠️ A STORE THAT IS NOT THIS CHILD'S IS ADOPTED FIRST, by the merge, so a
+ * switch on "Qui joue ?" switches the list as well as the counters.
+ * ═════════════════════════════════════════════════════════════════════════
+ */
+export async function loadGameHistory(): Promise<readonly HistoryGame[] | null> {
+  if (!hasAuthFlag() || !store) return null;
+  const access = store;
+  try {
+    const { getSupabase, getUser } = await import('@lib/supabase');
+    if (!(await getUser())) return null;
+    const child = await resolveChild();
+    if (!child) return null;
+    if (access.read().owner !== child.id) {
+      const report = await importGuestProgress();
+      if (!report.ok || access.read().owner !== child.id) return null;
+    }
+    const supabase = await getSupabase();
+    const queue = readSync().queue;
+    const res = await selectAll<Record<string, unknown>>((from, to) =>
+      supabase.from('game_results').select('id,level,outcome,played_at').eq('child_id', child.id)
+        .order('id').range(from, to),
+    );
+    if (res.error) return null;
+
+    const local = access.read();
+    /* Re-checked after the await: a switch may have landed meanwhile. */
+    if (local.owner !== child.id) return null;
+    const { history } = gameRowsFor(
+      res.data ?? [],
+      local,
+      child.id,
+      !readSync().imported.includes(child.id),
+      queue,
+    );
+    const games = tallyGames(history);
+    if (JSON.stringify(games) !== JSON.stringify(local.games)) access.write({ ...local, games });
+    return [...history].sort(byPlayed);
+  } catch {
+    return null;
+  }
 }
 
 /* ── Wake-ups ────────────────────────────────────────────────────────────── */

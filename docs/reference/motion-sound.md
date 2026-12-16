@@ -376,3 +376,76 @@ covered when a browser build changes.
 **dispatches** `mcc:achievement` and the sound module listens. The name is
 duplicated there in one string — the same trade the storage keys get — and
 `sound.spec.ts` pins the pair.
+
+## Motion — THE THREE FAMILIES (E1)
+
+**Read when:** adding or changing any animation, duration, delay or reduced-motion behaviour.
+
+*Moved verbatim from CLAUDE.md in v0.35.0; the rule and a pointer stay there.*
+
+`src/lib/motion.ts` is the single source for every duration on the site. The
+site should feel like a game because it **responds**, not because it is dressed
+up: an animation that is not the answer to something the reader did is
+decoration, and decoration goes last or not at all.
+
+| Family | Band | What belongs in it |
+|---|---|---|
+| **Réponse** | 120–180ms | what follows a **click** |
+| **Transition** | 250–350ms | a **state change** the reader should watch land |
+| **Ambiance** | 4–20s | background drift **only**, never carrying information |
+
+- ⚠️ **NOTHING SITS BETWEEN 180ms AND 250ms.** The gap keeps "the site heard me"
+  and "watch this change" legible as two different things. A duration that wants
+  to live in the gap is a **design question, not a tuning question**.
+  `feel.spec.ts` **sweeps every element** on three routes — a list would miss the
+  `220ms` that appears in a component nobody thought to add to it.
+- **Pacing, offsets and composites are not families** and must not be forced into
+  one. A shake is four Réponse beats, spelled as arithmetic on the constant.
+- **CSS mirrors the numbers and the spec reads them off the live document** and
+  asserts they equal the imported constants. Mirrors drift; this one is checked.
+- ⚠️ **THE BOARD STAYS SOBER** (Critical Feature 16). Motion lives *around* it.
+  The one exception is the correct-move pulse — one Transition, one square,
+  exercise mode only.
+- ⚠️ **Reduced motion means OFF for decoration and INSTANT for feedback** — never
+  "the same show, slower". Ambiance is switched off entirely; Réponse and
+  Transition collapse to 1ms (not 0 — a transition that can never complete is a
+  trap). **Feedback is never removed.**
+- **The thinking delay is a FLOOR, not a fixed wait**, and reduced motion drops it
+  to 150ms rather than 0: collapsing it makes a screen reader announce the
+  opponent's reply as part of the reader's own move.
+- ⚠️ **GSAP was evaluated and REJECTED — do not add it.** Its licence is not OSI
+  and this repo is GPL. The visual result was delivered in CSS + ~20 lines of
+  vanilla JS at ≈1.3 KB gzip.
+- ⚠️ **The ambient opacity ceiling is enforced by the GROUP, not by each piece**,
+  and `check-contrast.mjs` cannot see it. The light lede drops below AA at ~0.075;
+  we ship 0.055. Raising it means re-running the arithmetic by hand.
+
+
+## Sound — SYNTHESISED, OFF BY DEFAULT (E2)
+
+**Read when:** adding or changing any sound, or anything that touches `src/lib/sound.ts`.
+
+*Moved verbatim from CLAUDE.md in v0.35.0; the rule and a pointer stay there.*
+
+- ⚠️ **`src/lib/sound.ts` is the ONLY file that may make a sound** (Critical
+  Feature 37). No other module constructs an `AudioContext`, an oscillator or a
+  gain node. Islands call `play(event)`.
+- ⚠️ **No `AudioContext` before a user gesture, and exactly one for the life of
+  the page** (Critical Feature 38). One per sound exhausts the browser's limit
+  inside a single exercise, after which every later sound fails silently.
+- ⚠️ **Sound is never the only signal** (Critical Feature 39). Every voice
+  accompanies a visual that fires independently, which is what makes it safe for
+  `play()` to give up quietly.
+- **No audio files** — 0 bytes precached, no licence question, one file to tune.
+- ⚠️ **The wrong-move voice is the one to get right.** A buzzer is trivially easy
+  and would be the wrong instrument for a teaching tool used by children: an error
+  must inform, not scold.
+- **Nothing sounds for navigation, hover, scroll or page load.**
+- `prefers-reduced-motion` does **not** silence the site — different sense — but
+  it does suppress the one-time *offer*.
+
+**➡️ [`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md)** — the
+six voices with their waveforms, the E1 audit decisions, the ambient layer's two
+layers, `controls.css`, and the note that **Playwright's headless WebKit has no
+Web Audio at all** (so three specs skip visibly, and the degradation path is
+itself covered on all five projects).

@@ -3134,3 +3134,39 @@ the block. Previously the mirror moved only on `/compte/`'s full merge.
 - **The merge's own reads are paged now** (exercises, games, awards), per
   Critical Feature 90: the game counters are rebuilt from those rows.
 - **A guest pays nothing:** no flag, no module fetch, no request.
+
+## The game history on /progres/ is the child's rows (v0.35.0)
+
+**Read when:** touching the game list on `/progres/`, `recordGame()`, the
+game queue, or how the merge rebuilds the game counters.
+
+The list used to be the device log (`Progress.log`, 50 entries, this device
+only) while the counters counted every device: 3 games listed beside points
+from 5 wins.
+
+- **One rule, two consumers.** `gameRowsFor()` in `progress-sync.ts` turns
+  the cloud rows + guest games not yet carried up + this child's queued games
+  (each id once) into one list. `tallyGames()` turns that list into the
+  counters. The merge uses both; `loadGameHistory()` uses both. A second copy
+  of either is how the list and the counters come to disagree again.
+- **`loadGameHistory()` rebuilds the counters too**, writing only when they
+  differ, and the page calls `refreshScore()` after. Otherwise rows another
+  device wrote since the last merge would be listed and not counted.
+- **The queue is read BEFORE the cloud.** A flush landing between the two then
+  leaves a game in both (deduplicated); the other order loses it from both.
+- **Paged** (Critical Feature 90), ordered on `id`.
+- **A store that is not this child's is adopted first**, through the merge, so
+  "Qui joue ?" switches the list. `/progres/` also redraws on `CHILD_EVENT`.
+- **Undated rows.** `legacy:…` and `guest:…` ids were derived from counters
+  at upload; their `played_at` is the column default, i.e. the upload time.
+  They are returned with `at: null` and drawn under "Sans date" / "No date",
+  after every dated game, with a sentence saying they count. Never an invented
+  day.
+- **Queued games carry `a`, the time played**, and `gameRow()` always sends
+  `played_at` (`a` or now): a bulk upsert names the union of its rows' keys,
+  so a row missing the key would send NULL into a NOT NULL column and fail the
+  batch.
+- **Unreadable rows → the device log.** Offline or signed out mid-session, the
+  page draws `gameLog()` with its "the last 50" note, rather than nothing.
+- **Guests** never reach any of this: `hasAuthFlag()` is false, the device log
+  is drawn, no module is fetched.

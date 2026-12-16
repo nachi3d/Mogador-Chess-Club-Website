@@ -787,3 +787,66 @@ switcher is a pure prefix swap that can never fail to find its counterpart.
 `/admin*` routes are unlocalised too, for a different reason. The callback is
 machinery a reader never navigates to; `/admin*` is French **content** for a
 single-operator audience. Neither is a precedent for a public page.
+
+## ⚠️ MOBILE AND DESKTOP DIVERGE AT 768px — ON PURPOSE (M1 + M2)
+
+**Read when:** touching the header, the bottom bar, the home page, the trail, or anything that differs either side of 768px.
+
+*Moved verbatim from CLAUDE.md in v0.35.0; the rule and a pointer stay there.*
+
+| | below 768px | 768px and above |
+|---|---|---|
+| Navigation | fixed **bottom bar**, five sections | grouped header, unchanged |
+| Header | **one line**: name + theme + language | logo, nav groups, settings, theme, language |
+| Home | **dashboard** | the E5 retro menu |
+
+⚠️ **DO NOT "UNIFY" THESE. THE DIVERGENCE IS THE FEATURE.** The retro menu was
+designed for a large screen; at 390px it was two stacked menus before any useful
+content. That is not an execution defect — the design was wrong for the format.
+`mobile-app.spec.ts` pins **both sides** of the breakpoint, 767px and 768px
+explicitly.
+
+The rules that bind work elsewhere:
+
+- **The bottom bar has exactly FIVE SECTIONS and never hides on scroll** —
+  **Accueil · Apprendre · Jouer · Club · Moi** — and ⚠️ **EVERY ENTRY HAS A
+  LANDING SCREEN** (Critical Feature 27). ⚠️ **Réglages left in the second
+  revision and is NOT gone** — it is inside Moi (plus the desktop gear and the
+  footer), it gained a trail naming Moi, and `/parametres/` now lights **Moi**
+  in the bar. A page that stops being a landing must stop behaving like one.
+  No page may hide content behind the bar;
+  `env(safe-area-inset-bottom)` is needed in **two** places. The five-label fit is
+  **measured, not guessed** (78×52px per cell at 390px; longest label 56.6px).
+  ⚠️ **A LABEL THAT STOPS FITTING IS A COPY PROBLEM, NOT A LAYOUT ONE** — shorten
+  the word; never shrink the target and never ellipsise.
+- ⚠️ **NO ROUTE MAY EXIST ON ONE LAYOUT ONLY** (Critical Feature 36). The spec
+  **reads the list off the bar** rather than hard-coding it. `/progres/` shipped
+  reachable from the bar and from nothing at all on desktop, and passed every one
+  of its own specs.
+- **Below 768px the exercise controls compact; the board never does.** It is
+  **CSS only** — flex `order`, so the DOM, the screen-reader reading order and
+  the ≥768px layout are untouched.
+- ⚠️ **KNOWING WHERE YOU ARE IS TWO SIGNALS.** The bar's active tab locates you
+  to within a quarter of the site; the second signal is the **trail**, which
+  **NAMES ITS PARENT** (Critical Feature 62) — « ‹ Bien ouvrir une partie », never
+  « Retour ». `src/components/nav/Trail.astro` is the only one.
+  ⚠️ **A LINK, NEVER `history.back()`.** ⚠️ **THE FIVE LANDINGS AND `/` HAVE NO
+  TRAIL**, deliberately. ⚠️ **PREV/NEXT IS NOT THE WAY UP** (64).
+- **Every long route ends with a way onward**, clear of the fixed bar, from the
+  **same i18n key** as the link at the top. **The home menu's labels ARE the
+  nav's labels** (Critical Feature 20), and **it works with no JavaScript** and
+  fits one screen on a phone.
+- ⚠️ **There is ONE resume rule** (`ResumeResolver.astro`) **and ONE key scheme**
+  (`src/lib/journey.ts`). Four surfaces read them.
+- ⚠️ **NEVER PUT `opacity` ON TEXT OVER AN AUDITED FILL.** `check-contrast.mjs`
+  proves the token pair and cannot see an alpha applied on top of it: 0.9 dropped
+  a proved pair to 4.42:1 and cost a Lighthouse regression the whole Playwright
+  suite passed. Differentiate by size, weight and letter-spacing.
+- Navigation is **disclosure semantics, not `role="menu"`**; panels open on
+  **click, never hover**; the `html.js` gate means no layout shift and no no-JS
+  trap.
+
+**➡️ [`docs/reference/ui-navigation.md`](./docs/reference/ui-navigation.md)** —
+the measurements behind the M3 compaction, how the two home pages coexist, the
+"Reprendre" resolution rule in full, where `/progres/` went and why, and the
+disclosure-nav details. **Read it before touching the header, the bar or home.**

@@ -11,6 +11,89 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.35.0] — 2026-12-16
+
+**In short:** a signed-in learner's game history is now read from their saved
+games, so the list and the counters beside it agree on every device. Games with
+no real date are listed apart, under "Sans date". A game played offline keeps
+the time it was played. Also: `test:branch` fails loudly when its git diff
+fails, the gate re-dates the test project's seeded sessions before every build,
+and CLAUDE.md is split back to 78%.
+
+### Changed — a signed-in learner's game history is their rows
+
+The list of games on `/progres/` was a device-only log (the last 50 games on
+this device) while the counters beside it counted every device, so a history of
+3 games could sit beside points from 5 wins.
+
+- **Signed in:** the list is the chosen child's `game_results` rows plus any
+  games still waiting to upload, read in pages (no 1,000-row ceiling). The
+  counters are rebuilt from the **same rows by the same rule** —
+  `gameRowsFor()` in `progress-sync.ts`, which the sign-in merge now uses
+  too — so the two cannot disagree except through a second copy of it.
+  Choosing another child on "Qui joue ?" switches both.
+- **Guests keep the device log** exactly as before.
+- **Games with no real date are listed apart, under "Sans date" / "No date".**
+  Rows built from old counters (`legacy:…`) **and** guest play carried up at
+  sign-in (`guest:…`) got `played_at` from the column default — the moment of
+  upload, not of play. Printing it would date a term of games to the afternoon
+  somebody signed in, so those rows show no date, below the dated ones, with
+  one line saying they count but their day was not recorded. ⚠️ `guest:` rows
+  were not in the brief: same defect, same treatment.
+- **A game played offline now keeps its date.** Queued games carry the time
+  they were played and send it as `played_at`; until now the upload time was
+  stored. Entries queued by an older build send the upload time, as before.
+- **If the rows cannot be read** (offline, an expired session), the page draws
+  the device log — behind, but not empty.
+- A loss is drawn exactly like a win (Critical Feature 35) — asserted on the
+  computed style, not assumed. The rows are styled from
+  `src/styles/progress-rows.css`, including the new subheading.
+- `check:sync` gains **`history-agrees`** (19 scenarios, 48 checks): 1,002 rows
+  over the cap, a sibling's rows and queue, stale counters, a switch. Watched to
+  fail five ways — no paging, counters not rebuilt, no child filter, legacy rows
+  dated, the queue unfiltered.
+
+### Fixed — `test:branch` no longer reads a failed diff as "nothing changed"
+
+`scripts/test-branch.mjs` turned any failed git call into an empty string, which
+is also what a successful empty diff returns. A base that did not exist printed
+"Nothing differs from dev", ran only the smoke spec, and could go green having
+tested none of the change. A failed git call now stops the run (exit 2) with
+git's own message and runs nothing; "Nothing differs" is printed only when
+every diff succeeded and came back empty. Watched to fail with
+`BRANCH_BASE=no-such-branch`: before, smoke-only; after, exit 2 and no browser.
+
+### Fixed — the test project's seeded sessions can no longer expire
+
+`seed-test.mjs` dates its sessions "7, 14 and 21 days from now", and was run by
+hand, so by December every seeded session was in the past (see testing.md).
+**Every gate job now runs `seed-test.mjs --sessions` right before its build**,
+so the dates are computed minutes before they are baked. `--sessions` upserts
+four fixed ids and **deletes nothing**. The old delete-every-session step could
+not run in a gate, where five jobs and a second gate share the project. A full
+re-seed now removes only older seed rows attributed to seed-admin.
+
+Chosen over re-seeding from `keep-test-awake`: a scheduled workflow runs only
+from `main`, starts late, and is disabled by GitHub after 60 days without a
+commit, and the seed would then expire behind it silently. Seeding inside the
+job that builds has no clock of its own to run out.
+
+### Changed — CLAUDE.md split, 86% → 78%, nothing lost
+
+CLAUDE.md was at 128,314 characters. Seven blocks moved **verbatim** to the
+reference file for their area, each under a **Read when** line, and CLAUDE.md
+keeps the heading, the rules and a pointer:
+
+  Licence                          → licence.md
+  Play mode (level table, levers)  → engine.md
+  Mobile and desktop diverge       → ui-navigation.md
+  Motion, Sound                    → motion-sound.md
+  Design tokens and themes         → theming.md
+  Environment symptoms + "passing serially is not a clean bill" → testing.md
+
+`check-split.mjs`: 1,318 lines stayed, 239 moved into docs/, **nothing newly
+declared obsolete**. 128,314 → 117,453 characters (78% of the guard).
+
 ## [0.34.0] — 2026-12-07
 
 **In short:** a points audit, with four defects fixed (one learner's progress
@@ -8097,7 +8180,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.31.0...v0.32.0

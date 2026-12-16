@@ -2321,3 +2321,78 @@ host does not resolve.
   answers Cloudflare **521** while `/rest/v1/` already answers 401. A build in
   that window fails in `fetch-agenda` with a Cloudflare error page in its log.
   Wait for auth to answer 200 before re-running anything.
+
+## ⚠️ The test project's seeded sessions EXPIRE (found 2026-12-08)
+
+**Read when:** `mobile-app.spec.ts` "the next session is shown with its venue",
+an agenda spec or `booking-ui.spec.ts` fails with an element **not found**
+rather than a wrong value.
+
+`supabase/seed/seed-test.mjs` creates its sessions **7, 14 and 21 days after
+the day it is run**. It was last run in August; by December every seeded
+published session was in the past, and the only future rows were
+`role-separation.spec.ts`'s draft and cancelled ones. A build baked no upcoming
+session at all, and the dashboard had nothing to show.
+
+⚠️ **It passed anyway, sometimes** — a build that happened to bake another
+job's transient booking session found one. That is the likeliest explanation
+for the red 087cbad gate (agenda, booking-ui, mobile-app together) that went
+green on the next push with nothing changed.
+
+**The remedy is `node supabase/seed/seed-test.mjs`** (refuses production,
+idempotent, keeps the migrated session). Check first, read-only: a
+`sessions` select ordered by `starts_at desc` on the test project should show a
+**published** row in the future.
+
+**⚠️ Since v0.35.0 the gate re-dates them itself.** Every gate job runs
+`node supabase/seed/seed-test.mjs --sessions` immediately before its build, so
+the seeded dates are computed minutes before they are baked and cannot have
+expired. `--sessions` upserts four fixed ids (`5eed0000-…-00000000000N`) and
+deletes nothing, which is what makes it safe with five jobs and a second gate
+writing the same project. It was put in the gate rather than in
+`keep-test-awake`: a scheduled workflow runs only from `main`, starts late, and
+is disabled by GitHub after 60 days without a commit, and the seed would then
+expire behind it with nothing red. A **local** run still bakes whatever the
+project holds; if a local agenda spec fails with "not found", run the same
+command first.
+
+## ⚠️ Symptoms that are the ENVIRONMENT, not the application
+
+**Read when:** a run fails and you are deciding whether it is the application or the machine.
+
+*Moved verbatim from CLAUDE.md in v0.35.0; the rule and a pointer stay there.*
+
+Each of these has cost real debugging time. **Recognise the signature before
+touching application code**: a fixed bug still "failing" with the fix missing
+from `dist/` is a **stale preview server**; every project failing identically on
+a Critical Feature is a **stale `dist/`**; WebKit "target page… closed" or
+Firefox `RenderCompositorSWGL failed` on a **different test each run** is the
+**Windows browser dying under fan-out**; auth specs timing out on a different set
+each run is **Supabase's auth rate limit**; and `ERR_CONNECTION_REFUSED` is read
+by its **HOST** — `localhost:4321` is a dead preview server, `*.supabase.co` is
+rate-limit abuse.
+
+**A genuine failure is deterministic and fails A SERIAL RE-RUN too, and it fails
+with an assertion naming a value.** ⚠️ **THE LOCAL RETRY IS NOT THE ARBITER —
+`--workers=1` IS**; when the compositor has died the retry runs inside the same
+broken process. ⚠️ **Never pipe the test run into `tail`** — it reports tail's
+exit code, so 14 failures read as "196 passed, exit 0". ⚠️ **A browser-crash row
+is a FINDING when it comes from `test:release`.**
+
+#### ⚠️⚠️ AND THE CONVERSE IS ALSO TRUE: PASSING SERIALLY IS **NOT** A CLEAN BILL
+
+`play.spec.ts` flaked at **three consecutive gates**, passed every serial
+re-run, and was waved through all three times. It was a **real defect in the
+application** the whole time.
+
+- ⚠️ **A HYDRATION RACE HAS EXACTLY THE SIGNATURE OF CONTENTION**, so the serial
+  re-run cannot distinguish the two and must not be the last word.
+- ⚠️ **THE DISCRIMINATOR IS THE FAILURE ARTEFACT** — `error-context.md` carries
+  the page state; **read it before blaming the machine.**
+- ⚠️ **AN ISLAND'S READINESS MUST BE OBSERVABLE, AND `data-ready` IS THE
+  CONVENTION.** A helper waits on readiness, **never on a proxy for it**.
+- ⚠️ **AND A PROSE RULE THAT NOTHING CHECKS IS ALREADY BEING BROKEN SOMEWHERE** —
+  this one was false on **132 pages**, and is now Critical Feature 76.
+
+**➡️ The three-gate diagnosis in full:
+[`docs/reference/testing.md`](./docs/reference/testing.md).**

@@ -768,7 +768,7 @@ export function recordGame(level: string, outcome: GameOutcome): GameRecord {
    * only the counters that predate v2-S3 need the deterministic fallback in
    * `progress-sync.ts`.
    */
-  if (signedIn) queueGame(newGameId(), level, outcome, current.owner ?? null);
+  if (signedIn) queueGame(newGameId(), level, outcome, current.owner ?? null, entry.at);
   return next;
 }
 
@@ -913,7 +913,16 @@ export function resetStreak(): number {
  * the single reader" survives the arrival of a backend. Re-exports rather than
  * wrappers: a wrapper would be a second place for the state to be wrong.
  */
-export { syncState, startSync, refreshAwards, SYNC_EVENT, AWARDS_EVENT, type SyncState } from '@lib/progress-sync';
+export {
+  syncState,
+  startSync,
+  refreshAwards,
+  loadGameHistory,
+  SYNC_EVENT,
+  AWARDS_EVENT,
+  type SyncState,
+  type HistoryGame,
+} from '@lib/progress-sync';
 export type { ImportReport } from '@lib/progress-sync';
 
 /**

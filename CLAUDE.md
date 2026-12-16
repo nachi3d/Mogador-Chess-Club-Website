@@ -412,6 +412,11 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     later flush on the page was swallowed. Both pinned in `tests/sync/`.
 94. **A failed read never empties a mirror.** `readAwards()` returns NULL on
     error, never `[]` — mirroring `[]` erased a student's jetons from screen.
+95. **A signed-in learner's game LIST and game COUNTERS come from one rule,
+    `gameRowsFor()`** — the child's rows (paged) plus what waits to upload.
+    A guest's list stays the device log. ⚠️ **A counter-derived row
+    (`legacy:`, `guest:`) is never dated** — its `played_at` is an upload
+    time; it is listed under "Sans date". See supabase.md → "The game history".
 
 ---
 
@@ -531,82 +536,37 @@ component or board CSS.**
 
 ## Licence — TWO of them. DECIDED (Sessions 3 and 4, by Seàn).
 
-**The code is GPL-3.0-or-later. The teaching content is CC BY-NC-ND 4.0.** Two
-works aggregated in one public repository, which the GPL expressly permits.
+**Code GPL-3.0-or-later** (forced by Chessground); **teaching content CC BY-NC-ND
+4.0**. Substance (prose, commentary, exercise design) is CC; structure (schemas,
+field names, components) is GPL. Critical Features: `LICENSE` is the verbatim GPL
+text, never edited; **the source link renders in the footer of EVERY page**;
+`/mentions-legales/` carries the credits and the CC BY-SA attribution to Colin
+M.L. Burnett, with every name and URL as data in `site.legal`.
+⚠️ **Check the licence BEFORE adding any dependency or asset** — GSAP was
+rejected on exactly this ground.
 
-**The line is SUBSTANCE vs STRUCTURE.** The prose, the commentary, which lines a
-trap shows, what an arrow says and the design of each exercise are CC. Everything
-else — including content *structure*: `content.config.ts`, the Zod schemas, every
-field name, the ply-numbering scheme, the UCI encoding, and every component that
-renders any of it — is GPL. Someone may take this engine and write their own
-content against the same schemas; they may not republish *these* lessons.
-
-The GPL is forced by **Chessground** (GPL-3.0-or-later). Three consequences that
-are Critical Features, not decoration:
-
-1. `LICENSE` holds the **verbatim** GPL text. Do not edit or "modernise" it.
-2. **The source link renders in the footer of EVERY page** — the requirement is
-   that the source reach the *users of the website*, and a reader who never opens
-   the legal notice is still a user. Four routes assert it.
-3. `/mentions-legales/` carries the credits table and the CC BY-SA attribution to
-   **Colin M.L. Burnett**. Every name and URL behind it is **data** in
-   `site.legal`; every sentence is a string in `src/i18n/ui.ts`.
-
-⚠️ **Check the licence BEFORE adding any dependency or asset.** GSAP was rejected
-on these grounds ("no charge" licence, not OSI — see
-[`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md)), and most
-lichess piece sets are unusable here.
-
-**➡️ [`docs/reference/licence.md`](./docs/reference/licence.md)** — the full
-dependency table and what each licence obliges.
+**➡️ The section in full, the dependency table and what each licence obliges:
+[`docs/reference/licence.md`](./docs/reference/licence.md) → "Licence — TWO of them".**
 
 ---
 
 ## Play mode — Stockfish in a Worker
 
-`/jouer/`. A full game against the engine, entirely in the browser. Nothing is
-sent anywhere. The rules that bind other work:
+`/jouer/` — a game against the engine, entirely in the browser.
 
-- ⚠️ **The engine loads on a CLICK.** `@lib/engine/stockfish` is reached by
-  `await import()` **inside the start handler**. Never hoist it, and never let
-  `PlayBoard.astro` reference it — Vite would pull 3.6 MB into the page's module
-  graph. `tests/e2e/play.spec.ts` asserts it against the network log.
-- ⚠️ **Stockfish is NEVER precached** (Critical Feature 6). `globIgnores` keeps it
-  out; a runtime `CacheFirst` rule caches it after the first game.
-- ⚠️ **The level presets are MEASURED, not reasoned** — every number is an output
-  of `scripts/engine-lab`, **60 games per pairing**, colours alternating:
+- ⚠️ **The engine loads on a CLICK**: `await import()` inside the start handler,
+  never hoisted, never referenced from `PlayBoard.astro` (`play.spec.ts` checks
+  the network log). ⚠️ **Never precached** (CF6); vendored under `public/engine`,
+  outside the TypeScript project, not a dependency.
+- ⚠️ **Level presets are MEASURED with `scripts/engine-lab` (60 games a pairing),
+  never reasoned**, and must stay strictly ordered. `blunderChance` makes a level
+  WEAK, `skill` below 20 makes it INACCURATE — not interchangeable. **Re-measure,
+  do not re-reason.**
+- ⚠️ **The engine is just a `MoveProvider`** — `PlayView` talks to nothing else.
 
-  | | skill | depth | movetime | blunder | vs `greedy` | vs `novice` |
-  |---|---|---|---|---|---|---|
-  | Débutant | 0 | 1 | 50ms | **0.4** | 66% | **18%** |
-  | Intermédiaire | 3 | 4 | 500ms | **0.20** | 97% | **66%** |
-  | Avancé | **20** | 12 | 1500ms | **0** | 100% | **100%** |
-
-  Ladder, head to head, 60 games: **Avancé 100% over Intermédiaire, Intermédiaire
-  95% over Débutant, Avancé 100% over Débutant.** Strictly ordered is the
-  property that matters.
-
-- ⚠️⚠️ **EACH LEVEL HAS A TARGET A WIN RATE CANNOT TELL YOU — READ THE REFERENCE
-  BEFORE RE-TUNING ONE.** A number with no target behind it gets moved by
-  whoever last found the engine annoying. **Intermédiaire is the one with a
-  stated target**: a student who has finished course 3 and plays accurately wins
-  about **one game in three**. **Avancé's job is to punish real mistakes, not to
-  make its own.** **Débutant looks absurd and is correct** — it must be beatable
-  by a beginner.
-- ⚠️ **THE TWO LEVERS ARE NOT INTERCHANGEABLE.** `blunderChance` makes a level
-  **WEAK** (a random legal move that often); `skill` below 20 makes it
-  **INACCURATE** (a deliberately worse root move). **A level that blunders wants
-  `blunderChance`; a level that plays second-best moves wants `skill`.**
-  Getting this backwards sent a whole retune looking in the wrong place.
-  Re-measure with `scripts/engine-lab`; do not re-reason.
-- ⚠️ **The engine is just a `MoveProvider`** (`src/lib/chess/opponent.ts`) — the
-  v2 online-play seam, and `PlayView` must talk to nothing else.
-- `stockfish` is **not** a project dependency; it is vendored under
-  `public/engine`, which must stay **out of the TypeScript project**.
-
-**➡️ [`docs/reference/engine.md`](./docs/reference/engine.md)** — why Stockfish 11,
-what each level is FOR in full, the accuracy table, the fixed 64 MiB memory and
-the random-move implementation. **Read it before re-tuning a level.**
+**➡️ The measured table, what each level is FOR, and the levers in full:
+[`docs/reference/engine.md`](./docs/reference/engine.md) → "Play mode — Stockfish in a Worker". Read it before
+re-tuning a level.**
 
 ## Exercise validation rule — `onlyMove` semantics
 
@@ -839,128 +799,58 @@ size decision, and why the `les-bases` record was removed rather than linked.
 
 ## ⚠️ MOBILE AND DESKTOP DIVERGE AT 768px — ON PURPOSE (M1 + M2)
 
-| | below 768px | 768px and above |
-|---|---|---|
-| Navigation | fixed **bottom bar**, five sections | grouped header, unchanged |
-| Header | **one line**: name + theme + language | logo, nav groups, settings, theme, language |
-| Home | **dashboard** | the E5 retro menu |
+Below 768px: a fixed five-section **bottom bar**, a one-line header, a
+**dashboard** home. From 768px: the grouped header and the retro menu.
+⚠️ **DO NOT "UNIFY" THEM — THE DIVERGENCE IS THE FEATURE.** `mobile-app.spec.ts`
+pins 767px and 768px.
 
-⚠️ **DO NOT "UNIFY" THESE. THE DIVERGENCE IS THE FEATURE.** The retro menu was
-designed for a large screen; at 390px it was two stacked menus before any useful
-content. That is not an execution defect — the design was wrong for the format.
-`mobile-app.spec.ts` pins **both sides** of the breakpoint, 767px and 768px
-explicitly.
+- The bar: **Accueil · Apprendre · Jouer · Club · Moi**, never hides on scroll,
+  **every entry has a landing screen** (CF27), Réglages lives inside Moi. A label
+  that stops fitting is a copy problem — never shrink or ellipsise.
+- ⚠️ **No route may exist on one layout only** (CF36).
+- The board never compacts; exercise controls compact by CSS `order` only.
+- ⚠️ **The trail names its parent** (CF62), is a link and never
+  `history.back()`; the five landings and `/` have none; prev/next is not the
+  way up (64).
+- ⚠️ One resume rule (`ResumeResolver.astro`), one key scheme
+  (`src/lib/journey.ts`).
+- ⚠️ **Never put `opacity` on text over an audited fill** — the contrast check
+  cannot see it.
+- Navigation is disclosure semantics; panels open on click, never hover.
 
-The rules that bind work elsewhere:
-
-- **The bottom bar has exactly FIVE SECTIONS and never hides on scroll** —
-  **Accueil · Apprendre · Jouer · Club · Moi** — and ⚠️ **EVERY ENTRY HAS A
-  LANDING SCREEN** (Critical Feature 27). ⚠️ **Réglages left in the second
-  revision and is NOT gone** — it is inside Moi (plus the desktop gear and the
-  footer), it gained a trail naming Moi, and `/parametres/` now lights **Moi**
-  in the bar. A page that stops being a landing must stop behaving like one.
-  No page may hide content behind the bar;
-  `env(safe-area-inset-bottom)` is needed in **two** places. The five-label fit is
-  **measured, not guessed** (78×52px per cell at 390px; longest label 56.6px).
-  ⚠️ **A LABEL THAT STOPS FITTING IS A COPY PROBLEM, NOT A LAYOUT ONE** — shorten
-  the word; never shrink the target and never ellipsise.
-- ⚠️ **NO ROUTE MAY EXIST ON ONE LAYOUT ONLY** (Critical Feature 36). The spec
-  **reads the list off the bar** rather than hard-coding it. `/progres/` shipped
-  reachable from the bar and from nothing at all on desktop, and passed every one
-  of its own specs.
-- **Below 768px the exercise controls compact; the board never does.** It is
-  **CSS only** — flex `order`, so the DOM, the screen-reader reading order and
-  the ≥768px layout are untouched.
-- ⚠️ **KNOWING WHERE YOU ARE IS TWO SIGNALS.** The bar's active tab locates you
-  to within a quarter of the site; the second signal is the **trail**, which
-  **NAMES ITS PARENT** (Critical Feature 62) — « ‹ Bien ouvrir une partie », never
-  « Retour ». `src/components/nav/Trail.astro` is the only one.
-  ⚠️ **A LINK, NEVER `history.back()`.** ⚠️ **THE FIVE LANDINGS AND `/` HAVE NO
-  TRAIL**, deliberately. ⚠️ **PREV/NEXT IS NOT THE WAY UP** (64).
-- **Every long route ends with a way onward**, clear of the fixed bar, from the
-  **same i18n key** as the link at the top. **The home menu's labels ARE the
-  nav's labels** (Critical Feature 20), and **it works with no JavaScript** and
-  fits one screen on a phone.
-- ⚠️ **There is ONE resume rule** (`ResumeResolver.astro`) **and ONE key scheme**
-  (`src/lib/journey.ts`). Four surfaces read them.
-- ⚠️ **NEVER PUT `opacity` ON TEXT OVER AN AUDITED FILL.** `check-contrast.mjs`
-  proves the token pair and cannot see an alpha applied on top of it: 0.9 dropped
-  a proved pair to 4.42:1 and cost a Lighthouse regression the whole Playwright
-  suite passed. Differentiate by size, weight and letter-spacing.
-- Navigation is **disclosure semantics, not `role="menu"`**; panels open on
-  **click, never hover**; the `html.js` gate means no layout shift and no no-JS
-  trap.
-
-**➡️ [`docs/reference/ui-navigation.md`](./docs/reference/ui-navigation.md)** —
-the measurements behind the M3 compaction, how the two home pages coexist, the
-"Reprendre" resolution rule in full, where `/progres/` went and why, and the
-disclosure-nav details. **Read it before touching the header, the bar or home.**
+**➡️ The section in full, with the measurements:
+[`docs/reference/ui-navigation.md`](./docs/reference/ui-navigation.md) → "MOBILE AND DESKTOP DIVERGE AT 768px". Read it
+before touching the header, the bar or home.**
 
 ---
 
 ## Motion — THE THREE FAMILIES (E1)
 
-`src/lib/motion.ts` is the single source for every duration on the site. The
-site should feel like a game because it **responds**, not because it is dressed
-up: an animation that is not the answer to something the reader did is
-decoration, and decoration goes last or not at all.
+`src/lib/motion.ts` is the single source for every duration. **Réponse
+120–180ms** (after a click) · **Transition 250–350ms** (a state change to watch)
+· **Ambiance 4–20s** (background only, never information).
 
-| Family | Band | What belongs in it |
-|---|---|---|
-| **Réponse** | 120–180ms | what follows a **click** |
-| **Transition** | 250–350ms | a **state change** the reader should watch land |
-| **Ambiance** | 4–20s | background drift **only**, never carrying information |
+- ⚠️ **NOTHING SITS BETWEEN 180ms AND 250ms** — `feel.spec.ts` sweeps every
+  element. CSS mirrors the constants and the spec checks the mirror.
+- ⚠️ **The board stays sober** (CF16); the correct-move pulse is the one exception.
+- ⚠️ **Reduced motion: decoration OFF, feedback INSTANT (1ms), never removed.**
+  The thinking delay is a floor (150ms under reduced motion, not 0).
+- ⚠️ **GSAP is REJECTED — do not add it** (licence). The ambient opacity
+  ceiling is enforced by the group (0.055).
 
-- ⚠️ **NOTHING SITS BETWEEN 180ms AND 250ms.** The gap keeps "the site heard me"
-  and "watch this change" legible as two different things. A duration that wants
-  to live in the gap is a **design question, not a tuning question**.
-  `feel.spec.ts` **sweeps every element** on three routes — a list would miss the
-  `220ms` that appears in a component nobody thought to add to it.
-- **Pacing, offsets and composites are not families** and must not be forced into
-  one. A shake is four Réponse beats, spelled as arithmetic on the constant.
-- **CSS mirrors the numbers and the spec reads them off the live document** and
-  asserts they equal the imported constants. Mirrors drift; this one is checked.
-- ⚠️ **THE BOARD STAYS SOBER** (Critical Feature 16). Motion lives *around* it.
-  The one exception is the correct-move pulse — one Transition, one square,
-  exercise mode only.
-- ⚠️ **Reduced motion means OFF for decoration and INSTANT for feedback** — never
-  "the same show, slower". Ambiance is switched off entirely; Réponse and
-  Transition collapse to 1ms (not 0 — a transition that can never complete is a
-  trap). **Feedback is never removed.**
-- **The thinking delay is a FLOOR, not a fixed wait**, and reduced motion drops it
-  to 150ms rather than 0: collapsing it makes a screen reader announce the
-  opponent's reply as part of the reader's own move.
-- ⚠️ **GSAP was evaluated and REJECTED — do not add it.** Its licence is not OSI
-  and this repo is GPL. The visual result was delivered in CSS + ~20 lines of
-  vanilla JS at ≈1.3 KB gzip.
-- ⚠️ **The ambient opacity ceiling is enforced by the GROUP, not by each piece**,
-  and `check-contrast.mjs` cannot see it. The light lede drops below AA at ~0.075;
-  we ship 0.055. Raising it means re-running the arithmetic by hand.
+**➡️ The section in full: [`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md) → "Motion — THE THREE
+FAMILIES (E1)".**
 
 ## Sound — SYNTHESISED, OFF BY DEFAULT (E2)
 
-- ⚠️ **`src/lib/sound.ts` is the ONLY file that may make a sound** (Critical
-  Feature 37). No other module constructs an `AudioContext`, an oscillator or a
-  gain node. Islands call `play(event)`.
-- ⚠️ **No `AudioContext` before a user gesture, and exactly one for the life of
-  the page** (Critical Feature 38). One per sound exhausts the browser's limit
-  inside a single exercise, after which every later sound fails silently.
-- ⚠️ **Sound is never the only signal** (Critical Feature 39). Every voice
-  accompanies a visual that fires independently, which is what makes it safe for
-  `play()` to give up quietly.
-- **No audio files** — 0 bytes precached, no licence question, one file to tune.
-- ⚠️ **The wrong-move voice is the one to get right.** A buzzer is trivially easy
-  and would be the wrong instrument for a teaching tool used by children: an error
-  must inform, not scold.
-- **Nothing sounds for navigation, hover, scroll or page load.**
-- `prefers-reduced-motion` does **not** silence the site — different sense — but
-  it does suppress the one-time *offer*.
+⚠️ **`src/lib/sound.ts` is the ONLY file that makes a sound** (CF37); ⚠️ **no
+`AudioContext` before a gesture, exactly one per page** (CF38); ⚠️ **sound is
+never the only signal** (CF39). No audio files. Nothing sounds for navigation,
+hover, scroll or load; the wrong-move voice informs, never scolds. Headless
+WebKit has no Web Audio, so three specs skip there visibly.
 
-**➡️ [`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md)** — the
-six voices with their waveforms, the E1 audit decisions, the ambient layer's two
-layers, `controls.css`, and the note that **Playwright's headless WebKit has no
-Web Audio at all** (so three specs skip visibly, and the degradation path is
-itself covered on all five projects).
+**➡️ The section in full: [`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md) → "Sound — SYNTHESISED, OFF
+BY DEFAULT (E2)".**
 
 ---
 
@@ -1051,54 +941,25 @@ painted over it — the same blind spot as an `opacity` on text.
 
 ## Design tokens, themes and typography
 
-`src/styles/tokens.css` is the source of record. Direction: **"old chess club"**
-— wood panelling, green baize, brass lamps, yellowing score sheets. Components
-never hardcode a colour or a font; they consume tokens.
+`src/styles/tokens.css` is the source of record; components never hardcode a
+colour or a font.
 
-- ⚠️ **Contrast is proved, not eyeballed.** `scripts/check-contrast.mjs` parses
-  the real CSS (it keeps no copy of the hexes), runs **275 assertions** — 4 themes
-  × 2 modes × 27 pairs, plus every board preset — and is the **first step of
-  `npm run build`**, so a regression stops the build before anything else is
-  spent. Its colour maths is a deliberate **second implementation**: an auditor
-  sharing a formula with the code it audits agrees with its own bugs.
-- ⚠️ **A failing combination is fixed or dropped, never excepted.**
-- ⚠️ **Brass as text fails on cream.** `.text-brass` resolves `--mcc-accent-text`;
-  brass **fills** carry ink labels, never white. This is an **unlayered** override,
-  and unlayered CSS beats Tailwind's layered utilities regardless of specificity —
-  so `text-white` on `.bg-brass-500` **silently does nothing**. That is intentional
-  (it enforces AA app-wide); opt out with `text-cream-50!`, never with a second
-  unlayered rule.
-- ⚠️ **Only the `--mcc-*` layer flips with the theme.** A component reaching past
-  it for a raw `--color-*` step will stay light-mode-only.
-- **Four themes** (Bois, Marbre, Souiri, Terminal), each declaring both light and
-  dark. **Light/dark is not a fourth axis.** Bois is the base and its values stay
-  in `tokens.css`, so a reader with no stored preference — **or no JavaScript** —
-  gets a complete theme.
-- ⚠️ **Every theme clears AA in BOTH modes against every board preset** (Critical
-  Feature 22). **The body typeface never changes with the theme** (23) — headings
-  do. **A theme loads only its own heading font and piece set** (24), asserted
-  against the network log. **Every piece set is licence-checked individually and
-  credited** (25) — for three of the four that is a condition of use.
-- ⚠️ **A piece set is only legible on SOME boards**, and that is audited too: a
-  monochrome set on a dark board measured **1.03:1** with nothing erroring and
-  every contrast assertion passing.
-- ⚠️ **`boardTheme` is optional and absence is a real state** — absent means
-  "follow the theme", present means the reader **pinned** a preset, and a pin
-  survives a theme change.
-- ⚠️ **`src/lib/theme.ts` is the single migration point**, on the same rules as
-  `src/lib/progress.ts`. The head script duplicates `applyTheme()` **deliberately**
-  — it must run before first paint, so it cannot import — and a no-flash spec
-  fails if it is ever moved out of the head, made a module, or made async.
-- ⚠️ **An `is:inline` script ships VERBATIM, comments and all.** Written in this
-  codebase's usual commented style the head script measured 8.4 KB × 84 documents.
-  Rationale goes in the frontmatter, which compiles away. Anything added to an
-  inline script follows the same rule.
+- ⚠️ **Contrast is proved by `check-contrast.mjs`**, the first build step. A
+  failing combination is fixed or dropped, **never excepted**.
+- ⚠️ **Brass as text fails on cream**; `text-white` on `.bg-brass-500` silently
+  does nothing, on purpose — opt out with `text-cream-50!`.
+- ⚠️ **Only the `--mcc-*` layer flips with the theme.**
+- Four themes, each light and dark; every theme clears AA against every board
+  preset (CF22); the body face never changes (23); a theme loads only its own
+  font and piece set (24); every piece set is licence-checked and credited (25).
+- ⚠️ `boardTheme` absent means "follow the theme". `src/lib/theme.ts` is the
+  single migration point; the head script duplicates `applyTheme()` on purpose
+  and stays inline, synchronous, in the head.
+- ⚠️ **An `is:inline` script ships VERBATIM, comments and all** — rationale goes
+  in the frontmatter.
 
-**➡️ [`docs/reference/theming.md`](./docs/reference/theming.md)** — the theme
-cascade arithmetic (where a tie decided by source order paints white on white),
-the piece-set licence table and which sets are unusable here, the
-`background-size` cycling bug, the typography rules, and the four theming layers.
-**Read it before adding a theme, a preset, a piece set or a font.**
+**➡️ The section in full: [`docs/reference/theming.md`](./docs/reference/theming.md) → "Design tokens, themes and
+typography". Read it before adding a theme, a preset, a piece set or a font.**
 
 ---
 
@@ -1531,40 +1392,17 @@ or answers 521 while REST answers 401. See
 
 ### ⚠️ Symptoms that are the ENVIRONMENT, not the application
 
-Each of these has cost real debugging time. **Recognise the signature before
-touching application code**: a fixed bug still "failing" with the fix missing
-from `dist/` is a **stale preview server**; every project failing identically on
-a Critical Feature is a **stale `dist/`**; WebKit "target page… closed" or
-Firefox `RenderCompositorSWGL failed` on a **different test each run** is the
-**Windows browser dying under fan-out**; auth specs timing out on a different set
-each run is **Supabase's auth rate limit**; and `ERR_CONNECTION_REFUSED` is read
-by its **HOST** — `localhost:4321` is a dead preview server, `*.supabase.co` is
-rate-limit abuse.
+**Recognise the signature before touching application code** — a stale
+preview server, a stale `dist/`, Windows browsers dying under fan-out, the
+Supabase auth rate limit, `ERR_CONNECTION_REFUSED` read by its HOST. A genuine
+failure fails a serial re-run (`--workers=1`) with an assertion naming a value.
+⚠️ **Never pipe a test run into `tail`.** ⚠️⚠️ **But passing serially is NOT a
+clean bill**: `play.spec.ts` flaked at three gates and was a real hydration
+race. **Read `error-context.md` before blaming the machine**, and an island's
+readiness is observable through `data-ready`.
 
-**A genuine failure is deterministic and fails A SERIAL RE-RUN too, and it fails
-with an assertion naming a value.** ⚠️ **THE LOCAL RETRY IS NOT THE ARBITER —
-`--workers=1` IS**; when the compositor has died the retry runs inside the same
-broken process. ⚠️ **Never pipe the test run into `tail`** — it reports tail's
-exit code, so 14 failures read as "196 passed, exit 0". ⚠️ **A browser-crash row
-is a FINDING when it comes from `test:release`.**
-
-#### ⚠️⚠️ AND THE CONVERSE IS ALSO TRUE: PASSING SERIALLY IS **NOT** A CLEAN BILL
-
-`play.spec.ts` flaked at **three consecutive gates**, passed every serial
-re-run, and was waved through all three times. It was a **real defect in the
-application** the whole time.
-
-- ⚠️ **A HYDRATION RACE HAS EXACTLY THE SIGNATURE OF CONTENTION**, so the serial
-  re-run cannot distinguish the two and must not be the last word.
-- ⚠️ **THE DISCRIMINATOR IS THE FAILURE ARTEFACT** — `error-context.md` carries
-  the page state; **read it before blaming the machine.**
-- ⚠️ **AN ISLAND'S READINESS MUST BE OBSERVABLE, AND `data-ready` IS THE
-  CONVENTION.** A helper waits on readiness, **never on a proxy for it**.
-- ⚠️ **AND A PROSE RULE THAT NOTHING CHECKS IS ALREADY BEING BROKEN SOMEWHERE** —
-  this one was false on **132 pages**, and is now Critical Feature 76.
-
-**➡️ The three-gate diagnosis in full:
-[`docs/reference/testing.md`](./docs/reference/testing.md).**
+**➡️ Every signature, and the three-gate diagnosis: [`docs/reference/testing.md`](./docs/reference/testing.md) →
+"Symptoms that are the ENVIRONMENT".**
 
 ### ⚠️ Driving a board from a spec — the four gates
 

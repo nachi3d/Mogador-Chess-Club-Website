@@ -656,4 +656,95 @@ test.describe('v2-S3 — progress sync', () => {
     await expect(block.locator('[data-score-jetons]')).toHaveText('7');
     await expect(block.locator('[data-award-list]')).toContainText('Belle partie en séance');
   });
+
+  /* ═══ v0.35.0 — the game history is the child's rows ══════════════════════ */
+
+  /**
+   * ⚠️ THE LIST AND THE COUNTERS ARE THE SAME ROWS OF THE SAME CHILD. The
+   * device log said one game while the cloud held three: the list now shows
+   * the three, the counters are rebuilt from those three, a loss looks exactly
+   * like a win (Critical Feature 35), the counter-derived row sits under its
+   * own "Sans date" heading — and choosing Badr switches all of it.
+   */
+  test('/progres/ lists the chosen child\'s game rows, counted alike, and switches with "Qui joue ?"', async ({ page }) => {
+    const email = e2eEmail('game-history');
+    const user = await createConfirmedUser({ email, displayName: 'Parent' });
+    created.push(user.id);
+    const { data: kids } = await adminClient()
+      .from('child_profiles')
+      .insert([
+        { account_id: user.id, display_name: 'Aya' },
+        { account_id: user.id, display_name: 'Badr' },
+      ])
+      .select('id, display_name');
+    const aya = String(kids!.find((k) => k['display_name'] === 'Aya')!['id']);
+    const badr = String(kids!.find((k) => k['display_name'] === 'Badr')!['id']);
+
+    const { error } = await adminClient().from('game_results').insert([
+      { child_id: aya, id: 'hist-win', level: 'debutant', outcome: 'win', played_at: '2026-11-03T17:00:00Z' },
+      { child_id: aya, id: 'hist-loss', level: 'intermediaire', outcome: 'loss', played_at: '2026-11-10T17:00:00Z' },
+      { child_id: aya, id: 'legacy:avance:draw:0', level: 'avance', outcome: 'draw', played_at: '2026-12-01T09:00:00Z' },
+      { child_id: badr, id: 'hist-badr', level: 'avance', outcome: 'draw', played_at: '2026-11-20T17:00:00Z' },
+    ]);
+    expect(error, error?.message).toBeNull();
+
+    /* The device knows ONE of Aya's games — the old list's whole world. */
+    await seedOnce(page, {
+      [AUTH_FLAG]: '1',
+      'mcc:child:v1': { chosen: { [user.id]: { id: aya, name: 'Aya', isSelf: false } } },
+      [PROGRESS_KEY]: {
+        exercises: {},
+        games: { debutant: { wins: 1, draws: 0, losses: 0 } },
+        guest: { batch: '', games: {} },
+        owner: aya,
+        announced: [],
+        log: [{ at: '2026-11-03T17:00:00.000Z', level: 'debutant', outcome: 'win' }],
+      },
+    });
+    await signIn(page, email);
+    await expect(page.getByTestId('sync-import')).not.toBeEmpty({ timeout: 30_000 });
+
+    await page.goto('/progres/');
+    const block = page.locator('[data-games-block]');
+    const dated = block.locator('[data-game-log] > li');
+    const undated = block.locator('[data-game-log-undated] > li');
+    await expect(dated).toHaveCount(2);
+    await expect(undated).toHaveCount(1);
+    await expect(block.locator('[data-games-count]')).toHaveText('3 parties');
+    /* Newest first; the undated row under its own heading, with no date. */
+    await expect(dated.nth(0)).toHaveAttribute('data-outcome', 'loss');
+    await expect(dated.nth(1)).toHaveAttribute('data-outcome', 'win');
+    await expect(block.locator('[data-games-undated]')).toBeVisible();
+    await expect(undated.first().locator('.award-when')).toHaveCount(0);
+    await expect(block.locator('[data-games-trimmed]')).toBeHidden();
+
+    /* Critical Feature 35 — measured, not assumed. */
+    const look = (row: typeof dated) =>
+      row.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const out = getComputedStyle(el.querySelector('.game-outcome')!);
+        return [cs.backgroundColor, cs.color, out.color, out.fontWeight, out.fontFamily].join('|');
+      });
+    expect(await look(dated.nth(0)), 'a loss looks different from a win').toBe(await look(dated.nth(1)));
+    /* Styled from the shared sheet: a scoped rule would miss these rows. */
+    expect(await dated.nth(0).evaluate((el) => getComputedStyle(el).display)).toBe('flex');
+
+    /* The counters were rebuilt from the same three rows. */
+    expect((await readLocal(page)).games).toEqual({
+      debutant: { wins: 1, draws: 0, losses: 0 },
+      intermediaire: { wins: 0, draws: 0, losses: 1 },
+      avance: { wins: 0, draws: 1, losses: 0 },
+    });
+
+    /* "Qui joue ?" → Badr: his one game, and his counters. */
+    await page.goto('/compte/');
+    await page.locator(`.child-choice[data-child-id="${badr}"]`).click();
+    await expect.poll(async () => (await readLocal(page)).owner, { timeout: 20_000 }).toBe(badr);
+    await page.goto('/progres/');
+    await expect(dated).toHaveCount(1);
+    await expect(undated).toHaveCount(0);
+    await expect(block.locator('[data-games-undated]')).toBeHidden();
+    await expect(dated.first()).toHaveAttribute('data-outcome', 'draw');
+    expect((await readLocal(page)).games).toEqual({ avance: { wins: 0, draws: 1, losses: 0 } });
+  });
 });
