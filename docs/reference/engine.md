@@ -326,3 +326,130 @@ sent anywhere. The rules that bind other work:
 **➡️ [`docs/reference/engine.md`](./docs/reference/engine.md)** — why Stockfish 11,
 what each level is FOR in full, the accuracy table, the fixed 64 MiB memory and
 the random-move implementation. **Read it before re-tuning a level.**
+
+---
+
+## Full screen and captured pieces on `/jouer/` (v0.36)
+
+**Read when:** touching `PlayView`, `useFullscreen.ts`, `CapturedRow.tsx`,
+`src/lib/chess/captures.ts`, `play.css`, or the piece-set generator.
+
+### Full screen — two paths, chosen by feature
+
+| Path | When | Who gets it |
+|---|---|---|
+| `native` | `requestFullscreen` (or `webkitRequestFullscreen`) exists, `fullscreenEnabled` is true, and the request resolves | desktop Chrome, Edge, Firefox, Safari; Android Chrome, Firefox and Samsung Internet; iPad |
+| `focus` | the API is missing or disabled, or the request is refused | **every browser on an iPhone** (Safari offers fullscreen to `<video>` only, and every iOS browser is WebKit), an iframe without `allowfullscreen`, a refused request |
+
+- ⚠️ **No user-agent sniff.** If Apple ships element fullscreen on iPhone, the
+  iPhone takes the native path with no change to the code.
+- **The focus mode** sets `<html data-play-focus>`. `play.css` hides
+  `.site-header`, `.site-footer`, `[data-mobile-nav]` and the skip link
+  (`display: none`, so they leave the tab order and the accessibility tree
+  too). The shell becomes `position: fixed; inset: 0` at `z-index: 50`: above
+  the bar (40), below the achievement toast (60).
+- **The way out is the same button and Escape, in both modes.** The browser
+  handles Escape in native full screen and usually swallows the key; the hook
+  handles it for the focus mode and, harmlessly, for native as well.
+  ⚠️ **Headless Chromium consumes Escape in native full screen WITHOUT
+  leaving** (gate run 49824880399: `data-screen` stayed `native`). So the spec
+  makes the browser leave (`document.exitFullscreen()`) and checks the page
+  follows `fullscreenchange`. A real Escape on a real browser is in
+  MANUAL-TESTS.
+- ⚠️ **Nothing remounts.** The shell (`data-testid="play-shell"`) wraps both
+  the setup form and the game, and only its `data-screen` attribute changes.
+  `play-screen.spec.ts` marks the `cg-board` element, holds the engine's reply,
+  enters and leaves, and checks that the same element, every move and the
+  pending reply survive. It also plays a move by TAP while in full screen.
+- ⚠️ **Chessground caches its bounds** and refreshes them only on scroll,
+  window resize or a change of its own size. The focus mode can move the board
+  without any of those, so the hook dispatches a synthetic `resize` after
+  every switch.
+- **Sizing.** `--mcc-play-board-cap` is the viewport height (`100dvh` where
+  supported, so Safari's toolbars are excluded) minus what has to fit beside
+  the board in that orientation. In portrait the column width is the other
+  cap. In landscape the turn line is hidden (the status region says the same
+  thing) and the toolbar moves into the side column's corner, so the height
+  goes to the board. At 360×640: 336px. At 640×360: 268px, with the
+  board and both rows ending exactly at the bottom padding.
+- **Motion.** Nothing animates. The board changes size in one step, since a
+  board growing in front of the reader would be motion on the board (CF16).
+  The toggle uses the shared press tokens, which become 1ms under reduced
+  motion.
+- **The achievement toast follows the shell into native full screen (v0.36).**
+  Native full screen paints the shell and nothing else, and the toast lives at
+  the end of `<body>` (ScoreResolver), so a first win in full screen was shown
+  to nobody. While native is on, `useFullscreen` MOVES the toast element into
+  the shell and puts it back on exit: the same element, so the live region, the
+  resolver's timers and its `querySelector` all keep working, and a toast
+  still showing at exit goes on showing on the page. The shell sets
+  `--mcc-bottom-nav: 0px`, which the toast inherits there. Preact never owns
+  that node, and its diff ignores a trailing foreign child. The focus mode
+  needs none of this, because the toast (60) already sits above the fixed
+  shell (50). Proved by `play-screen.spec.ts` → "a win in full screen".
+
+### Captured pieces — derived, and a promoted pawn stays a pawn
+
+- `deriveMaterial(moves)` reads chess.js's verbose history (`captured`,
+  `promotion`, `flags`), which `PlayView` keeps in its snapshot, and runs on
+  every render. **No tally exists anywhere.**
+- ⚠️ chess.js reports `captured` as the piece **standing** on the square: a
+  queen that was a pawn reads `'q'`. The squares holding promoted pieces are
+  tracked through the history, and a capture there is counted as `'p'`.
+- **The number is the material on the board**: the full value of what left the
+  board plus `value − 1` for each promotion. Over a promoted pawn's life that
+  nets to the pawn. With no captures at all, a promotion alone shows "+8".
+- **`scripts/check-captures.mjs`** (a build step, about 10 s) bundles
+  `tests/captures/check.ts` with Astro's esbuild. It checks named lines
+  (promotion captured, under-promotion captured, a promoted queen that moves
+  first, en passant, castling, promoted takes promoted) and 100 seeded random
+  games against two independent oracles: an origin-tracking replay, and the
+  final FEN's material. It fails if the run saw too few promotions to mean
+  anything. **It was watched failing against three broken versions of the
+  rule** (count `captured` as reported; drop the promotion value; forget to
+  move the mark with the piece) before the correct one passed.
+- **The pieces are the theme's set.** `build-pieces.mjs` emits
+  `.pieces-<set> .mcc-captured-piece.<role>.<colour>` grouped with every board
+  rule, which costs the selector text and not a second copy of the artwork.
+  ⚠️ A `cg-wrap` class on the rows would have pulled in Chessground's absolute
+  positioning and every `.cg-wrap` rule in board.css.
+- ⚠️ **AA by inheritance.** The tray is `--mcc-board-light`, the colour
+  `check-contrast.mjs` proves each theme's piece set against. On the bare page
+  a black merida piece disappears into dark mode. `play-captures.spec.ts`
+  compares the tray's RESOLVED colour with `cg-board`'s, in all four themes ×
+  both modes, and runs axe on each.
+- **Screen readers** get one sentence per row, from words resolved on the
+  server: "Les blancs ont pris : dame, deux pions. Avance matérielle : 3." The
+  glyphs and the "+3" are `aria-hidden`. It is not a live region, because the
+  status region already announces the move and a second announcement would
+  talk over it.
+- **Phone fit.** Each row reserves 1.75rem, so the first capture does not move
+  the board under the reader's finger. Same pieces overlap, which keeps eight
+  pawns plus every other piece narrower than the 268px landscape board.
+  `mobile-fit.spec.ts` checks that row + board + row fit between the header
+  and the bar at 360×640 and 390×844, that nothing scrolls sideways at 360 and
+  390 in both orientations, and that the board did not shrink (CF28).
+  ⚠️ **In landscape, outside full screen, the board alone was already taller
+  than the screen** (it fills its column up to 34rem). That predates the rows;
+  full screen is the answer, and `play-screen.spec.ts` asserts the board and
+  both rows on screen at 640×360 and 844×390.
+
+### The scripted opponent — `tests/e2e/helpers/fake-engine.ts`
+
+Replaces the Stockfish `Worker` with an object that speaks just enough UCI
+(`uciok`, `readyok`, one `info … multipv 1 pv` line and `bestmove`) to play a
+given list of moves. The real wrapper is still exercised: the handshake and
+both the search and the blunder-sweep paths, each of which then returns the
+scripted move. `hold()` / `release()` keep a reply pending, which is the only
+reliable way to enter full screen *while* the engine is thinking. ⚠️ **Never
+use it where the engine is the thing under test** — that is `play.spec.ts`.
+
+### The lesson replayer could show the same rows — cheaply, but not trivially
+
+Not built. `ReplayPly` already comes from chess.js's verbose history at build
+time, so adding `captured` / `promotion` / `flags` to `SerializedPly` and
+mounting `CapturedRow` with `deriveMaterial(plies.slice(0, cursor + 1))` is a
+small change. **The catch is a lesson that starts from a FEN.** The rows would
+then mean "taken during this line", and a "+N" taken from captures alone would
+ignore an imbalance already present at the start. The number would have to
+come from the position instead. That is a content decision, not a code one.

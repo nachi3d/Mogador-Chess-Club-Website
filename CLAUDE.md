@@ -27,7 +27,7 @@ before touching that area, not speculatively.
 | The board island, views, `MoveInput`, board CSS/geometry/coordinates | [`docs/reference/board.md`](./docs/reference/board.md) |
 | Content: traps, lessons, exercises, tutorial steps, claims | [`docs/reference/content.md`](./docs/reference/content.md) |
 | Deploying, wrangler, the domain, the SW, the manifest, generated assets | [`docs/reference/deployment.md`](./docs/reference/deployment.md) |
-| Starting or ending a long-lived process; a test run that smells stale | [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md) |
+| Starting or ending a long-lived process; a test run that smells stale; a bare `tsc` erroring in `boutique.ts` (stale generated types, not real) | [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md) |
 | Stockfish, `/jouer/`, the level presets | [`docs/reference/engine.md`](./docs/reference/engine.md) |
 | Adding a dependency, piece set, font or any third-party asset | [`docs/reference/licence.md`](./docs/reference/licence.md) |
 | Any animation, duration, pacing delay or sound | [`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md) |
@@ -417,6 +417,15 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     A guest's list stays the device log. ⚠️ **A counter-derived row
     (`legacy:`, `guest:`) is never dated** — its `played_at` is an upload
     time; it is listed under "Sans date". See supabase.md → "The game history".
+96. **Full screen on `/jouer/` is chosen by FEATURE, never by user agent.** The
+    element Fullscreen API where it exists; otherwise (iPhone — no API) a CSS
+    focus mode, `<html data-play-focus>`. ⚠️ **Both change ATTRIBUTES, never
+    the tree** — a remount would reset the game. ⚠️ The achievement toast is
+    MOVED into the shell while native is on, or a win there is shown to nobody.
+    See engine.md → "Full screen".
+97. **Captured pieces are DERIVED from the move history, never stored, and a
+    captured promoted piece counts as the PAWN it was.** `deriveMaterial()`;
+    `scripts/check-captures.mjs`, a build step, proves it on random games.
 
 ---
 
@@ -563,6 +572,8 @@ rejected on exactly this ground.
   WEAK, `skill` below 20 makes it INACCURATE — not interchangeable. **Re-measure,
   do not re-reason.**
 - ⚠️ **The engine is just a `MoveProvider`** — `PlayView` talks to nothing else.
+- ⚠️ **Specs about what surrounds a game use `helpers/fake-engine.ts`**, a
+  scripted opponent; `play.spec.ts` alone keeps the real engine.
 
 **➡️ The measured table, what each level is FOR, and the levers in full:
 [`docs/reference/engine.md`](./docs/reference/engine.md) → "Play mode — Stockfish in a Worker". Read it before
@@ -1384,7 +1395,12 @@ throttle and the reset flow in full:
 
 ### ⚠️ A PAUSED TEST PROJECT IS THE ENVIRONMENT — and it is kept awake
 
-`keep-test-awake.yml` reads the test project twice a week (from `main` only).
+`keep-test-awake.yml` runs **three times a day** (from `main` only), three
+counted reads each, and each read must prove **Postgres** answered (PostgREST's
+counted `Content-Range`, the test project's `sb-project-ref`). ⚠️ **WHY THE PROJECT
+PAUSED IN DEC 2026 WITH GREEN RUNS IS UNCONFIRMED** — too few reads, or anon
+reads not counting as activity; testing.md says how to tell. Do not thin the
+schedule until it is known.
 **A red run there means the project is paused: restore it in the Supabase
 dashboard before blaming a gate.** Signature: the test host does not resolve,
 or answers 521 while REST answers 401. See

@@ -11,6 +11,117 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.36.0] — 2026-12-16
+
+**In short:** `/jouer/` can be played in full screen. Desktop, Android and
+iPad get real full screen. An iPhone, which has no element fullscreen API,
+gets a focus mode that hides the header, the footer and the bottom bar. The
+game survives entering and leaving, and a win in full screen still shows its
+achievement toast. Two rows beside the board show the captured pieces, ordered
+by value, with the material difference (+3) next to the side that is ahead. A
+captured promoted pawn counts as a pawn. Also: keep-test-awake reads the test
+project three times a day and proves each read reached Postgres. ⚠️ **What
+caused the 16 Dec pause is still UNCONFIRMED.** The new schedule only runs from
+`main`, so it starts with this release.
+
+### Added — full-screen play and captured pieces on `/jouer/`
+
+**Full screen.** A « Plein écran » button puts the board and its controls in
+full screen. It leaves the same way or with Escape. It uses the element
+Fullscreen API where one exists (desktop, Android, iPad). **An iPhone has none**
+(Safari offers fullscreen to `<video>` only, and every iOS browser is WebKit),
+so where the API is missing or refused the page switches to a CSS focus mode
+instead: `<html data-play-focus>` hides the header, the footer and the bottom
+bar, and the game is fixed over the viewport. The path is chosen by feature,
+never by user agent. The board sizes to the smaller viewport dimension
+(`100dvh` where supported); in landscape the controls move beside it. Both
+modes change attributes only, so the game, the board and a search in flight
+survive entering and leaving. The button ships disabled until the island has
+hydrated (CF76). Nothing animates, so the board stays sober.
+
+**Captured pieces.** Two rows beside the board — the opponent's above, the
+reader's below — show what each side has taken, in the theme's own piece set
+and ordered by value, with « +N » next to the side that is ahead. Screen
+readers get a sentence per row: « Les blancs ont pris : dame, deux pions.
+Avance matérielle : 3. » The rows are **derived from the move history on every
+render and never stored**. ⚠️ chess.js reports a captured promoted queen as a
+queen; the rows count it as the **pawn** it was. The tray is the board's light
+square, the colour `check-contrast.mjs` already proves every set against, so
+the pieces stay legible in dark mode.
+
+- New build step **`scripts/check-captures.mjs`**. It runs the rule against an
+  independent origin-tracking replay and against the final position's material,
+  over named lines and 100 seeded random games. It was watched failing against
+  three broken versions of the rule before the real one passed.
+- **`public/pieces/*.css`** are regenerated with a second selector per rule
+  (`.mcc-captured-piece`). The artwork is not duplicated.
+- **Specs:** `play-screen.spec.ts` (both paths; the iPhone path is reached by
+  removing the API, and joins the iphone-13 lane), `play-captures.spec.ts`
+  (the promotion rule in a page, four themes × two modes with axe) and
+  `mobile-fit.spec.ts` (/jouer/ at 360 and 390, both axes). Both new specs use
+  **`helpers/fake-engine.ts`**, a scripted opponent that can hold its reply.
+  `play.spec.ts` still plays the real engine.
+- ⚠️ **NOT RUN LOCALLY.** This machine cannot build the site (Smart App
+  Control blocks Astro's compiler). The pure rule (check-captures) and the type
+  check (`tsc`, no new errors) were run here; the specs ran on the CI gate.
+- The replayer could show the same rows cheaply. It is not built: a lesson that
+  starts from a FEN needs a content decision first (engine.md).
+
+### Fixed — the achievement toast in real full screen
+
+Native full screen shows the play shell and nothing else, and the toast lived
+outside it, so a student who won in full screen saw nothing. While native full
+screen is on, the toast element is now moved into the shell, and it is put back
+on exit (a toast still showing simply stays on the page). The iPhone focus mode
+already showed it, above the shell. Spec: `play-screen.spec.ts` → "a win in
+full screen".
+
+### Fixed — a flaky native full-screen spec
+
+The button sets its mode at once, and `document.exitFullscreen()` lands a
+moment later. The spec read `fullscreenElement` once, raced it, and was flaky
+in gate 49829571566. It now polls. The feature was right.
+
+### Fixed — mojibake in `scripts/spec-map.mjs`
+
+38 comment lines were double-encoded (and a BOM added) by the PowerShell
+round-trip in b639c77. They are repaired: each repaired line re-encodes to the
+damaged line exactly, the 38 accented lines that existed before b639c77 match
+that text, and `SPEC_MAP` is unchanged. Every commit since b639c77 was scanned,
+and no other file was hit.
+
+### Documented — why a bare `tsc` reports errors in `boutique.ts` and `astro check` does not
+
+They read different content types. `astro check` regenerates
+`.astro/content.d.ts` first and passes on every CI build (the gate's server is
+`npm run build && npm run preview`, so no spec could run otherwise). A bare
+`tsc` reads the generated file on disk, which on the Smart App Control machine
+predates the `boutique` collection, and `astro sync` cannot refresh it there.
+The code is right. See dev-environment.md.
+
+### Changed — keep-test-awake: more reads, proof they reached Postgres (cause UNCONFIRMED)
+
+Runs on 2026-12-10 and 2026-12-15 were green, and the project was paused by
+2026-12-16. Both logs show a 200 with a row list (`answered a database read in
+1219 ms` / `1199 ms`), so the reads reached Postgres. **Why the project paused
+anyway is not known.** Supabase's docs ask for "a few user requests to the
+database each day over the previous week" without defining what counts. Two
+reads a week was below that, but a read the day before the pause fits equally
+well with anon reads not counting at all. The pause-warning email's date and
+the project's API logs would tell them apart (testing.md). GitHub also started
+both runs 16 and 19½ hours late.
+
+- **Three runs a day** (`17 1,9,17 * * *`), **three reads per run.**
+- **Each read must prove Postgres answered:** `Prefer: count=exact`, and the
+  reply must carry PostgREST's counted `Content-Range`, `Content-Profile` and
+  the test project's `sb-project-ref`. A 2xx from the gateway alone, or from
+  another project behind a stale secret, is red.
+- **Red names its cause.** An unresolvable host is reported as a paused project.
+  Watched to fail: unresolvable host, connection refused, a fake gateway
+  answering 200 `[]`, a rejected key, production credentials, none at all.
+- ⚠️ **It takes effect only from `main`** (scheduled workflows run from the
+  default branch), so it does nothing until the next promotion.
+
 ## [0.35.0] — 2026-12-16
 
 **In short:** a signed-in learner's game history is now read from their saved
@@ -8180,7 +8291,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.32.0...v0.33.0

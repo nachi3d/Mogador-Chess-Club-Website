@@ -1,15 +1,20 @@
 # ════════════════════════════════════════════════════════════════════════════
-# KEEP THE TEST PROJECT AWAKE — one database read, twice a week.
+# KEEP THE TEST PROJECT AWAKE — three counted reads, three times a day.
 #
 # ⚠️ A PAUSED TEST PROJECT HAS BLOCKED THE GATE FOUR TIMES. Supabase pauses a
 # free project after 7 days with no database activity, and nothing but the gate
 # touched it — so a quiet week between releases turned the next promotion red
 # in every accounts-ON job, and the failure read like a regression.
 #
-# ⚠️ TWICE A WEEK, NOT ONCE, AND THAT IS ON PURPOSE. A weekly run is exactly the
-# 7-day threshold, and GitHub starts scheduled runs late under load — sometimes
-# by hours. Monday and Thursday leave three and four days of margin. Asked for
-# as "weekly"; tightened for that reason.
+# ⚠️⚠️ TWICE A WEEK WAS GREEN WHILE THE PROJECT PAUSED (paused by 2026-12-16;
+# runs on Dec 10 and Dec 15 both green), AND WHY IS UNCONFIRMED: too few
+# requests, or anon reads not counting as activity at all. See
+# docs/reference/testing.md. Supabase's docs (free-project-pausing, checked
+# 2026-12-16) want "a few user requests to the database each day over the
+# previous week"; two a week was below that, and GitHub started both runs
+# 16–20 hours late. So this runs three times a day — the documented bar, not
+# a proven cure. If it goes red-free and the project pauses anyway, the reads
+# are not counting and a different kind of activity is needed.
 #
 # ⚠️ IT RUNS FROM `main` ONLY. GitHub runs scheduled workflows from the default
 # branch, so this does nothing until it is promoted. And GitHub DISABLES
@@ -27,9 +32,9 @@ name: keep-test-awake
 
 on:
   schedule:
-    # 06:17 UTC on Monday and Thursday. Off the hour, because on-the-hour
+    # 01:17, 09:17 and 17:17 UTC, every day. Off the hour, because on-the-hour
     # schedules are the ones GitHub delays most.
-    - cron: '17 6 * * 1,4'
+    - cron: '17 1,9,17 * * *'
   workflow_dispatch:
 
 permissions:
@@ -49,7 +54,7 @@ jobs:
         with:
           node-version: '22'
       # Values through `env:`, never interpolated into the command line.
-      - name: Read the sessions table with the anon key
+      - name: Three counted reads of the sessions table with the anon key
         env:
           TEST_PUBLIC_SUPABASE_URL: ${{ secrets.TEST_PUBLIC_SUPABASE_URL }}
           TEST_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.TEST_PUBLIC_SUPABASE_ANON_KEY }}

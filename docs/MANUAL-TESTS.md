@@ -592,6 +592,42 @@ explains.*
       saying so — not an empty list under a heading
 - [ ] Play several; the newest is at the top
 
+### ⚠️ Full screen on `/jouer/` — ON A REAL iPHONE AND A REAL ANDROID (v0.36)
+
+The specs take the Fullscreen API away to reach the iPhone's path; only a real
+iPhone proves Safari has none and lays the focus mode out properly.
+
+- [ ] **iPhone (Safari):** « Plein écran » → header, footer and bottom bar
+      disappear and the game fills the screen. **The browser's own chrome stays.**
+      That is expected: it is the focus mode, not real full screen
+- [ ] **Android (Chrome):** the same button gives **real** full screen (no
+      address bar, no system bar)
+- [ ] In both: start a game, play a few moves, press « Plein écran » **while the
+      computer is thinking** — the reply still arrives, and no move is lost
+- [ ] Turn the phone sideways in full screen: the board takes the height,
+      the controls sit beside it, and **nothing needs scrolling to reach the
+      board or the two rows of captured pieces**
+- [ ] « Quitter le plein écran » and, on a keyboard, **Escape** both leave;
+      the header and the bar come back and the game is where it was
+- [ ] Before the page has finished loading, the button is greyed out — never
+      a button that does nothing when pressed
+- [ ] On a **fresh** device (no win yet at Débutant), win a game **in full
+      screen**: the achievement toast appears **inside** full screen, at the
+      bottom, not hidden behind it
+
+### ⚠️ Captured pieces on `/jouer/` (v0.36)
+
+- [ ] Take a piece: it appears in **your** row (below the board), drawn in the
+      same set as the board, with « +N » beside the side that is ahead
+- [ ] Switch theme in Réglages (all four, light and dark): the captured pieces
+      change set with the board and stay **plainly visible** in dark mode
+- [ ] ⚠️ **A promoted pawn that is captured shows as a PAWN** in the taker's
+      row, never as a queen
+- [ ] With a screen reader (VoiceOver / TalkBack): each row reads as a
+      sentence — « Les blancs ont pris : dame, deux pions. Avance matérielle : 3. »
+- [ ] On a 360px phone in portrait, the two rows and the board fit on screen
+      together between the header and the bar
+
 ### ⚠️ Teacher awards above 50
 
 - [ ] In `/admin/eleve/?id=…`, award **80 points** with a reason. It is
