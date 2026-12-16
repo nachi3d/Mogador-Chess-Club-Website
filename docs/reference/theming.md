@@ -558,3 +558,58 @@ assertions, up from 315**, so neither can silently fall under again.
   `a.account-link` 34px, `button.theme-toggle` 44px, and the footer's inline
   text links at 17–19px, which WCAG 2.5.8 exempts. Changing those is a
   site-wide header decision, not part of this work.
+
+## Design tokens, themes and typography
+
+**Read when:** adding a theme, a board preset, a piece set or a font; touching `tokens.css`, `theme.ts` or the head script.
+
+*Moved verbatim from CLAUDE.md in v0.35.0; the rule and a pointer stay there.*
+
+`src/styles/tokens.css` is the source of record. Direction: **"old chess club"**
+— wood panelling, green baize, brass lamps, yellowing score sheets. Components
+never hardcode a colour or a font; they consume tokens.
+
+- ⚠️ **Contrast is proved, not eyeballed.** `scripts/check-contrast.mjs` parses
+  the real CSS (it keeps no copy of the hexes), runs **275 assertions** — 4 themes
+  × 2 modes × 27 pairs, plus every board preset — and is the **first step of
+  `npm run build`**, so a regression stops the build before anything else is
+  spent. Its colour maths is a deliberate **second implementation**: an auditor
+  sharing a formula with the code it audits agrees with its own bugs.
+- ⚠️ **A failing combination is fixed or dropped, never excepted.**
+- ⚠️ **Brass as text fails on cream.** `.text-brass` resolves `--mcc-accent-text`;
+  brass **fills** carry ink labels, never white. This is an **unlayered** override,
+  and unlayered CSS beats Tailwind's layered utilities regardless of specificity —
+  so `text-white` on `.bg-brass-500` **silently does nothing**. That is intentional
+  (it enforces AA app-wide); opt out with `text-cream-50!`, never with a second
+  unlayered rule.
+- ⚠️ **Only the `--mcc-*` layer flips with the theme.** A component reaching past
+  it for a raw `--color-*` step will stay light-mode-only.
+- **Four themes** (Bois, Marbre, Souiri, Terminal), each declaring both light and
+  dark. **Light/dark is not a fourth axis.** Bois is the base and its values stay
+  in `tokens.css`, so a reader with no stored preference — **or no JavaScript** —
+  gets a complete theme.
+- ⚠️ **Every theme clears AA in BOTH modes against every board preset** (Critical
+  Feature 22). **The body typeface never changes with the theme** (23) — headings
+  do. **A theme loads only its own heading font and piece set** (24), asserted
+  against the network log. **Every piece set is licence-checked individually and
+  credited** (25) — for three of the four that is a condition of use.
+- ⚠️ **A piece set is only legible on SOME boards**, and that is audited too: a
+  monochrome set on a dark board measured **1.03:1** with nothing erroring and
+  every contrast assertion passing.
+- ⚠️ **`boardTheme` is optional and absence is a real state** — absent means
+  "follow the theme", present means the reader **pinned** a preset, and a pin
+  survives a theme change.
+- ⚠️ **`src/lib/theme.ts` is the single migration point**, on the same rules as
+  `src/lib/progress.ts`. The head script duplicates `applyTheme()` **deliberately**
+  — it must run before first paint, so it cannot import — and a no-flash spec
+  fails if it is ever moved out of the head, made a module, or made async.
+- ⚠️ **An `is:inline` script ships VERBATIM, comments and all.** Written in this
+  codebase's usual commented style the head script measured 8.4 KB × 84 documents.
+  Rationale goes in the frontmatter, which compiles away. Anything added to an
+  inline script follows the same rule.
+
+**➡️ [`docs/reference/theming.md`](./docs/reference/theming.md)** — the theme
+cascade arithmetic (where a tie decided by source order paints white on white),
+the piece-set licence table and which sets are unusable here, the
+`background-size` cycling bug, the typography rules, and the four theming layers.
+**Read it before adding a theme, a preset, a piece set or a font.**

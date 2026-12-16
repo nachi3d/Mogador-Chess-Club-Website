@@ -57,3 +57,38 @@ Every name and URL behind that page is **data** in `site.legal` in `src/config/s
 The containment is still deliberate and still worth keeping: `BoardSurface.tsx` is the only file that imports Chessground, and everything else talks to its `BoardProps`. If the board is ever swapped for a permissively-licensed one, that is a rewrite of **that one file** — and only then do the `chessground` and `cburnett` entries in `site.legal.attributions` come out. Do not prune them to tidy the page up.
 
 ---
+
+## Licence — TWO of them. DECIDED (Sessions 3 and 4, by Seàn).
+
+**Read when:** adding any dependency, font, piece set or asset; editing `LICENSE`, the footer source link or `/mentions-legales/`.
+
+*Moved verbatim from CLAUDE.md in v0.35.0; the rule and a pointer stay there.*
+
+**The code is GPL-3.0-or-later. The teaching content is CC BY-NC-ND 4.0.** Two
+works aggregated in one public repository, which the GPL expressly permits.
+
+**The line is SUBSTANCE vs STRUCTURE.** The prose, the commentary, which lines a
+trap shows, what an arrow says and the design of each exercise are CC. Everything
+else — including content *structure*: `content.config.ts`, the Zod schemas, every
+field name, the ply-numbering scheme, the UCI encoding, and every component that
+renders any of it — is GPL. Someone may take this engine and write their own
+content against the same schemas; they may not republish *these* lessons.
+
+The GPL is forced by **Chessground** (GPL-3.0-or-later). Three consequences that
+are Critical Features, not decoration:
+
+1. `LICENSE` holds the **verbatim** GPL text. Do not edit or "modernise" it.
+2. **The source link renders in the footer of EVERY page** — the requirement is
+   that the source reach the *users of the website*, and a reader who never opens
+   the legal notice is still a user. Four routes assert it.
+3. `/mentions-legales/` carries the credits table and the CC BY-SA attribution to
+   **Colin M.L. Burnett**. Every name and URL behind it is **data** in
+   `site.legal`; every sentence is a string in `src/i18n/ui.ts`.
+
+⚠️ **Check the licence BEFORE adding any dependency or asset.** GSAP was rejected
+on these grounds ("no charge" licence, not OSI — see
+[`docs/reference/motion-sound.md`](./docs/reference/motion-sound.md)), and most
+lichess piece sets are unusable here.
+
+**➡️ [`docs/reference/licence.md`](./docs/reference/licence.md)** — the full
+dependency table and what each licence obliges.
