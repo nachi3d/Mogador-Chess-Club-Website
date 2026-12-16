@@ -319,6 +319,22 @@ const pageDescription = description ?? site.description[locale];
 
         root.classList.add('js');
 
+        /* The header's account link is chosen HERE, before <body> exists, so
+           no script sits inside the header: one there let Chromium paint a
+           half-parsed header that then wrapped (AccountButton.astro). Key
+           duplicated from src/lib/auth-flag.ts. */
+        function auth() {
+          var on = false;
+          try {
+            on = localStorage.getItem('mcc:auth:v1') === '1';
+          } catch (error) {
+            /* storage unavailable: the sign-in link stands */
+          }
+          root.classList.toggle('auth-in', on);
+        }
+        auth();
+        document.addEventListener('astro:after-swap', auth);
+
         /* Prefixes are structural, so no copy of src/config/*.ts is needed. */
         function clearPrefix(prefix) {
           for (var i = root.classList.length - 1; i >= 0; i--) {
