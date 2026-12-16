@@ -2396,3 +2396,44 @@ application** the whole time.
 
 **➡️ The three-gate diagnosis in full:
 [`docs/reference/testing.md`](./docs/reference/testing.md).**
+
+## ⚠️ keep-test-awake was GREEN while the project paused (found 2026-12-16)
+
+**Read when:** `keep-test-awake` is green and the test project is paused anyway,
+or before changing that workflow's schedule or reads.
+
+The project was paused by 2026-12-16. Its two keep-alive runs before that —
+2026-12-10 22:47 UTC and 2026-12-15 01:48 UTC — were both green.
+
+- **The reads DID reach Postgres — the logs say so, as far as they can.**
+  Run 48666001076: `✓ keep-test-awake: the test project answered a database
+  read in 1219 ms.` Run 49441385051: the same, 1199 ms. The old script printed
+  that only after HTTP 200 with a JSON array body, which is PostgREST's answer
+  to a query, not something the gateway makes up. It logged no headers, so
+  there is no stronger evidence for those two runs; the new script logs the
+  count and the Supabase request id of every read.
+- **The schedule was the cause.** One read on Monday and Thursday is two
+  database requests a week. Supabase's docs
+  (`docs/guides/platform/free-project-pausing`; the FAQ was last updated
+  2026-10-27) say a project needs *"a few user requests to the database each
+  day over the previous week"* and that even this *"isn't a guarantee"*. The old
+  comment treated the pause as a 7-day timer that any single read resets. It is
+  not a timer; it is a volume of activity over a week.
+- **GitHub ran both schedules very late**: cron `17 6 * * 1,4` started at
+  22:47 on Thursday and 01:48 the next Tuesday — 16 and 19½ hours late.
+- **A green run proved too little.** The script accepted any 200 with a JSON
+  array. Now each read sends `Prefer: count=exact` and must come back with
+  PostgREST's `Content-Range` carrying a numeric total, `Content-Profile:
+  public` and an `sb-project-ref` equal to the URL's ref. Only PostgREST writes
+  those, after running the query. A 2xx from the gateway alone, or from another
+  project behind a stale secret, is red.
+
+Now: `17 1,9,17 * * *` (three times a day), three counted reads per run. The
+red paths were each run and watched to fail: unresolvable host (what a paused
+project looks like), connection refused, a fake gateway answering 200 `[]`, a
+rejected key, credentials pointing at production, missing credentials.
+
+⚠️ **Supabase does not publish the exact threshold**, so this meets the
+documented bar with margin and nothing more. The earlier warning is the email
+Supabase sends about a week before a pause; the later one is this job going
+red once the host stops resolving.
