@@ -11,6 +11,13 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.36.2] — 2026-12-17
+
+**In short:** pages are now served network-first, with the cache as the
+offline fallback, so a returning visitor gets a new release on their first
+visit instead of the one after. Offline works as before. A new service worker
+never reloads a page, so it can never interrupt a game in progress.
+
 ### Fixed — a returning visitor gets the new release on the first visit
 
 The service worker answered every page from its precache. After a deploy, a
@@ -8376,7 +8383,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...HEAD
+[0.36.2]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...v0.36.2
 [0.36.1]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0
