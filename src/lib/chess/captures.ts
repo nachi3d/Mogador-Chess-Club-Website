@@ -110,6 +110,55 @@ export function deriveMaterial(moves: readonly MoveFacts[]): Material {
   return { white: byValue(taken.w), black: byValue(taken.b), diff };
 }
 
+/* ═══ The replayer: rows at a cursor ════════════════════════════════════
+   Lessons and traps step through a STORED line, forwards, back, and by
+   jumps. The rows there are the SAME rule applied to the moves the cursor
+   stands on — never a running tally kept as the reader steps, which would be
+   right going forwards and wrong the first time someone steps back. */
+
+const INITIAL_PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+
+/**
+ * True when a line starts with every piece on its starting square — the only
+ * case in which the difference is true of the WHOLE game. A line set up from
+ * a diagram already has pieces off the board, and a "+N" counting only the
+ * line's own captures would contradict the position the reader is looking
+ * at. Compared on the placement alone: counters do not put pieces back.
+ */
+export function startsFromInitialPosition(fen: string): boolean {
+  return fen.split(' ')[0] === INITIAL_PLACEMENT;
+}
+
+/**
+ * The rows at a replayer's cursor. `cursor` is a ply index as in
+ * `@lib/chess/replay` — -1 before any move — and is clamped to the line, as
+ * the view clamps it. With `showLead` false (a set-up start) the difference is
+ * 0, so neither the "+N" nor the sentence's lead clause is produced.
+ */
+export function materialAt(moves: readonly MoveFacts[], cursor: number, showLead: boolean): Material {
+  /* Cursor c has played plies 0..c, so the prefix is c + 1 moves long. */
+  const played = Math.max(0, Math.min(cursor, moves.length - 1) + 1);
+  const material = deriveMaterial(moves.slice(0, played));
+  return showLead ? material : { ...material, diff: 0 };
+}
+
+/**
+ * Which rows a line ever needs. A side gets a row if, at some cursor, its row
+ * would show something — a capture, or a lead when leads are shown. A row is
+ * drawn for the WHOLE line or not at all, so stepping never adds or removes
+ * one and the board never moves under the reader's finger; and a line with no
+ * capture draws nothing, not two empty strips.
+ */
+export function rowsInLine(moves: readonly MoveFacts[], showLead: boolean): { white: boolean; black: boolean } {
+  const rows = { white: false, black: false };
+  for (let cursor = 0; cursor < moves.length; cursor += 1) {
+    const m = materialAt(moves, cursor, showLead);
+    if (m.white.length > 0 || m.diff > 0) rows.white = true;
+    if (m.black.length > 0 || m.diff < 0) rows.black = true;
+  }
+  return rows;
+}
+
 /** Consecutive runs of the same role, for drawing and for wording. */
 export function groupRoles(roles: readonly CapturedRole[]): { role: CapturedRole; count: number }[] {
   const groups: { role: CapturedRole; count: number }[] = [];

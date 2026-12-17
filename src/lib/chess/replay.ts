@@ -44,6 +44,15 @@ export interface ReplayPly {
   readonly fenAfter: string;
   readonly isCheck: boolean;
   readonly isCheckmate: boolean;
+  /**
+   * What this move took and what it promoted to, with chess.js's flags — the
+   * `MoveFacts` the captured rows are derived from (`@lib/chess/captures`).
+   * Absent when the move took nothing / did not promote.
+   */
+  readonly captured?: string;
+  readonly promotion?: string;
+  /** chess.js flags: `e` en passant, `k`/`q` castling, `p` promotion, … */
+  readonly flags: string;
 }
 
 export interface Replay {
@@ -103,6 +112,9 @@ export function parseReplay(pgn: string): Replay {
       fenAfter: move.after,
       isCheck: after.isCheck(),
       isCheckmate: after.isCheckmate(),
+      flags: move.flags,
+      ...(move.captured ? { captured: move.captured } : {}),
+      ...(move.promotion ? { promotion: move.promotion } : {}),
     };
   });
 
@@ -175,6 +187,11 @@ export interface SerializedPly {
   readonly fenAfter: string;
   readonly isCheck: boolean;
   readonly isCheckmate: boolean;
+  /* The captured rows' input. Only present when true of the move, so a quiet
+     ply costs the HTML nothing but its two-character flags. */
+  readonly captured?: string;
+  readonly promotion?: string;
+  readonly flags: string;
 }
 
 export interface SerializedReplay {
@@ -196,6 +213,9 @@ export function serializeReplay(replay: Replay): SerializedReplay {
       fenAfter: p.fenAfter,
       isCheck: p.isCheck,
       isCheckmate: p.isCheckmate,
+      flags: p.flags,
+      ...(p.captured ? { captured: p.captured } : {}),
+      ...(p.promotion ? { promotion: p.promotion } : {}),
     })),
   };
 }

@@ -96,12 +96,21 @@ export const SPEC_MAP = [
     /^src\/components\/board\/(PlayView|PlayBoard|useFullscreen|CapturedRow|play)\./,
     ['play.spec.ts', 'play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts'],
   ],
-  [/^(src\/lib\/chess\/captures\.|tests\/captures\/|scripts\/check-captures\.)/, ['play-captures.spec.ts']],
+  /* v0.37 — the same rows in the lesson and trap replayer, at its cursor. */
+  [
+    /^(src\/components\/board\/(CapturedRow|captured)\.|src\/i18n\/capture-words\.)/,
+    ['play-captures.spec.ts', 'replayer-captures.spec.ts', 'mobile-fit.spec.ts'],
+  ],
+  [/^src\/components\/board\/(ReplayView|ReplayBoard|replayer)\./, ['replayer-captures.spec.ts', 'mobile-fit.spec.ts']],
+  [
+    /^(src\/lib\/chess\/captures\.|tests\/captures\/|scripts\/check-captures\.)/,
+    ['play-captures.spec.ts', 'replayer-captures.spec.ts'],
+  ],
   [/^tests\/e2e\/helpers\/fake-engine\./, ['play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts']],
   /* The piece sets now draw the captured rows as well as the board. */
   [/^(public\/pieces\/|scripts\/build-pieces\.)/, ['themes.spec.ts', 'play-captures.spec.ts']],
   [/^src\/lib\/chess\/exercise\./, ['exercise.spec.ts', 'board-pointer.spec.ts']],
-  [/^src\/lib\/chess\/replay\./, ['replayer.spec.ts']],
+  [/^src\/lib\/chess\/replay\./, ['replayer.spec.ts', 'replayer-captures.spec.ts']],
   [/^src\/lib\/chess\//, ['exercise.spec.ts', 'replayer.spec.ts']],
   [/^src\/lib\/engine\//, ['play.spec.ts', 'engine-levels.spec.ts']],
   [/^src\/lib\/progress\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts']],

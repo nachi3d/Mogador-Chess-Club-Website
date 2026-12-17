@@ -5,6 +5,11 @@
  * (`@lib/chess/captures`) on every render and hands it in. Nothing here keeps
  * state, so the row cannot disagree with the game.
  *
+ * ONE COMPONENT, TWO BOARDS. The lesson and trap replayer (`ReplayView`) draws
+ * these same rows at its cursor, from the same rule (`materialAt`). Not the
+ * exercise board: a row that appeared after the right move would confirm the
+ * answer before the student committed to it. Its rules are in `captured.css`.
+ *
  * ── The pieces are the CURRENT SET, drawn by the theme's own stylesheet ────
  * `scripts/build-pieces.mjs` emits every rule twice: once for Chessground's
  * `.cg-wrap piece.<role>.<colour>`, once for `.mcc-captured-piece`. So a
@@ -32,6 +37,7 @@ import {
   type CapturedRole,
   type Material,
 } from '@lib/chess/captures';
+import './captured.css';
 
 const ROLE_CLASS: Readonly<Record<CapturedRole, string>> = {
   q: 'queen',

@@ -16,6 +16,7 @@
  */
 import type { Locale } from '@config/site';
 import { useTranslations } from '@i18n/ui';
+import { captureWords } from '@i18n/capture-words';
 import { parseReplay, serializeReplay } from '@lib/chess/replay';
 import ChessBoard, {
   type ReplayComment,
@@ -66,6 +67,8 @@ const labels = {
   startLabel: t('replay.startLabel'),
   intro: t('replay.intro'),
   launch: t('replay.launch'),
+  // The captured rows' words — the same list /jouer/ uses.
+  captures: captureWords(t),
 };
 ---
 
