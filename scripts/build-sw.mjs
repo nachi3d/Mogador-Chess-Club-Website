@@ -167,6 +167,8 @@ const { count, size, warnings } = await generateSW({
     '**/*.map',
     'sw.js',
     'workbox-*.js',
+    // Imported by sw.js itself (see `importScripts` below), never precached.
+    'sw-navigation.js',
 
     /*
      * ── CHUNKS NO EMITTED PAGE CAN REACH ─────────────────────────────────
@@ -189,6 +191,18 @@ const { count, size, warnings } = await generateSW({
   // half-updated SPA shell talking to newly-hashed chunks.
   skipWaiting: true,
   clientsClaim: true,
+
+  /**
+   * ⚠️ PAGES ARE NETWORK-FIRST. `public/sw-navigation.js` claims every
+   * same-origin navigation BEFORE Workbox's precache route can answer it from
+   * the cache, and falls back to the precached copy offline. Without it a
+   * returning visitor got the PREVIOUS release on their first visit after a
+   * deploy. That file's header has the measurements and why a reload-on-update
+   * was rejected (it could interrupt a game). Workbox's template puts this
+   * call before `precacheAndRoute`; the check at the bottom of this file
+   * fails the build if that ever stops being true.
+   */
+  importScripts: ['sw-navigation.js'],
 
   runtimeCaching: [
     {
@@ -286,6 +300,30 @@ if (orphans.length > 0) {
     console.error('\n  ✗ These unreachable chunks are STILL in the precache manifest:');
     for (const { name } of leaked) console.error(`      ${name}`);
     console.error('    The globIgnores pattern did not match. Check escapeGlob() and the path prefix.\n');
+    process.exit(1);
+  }
+}
+
+/**
+ * ⚠️ THE NAVIGATION HANDLER MUST BE IMPORTED, AND BEFORE THE PRECACHE ROUTE.
+ * Its fetch listener has to be registered first to answer a navigation before
+ * Workbox does. If a Workbox upgrade moved `importScripts` after
+ * `precacheAndRoute`, or dropped it, pages would silently go back to
+ * cache-first, and nothing else would notice.
+ */
+{
+  const sw = readFileSync(join(DIST, 'sw.js'), 'utf8');
+  const imported = sw.indexOf('importScripts("sw-navigation.js")');
+  const precache = sw.indexOf('precacheAndRoute(');
+  if (imported < 0 || precache < 0 || imported > precache) {
+    console.error(
+      `\n  ✗ dist/sw.js must call importScripts("sw-navigation.js") BEFORE precacheAndRoute (found at ${imported} and ${precache}).`,
+    );
+    process.exit(1);
+  }
+  const handler = readFileSync(join(DIST, 'sw-navigation.js'), 'utf8');
+  if (!handler.includes("request.mode !== 'navigate'")) {
+    console.error('\n  ✗ dist/sw-navigation.js is missing or is not the navigation handler.');
     process.exit(1);
   }
 }

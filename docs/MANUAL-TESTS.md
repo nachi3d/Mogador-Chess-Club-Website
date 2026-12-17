@@ -2797,3 +2797,14 @@ d’un vrai élève qui revient le samedi suivant.
 | 9 | **Déconnecté**, `/` et `/boutique/` | Aucune carte, et **aucune** requête vers Supabase |
 | 10 | Les quatre thèmes, clair et sombre | La pastille « Nouveau » et le texte secondaire se lisent ; chaque don est un bloc distinct |
 | 11 | `/en/` | « Tokens received », « Given by … », « Got it » — **jamais** « points » |
+
+### ⚠️ After a release — a returning visitor sees it on the first visit (v0.36.2)
+
+On a phone that has visited the site before (so the service worker is installed):
+
+- [ ] Open the site normally, with **no** hard reload: the new release's change
+      is there on that first visit
+- [ ] Airplane mode, then open `/jouer/` and a page you have not opened on this
+      phone: both still load from the cache
+- [ ] Start a game against the computer and leave the tab open while a release
+      deploys: the game is **never** reloaded or reset

@@ -368,7 +368,7 @@ export const SPEC_MAP = [
   [/^src\/components\/pages\/ClubPage\./, ['shop-ui.spec.ts', 'wayfinding.spec.ts', 'mobile-app.spec.ts']],
   [/^src\/components\//, ['smoke.spec.ts']],
 
-  [/^scripts\/build-sw\./, ['pwa.spec.ts']],
+  [/^(scripts\/build-sw\.|public\/sw-navigation\.)/, ['pwa.spec.ts', 'sw-update.spec.ts']],
   [/^astro\.config\./, ['smoke.spec.ts', 'pwa.spec.ts', 'auth-disabled.spec.ts']],
 ];
 

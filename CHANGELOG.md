@@ -11,6 +11,50 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.36.2] — 2026-12-17
+
+**In short:** pages are now served network-first, with the cache as the
+offline fallback, so a returning visitor gets a new release on their first
+visit instead of the one after. Offline works as before. A new service worker
+never reloads a page, so it can never interrupt a game in progress.
+
+### Fixed — a returning visitor gets the new release on the first visit
+
+The service worker answered every page from its precache. After a deploy, a
+returning visitor got the **previous** release while the new worker installed
+behind it, and only saw the new one on the visit after. Seàn needed a hard
+reload to see v0.36.0's full-screen button. Confirmed on the live v0.36.1
+worker: second visit `fromServiceWorker: true`, the network asked **0 times**.
+
+**Chosen: pages network-first, with the precache as the offline fallback.**
+`public/sw-navigation.js` is imported by `sw.js` before Workbox's precache
+route and claims same-origin navigations. It tries the network first. When
+there is no network, or no answer within 4 s, it serves the precached copy.
+Assets, fonts, pieces and the engine are unchanged (cache-first, content-hashed).
+
+- **Rejected: reload when a new worker takes control.** The new worker can
+  finish installing seconds after load, by which time a reader may have
+  started a game on `/jouer/`, and a reload loses it. Network-first never
+  reloads anything, so it cannot interrupt anything.
+- **Offline is unchanged.** Every page is still precached; only which source
+  is asked first changed. A page that is not precached fails offline as before.
+- **Prototyped against production** by serving the live `sw.js` with the one
+  import added. A release made after the worker took control reached the
+  reader on the first visit (network asked once). Offline, `/jouer/`,
+  `/exercices/` (never visited) and `/` loaded, and the worker logged no
+  errors. The unchanged worker failed the first check: network asked 0 times.
+- **Checks:** `sw-update.spec.ts` (Chromium) covers three things. A simulated
+  release after takeover is seen on the first visit; offline still serves
+  visited and unvisited pages; and a new worker taking control mid-game
+  reloads nothing and leaves the game `playing`. `build-sw.mjs` now **fails
+  the build** if `sw.js` does not import the handler before
+  `precacheAndRoute`.
+- ⚠️ **NOT BUILT LOCALLY.** `generateSW` hangs on this machine (Rollup), like
+  the rest of the build, so the generated `sw.js` and the spec are proved on
+  CI only.
+- The edge can still serve an old page for the first seconds after a deploy
+  (the `verify:deploy` cache note). That is on the server, not the worker.
+
 ## [0.36.1] — 2026-12-17
 
 **In short:** on a phone, the header and the bottom bar no longer shift on a
@@ -8339,7 +8383,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...HEAD
+[0.36.2]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...v0.36.2
 [0.36.1]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0

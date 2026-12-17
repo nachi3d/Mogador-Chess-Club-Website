@@ -432,6 +432,11 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     then wrapped on a phone (CLS 0.0176, flaky in two gates). Per-page state
     the header needs is set on `<html>` by the head script (`html.auth-in`).
     `resume.spec.ts` → "a half-parsed page" pins both.
+99. **Pages are NETWORK-FIRST in the service worker; the precache is the offline
+    fallback.** `public/sw-navigation.js`, imported before Workbox's precache
+    route, which would otherwise serve a returning visitor the PREVIOUS release.
+    ⚠️ **Never "reload when a new worker takes control"**: it can throw away a
+    game in progress. `sw-update.spec.ts` pins all three properties.
 
 ---
 
