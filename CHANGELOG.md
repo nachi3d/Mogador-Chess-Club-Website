@@ -11,6 +11,43 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.37.0] — 2026-12-17
+
+**In short:** lessons and traps now show the captured pieces, like `/jouer/`,
+and the rows follow the replayer's cursor: step forward and a capture
+appears, step back and it goes. On a phone, stepping through a line no longer
+scrolls the board off the screen; the move list scrolls inside its own box.
+The move list's height stays uncapped: on a small phone the later moves sit
+below the fold until the reader scrolls, and the board never moves.
+
+### Added — captured pieces in lessons and traps
+
+- The replayer shows the **same two rows as `/jouer/`**: the same component
+  (`CapturedRow`), the same counting rule (`deriveMaterial`), now taken **at
+  the replayer's cursor** (`materialAt`). Stepping forward adds a capture,
+  stepping back removes it, and jumping to the start, the end or a move in the
+  list lands on the right rows.
+- **"+N" only when the line starts from the initial position**, where it is
+  true of the whole game. A line set up from a diagram shows only the pieces
+  taken during the line, and no number.
+- A row is drawn for the whole line or not at all. A side that never takes
+  has no row, and a line with no capture shows nothing: no empty row, no
+  reserved gap. Stepping never moves the board.
+- **Not in exercises**: a row appearing after the right move would confirm
+  the answer before the student commits.
+- `check-captures.mjs` walks the cursor forward, back and by jumps over
+  ~12,000 positions (from the initial position and from set-up ones). New
+  `replayer-captures.spec.ts`; `mobile-fit.spec.ts` covers the replayer at
+  360px and 390px on a trap and a lesson.
+
+### Fixed — stepping through a line no longer scrolls the board off a phone
+
+The move list kept the current move in view with `scrollIntoView`, which
+scrolls the page as well. At 360×640, by the end of a trap, the board's top
+was 88–127px above the screen (measured on the live site). The list now
+scrolls only its own box; the page and the board stay where the reader put
+them.
+
 ## [0.36.2] — 2026-12-17
 
 **In short:** pages are now served network-first, with the cache as the
@@ -8383,7 +8420,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...v0.37.0
 [0.36.2]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...v0.36.2
 [0.36.1]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0

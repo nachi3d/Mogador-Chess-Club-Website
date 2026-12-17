@@ -426,6 +426,8 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
 97. **Captured pieces are DERIVED from the move history, never stored, and a
     captured promoted piece counts as the PAWN it was.** `deriveMaterial()`;
     `scripts/check-captures.mjs`, a build step, proves it on random games.
+    The replayer draws the same rows AT ITS CURSOR (`materialAt`); "+N" only
+    from the initial position; never on exercises (it would confirm the answer).
 98. **No parser-blocking script inside the header or the bottom bar, and the bar
     is its full height from the first frame.** Chromium can paint a page it has
     not finished parsing; a script mid-header gave a half-built header that

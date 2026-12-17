@@ -332,7 +332,8 @@ the random-move implementation. **Read it before re-tuning a level.**
 ## Full screen and captured pieces on `/jouer/` (v0.36)
 
 **Read when:** touching `PlayView`, `useFullscreen.ts`, `CapturedRow.tsx`,
-`src/lib/chess/captures.ts`, `play.css`, or the piece-set generator.
+`captured.css`, `src/lib/chess/captures.ts`, `play.css`, the piece-set
+generator, or the replayer's rows (`ReplayView`, below).
 
 ### Full screen — two paths, chosen by feature
 
@@ -433,6 +434,48 @@ the random-move implementation. **Read it before re-tuning a level.**
   than the screen** (it fills its column up to 34rem). That predates the rows;
   full screen is the answer, and `play-screen.spec.ts` asserts the board and
   both rows on screen at 640×360 and 844×390.
+
+### Captured pieces in the replayer — lessons and traps (v0.37)
+
+- **The same component and the same rule.** `ReplayView` renders
+  `CapturedRow` with `materialAt(plies, cursor, showLead)`, which is
+  `deriveMaterial` over the plies the cursor stands on (cursor -1 = before any
+  move, as in `replay.ts`). Stepping back removes a capture and a jump lands
+  on the right rows because nothing is tallied. The rows' CSS moved from
+  `play.css` to `captured.css`, imported by `CapturedRow` itself; the words
+  come from `src/i18n/capture-words.ts`, shared with `PlayBoard.astro`.
+- **The plies carry the facts.** `SerializedPly` gained `flags`, plus
+  `captured` / `promotion` only when true of the move, so chess.js still never
+  reaches the replay bundle. `@lib/chess/captures` is pure and imports nothing.
+- ⚠️ **"+N" only from the initial position** (`startsFromInitialPosition`,
+  on the FEN's placement). A line set up from a diagram shows only what is
+  taken during the line and no number: a difference counting the line alone
+  would contradict the board (L'attraction: the line says White +4, the board
+  shows Black a rook and a pawn against a knight). The sentence drops its lead
+  clause too.
+- ⚠️ **A row exists for the whole line or not at all** (`rowsInLine`): a
+  side gets one if, at some cursor, it would show something. So stepping
+  never adds a row and the board never moves under the finger pressing
+  "next"; a side that never takes has no row; a line with no capture has
+  none, and nothing is reserved. The server renders the same rows, so
+  hydration moves nothing.
+- ⚠️ **Never on exercises.** A row appearing after the right move would
+  confirm the answer before the student commits to it.
+- ⚠️ **The move list scrolls its own box, never the page.** It used
+  `scrollIntoView`, which also scrolls the page: at 360×640 (touch) the
+  board's top was 88–127px above the screen by the end of a trap, measured
+  live on v0.36.2, and the rows would have added 68px to that. Trade-off, at
+  360×640 only the first few entries of the list are on screen; later ones
+  are under the bar until the reader scrolls. The board stays put.
+- **Checks.** `check-captures.mjs` walks `materialAt` forward, back and by
+  jumps over ~12,000 cursor positions (random lines from the initial position
+  and from four set-up positions) against the oracles on the prefix; it was
+  watched failing (2,011 checks) against an off-by-one cursor before the
+  correct version passed. `replayer-captures.spec.ts` (behaviour, EN, four
+  themes × two modes with axe) and `mobile-fit.spec.ts` → "the replayer"
+  (360×640 and 390×844 with touch, a trap and a lesson: rows, board,
+  controls and the list's first entry between header and bar at every
+  cursor, the page never scrolling; no sideways scroll in either orientation).
 
 ### The scripted opponent — `tests/e2e/helpers/fake-engine.ts`
 

@@ -189,6 +189,140 @@ async function openPlayGame(page: Page) {
   await expect(page.getByTestId('captured-white-lead')).toHaveText('+1');
 }
 
+/* ═══ The replayer's captured rows fit a phone ══════════════════════════ */
+
+/**
+ * ⚠️ THE BUDGET, MEASURED ON THE LIVE SITE BEFORE THE ROWS (v0.36.2), touch
+ * emulated, the board scrolled to the top of the screen, at the start:
+ *
+ *                 board   controls end   move list's first entry   screen
+ *   360×640       306px       411             470–504               587
+ *   390×844       336px       441             500–534               791
+ *
+ * Two rows cost 2 × 34px, so the first entry lands at 538–572 of 587 at
+ * 360×640 — on screen, with 15px to spare. ⚠️ TOUCH IS EMULATED ON PURPOSE:
+ * the keyboard hint under the controls is hidden on a touch screen
+ * (`replayer.css`), and a 360px desktop window that shows it is not a phone.
+ *
+ * ⚠️ AND STEPPING USED TO SCROLL THE PAGE. The highlighted move was kept in
+ * view with `scrollIntoView`, which scrolls the page too: at 360×640 the
+ * board's top was 88–127px above the screen by the end of a trap, and the rows
+ * would have added 68px to that. The list now scrolls only its own box, and
+ * this pins it: the page does not move while the reader steps.
+ */
+const REPLAYER_PAGES = [
+  { name: 'a trap', path: '/pieges/legal/', plies: 13 },
+  { name: 'a lesson', path: '/cours/les-motifs-tactiques/lattraction/', plies: 5 },
+] as const;
+
+test.describe('the replayer — the captured rows fit a phone', () => {
+  test.use({ hasTouch: true });
+
+  for (const size of PHONE_SIZES.filter((s) => s.width !== 393)) {
+    for (const target of REPLAYER_PAGES) {
+      test(`${target.name}: rows, board, controls and the move list stay on screen through the line at ${size.name}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.goto(target.path);
+        const replayer = page.getByTestId('replayer').first();
+        await replayer.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await expect(replayer).toHaveAttribute('data-ready', 'true', { timeout: 15_000 });
+        await expect(replayer).toHaveAttribute('data-keys', 'bound', { timeout: 15_000 });
+        await expect(replayer.locator('.mcc-captured')).toHaveCount(2);
+
+        /* Where a reader puts it: the top row at the top of the screen. */
+        await replayer.locator('.mcc-captured-top').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+
+        const measure = () =>
+          replayer.evaluate((root) => {
+            const header = document.querySelector('.site-header');
+            const pos = header ? getComputedStyle(header).position : 'static';
+            const headerBottom =
+              header && (pos === 'sticky' || pos === 'fixed') ? header.getBoundingClientRect().bottom : 0;
+            const bar = document.querySelector('[data-mobile-nav]');
+            const barTop =
+              bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect().top : innerHeight;
+            const edge = (selector: string) => {
+              const r = root.querySelector(selector)!.getBoundingClientRect();
+              return { top: r.top, bottom: r.bottom };
+            };
+            return {
+              band: { top: headerBottom, bottom: barTop },
+              scrollY,
+              topRow: edge('.mcc-captured-top'),
+              board: edge('.mcc-board'),
+              bottomRow: edge('.mcc-captured-bottom'),
+              controls: edge('.mcc-controls'),
+              firstEntry: edge('[data-testid="move-list"] .mcc-move-row'),
+            };
+          });
+
+        const start = await measure();
+        for (let ply = -1; ply < target.plies; ply += 1) {
+          if (ply >= 0) {
+            /* The keyboard, not a tap: Playwright scrolls a tapped control
+               into view itself, which would hide the very thing measured. */
+            await page.keyboard.press('ArrowRight');
+            await expect(replayer.locator('button.mcc-move').nth(ply)).toHaveAttribute('data-current', 'true');
+          }
+          const m = await measure();
+          const at = ply < 0 ? 'at the start' : `after ply ${ply}`;
+          expect(m.scrollY, `stepping scrolled the page ${at}`).toBe(start.scrollY);
+          expect(m.topRow.top, `the top row is above the screen ${at}`).toBeGreaterThanOrEqual(m.band.top - 0.5);
+          for (const [name, box] of [
+            ['the board', m.board],
+            ['the bottom row', m.bottomRow],
+            ['the controls', m.controls],
+            ['the move list', m.firstEntry],
+          ] as const) {
+            expect(
+              box.bottom,
+              `${name} ends at ${Math.round(box.bottom)}px, under the bar at ${Math.round(m.band.bottom)}px, ${at}`,
+            ).toBeLessThanOrEqual(m.band.bottom + 0.5);
+          }
+        }
+
+        /* And the board did not pay for the rows. */
+        const board = (await replayer.locator('.mcc-board').boundingBox())!;
+        expect(board.height, `the board is only ${board.height}px — the rows came out of it`).toBeGreaterThan(
+          size.width * 0.8,
+        );
+      });
+    }
+  }
+
+  for (const size of [
+    { width: 360, height: 640 },
+    { width: 640, height: 360 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    for (const target of REPLAYER_PAGES) {
+      test(`${target.name} at its end does not scroll sideways at ${size.width}x${size.height}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await page.goto(target.path);
+        const replayer = page.getByTestId('replayer').first();
+        await replayer.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await expect(replayer).toHaveAttribute('data-keys', 'bound', { timeout: 15_000 });
+        /* The end of the line: the rows hold the most they ever will. */
+        await page.keyboard.press('End');
+        await expect(replayer.locator('button.mcc-move').nth(target.plies - 1)).toHaveAttribute('data-current', 'true');
+        await expect(replayer.locator('.mcc-captured-piece').first()).toBeVisible();
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(over, `${target.path} overflows by ${over}px with the captured rows`).toBe(0);
+        const rows = replayer.locator('.mcc-captured');
+        for (let i = 0; i < (await rows.count()); i += 1) {
+          const b = (await rows.nth(i).boundingBox())!;
+          expect(b.x + b.width, 'a captured row runs off the right').toBeLessThanOrEqual(size.width + 0.5);
+        }
+      });
+    }
+  }
+});
+
 test.describe('/jouer/ — the captured rows fit a phone', () => {
   for (const size of PHONE_SIZES.filter((s) => s.width !== 393)) {
     test(`row, board and row fit between the header and the bar at ${size.name}`, async ({ page }) => {

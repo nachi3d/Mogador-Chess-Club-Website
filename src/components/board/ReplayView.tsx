@@ -31,8 +31,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import BoardSurface, { type BoardArrow } from './BoardSurface';
+import CapturedRow from './CapturedRow';
 import { REPLAY_ANIMATION_MS } from '@lib/motion';
 import type { SerializedPly } from '@lib/chess/replay';
+/* A VALUE import, and a safe one: `@lib/chess/captures` is pure and imports
+   nothing — no chess.js (see "No chess.js" above). */
+import {
+  materialAt,
+  rowsInLine,
+  startsFromInitialPosition,
+  type CaptureWords,
+} from '@lib/chess/captures';
 import './replayer.css';
 
 /** Commentary for one ply, already resolved to the reader's language. */
@@ -62,6 +71,8 @@ export interface ReplayLabels {
   readonly intro: string;
   /** Shown only before the demonstration has been started. */
   readonly launch: string;
+  /** The captured rows' screen-reader words — the same as `/jouer/`'s. */
+  readonly captures: CaptureWords;
 }
 
 export interface ReplayViewProps {
@@ -207,10 +218,31 @@ export default function ReplayView(props: ReplayViewProps) {
     };
   }, [plies.length, step]);
 
-  /* Keep the highlighted move visible in a scrolling move list. */
+  /*
+   * Keep the highlighted move visible INSIDE the move list — and move nothing
+   * else.
+   *
+   * ⚠️ NOT `scrollIntoView`. That scrolls every scrollable ancestor, the page
+   * included, and on a phone the move list sits under the board: at 360×640
+   * each step past the fourth move scrolled the PAGE to reveal the new move,
+   * and by the end of a trap the board's top was 88–127px above the screen,
+   * under the reader's finger as they pressed "next". The captured rows add
+   * 68px above the list, which would have made it worse. Scrolling the list's
+   * own box leaves the page — and the board — where the reader put them.
+   */
   useEffect(() => {
-    const active = listRef.current?.querySelector<HTMLElement>('[data-current="true"]');
-    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const list = listRef.current;
+    if (!list) return;
+    const active = list.querySelector<HTMLElement>('[data-current="true"]');
+    /* Back at the start there is no current move: show the list's top. */
+    if (!active) {
+      list.scrollTop = 0;
+      return;
+    }
+    const box = list.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.top < box.top) list.scrollTop -= box.top - item.top;
+    else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom;
   }, [cursor]);
 
   const current = cursor >= 0 ? plies[cursor] : undefined;
@@ -228,6 +260,34 @@ export default function ReplayView(props: ReplayViewProps) {
   );
   const circles = useMemo(() => activeShapes?.circles ?? [], [activeShapes]);
   const comment = comments.find((c) => c.ply === cursor);
+
+  /*
+   * ── The captured rows: the same component and the same rule as /jouer/ ──
+   * Derived at the cursor from the line's own moves (`materialAt`), so
+   * stepping back removes a capture and a jump lands on the right rows; there
+   * is no tally to get out of step.
+   *
+   * ⚠️ THE "+N" ONLY FROM THE INITIAL POSITION. A line set up from a diagram
+   * already has pieces off the board; a difference counting only the line's
+   * captures would contradict the position on screen, so from a set-up start
+   * it is not shown at all (and the sentence drops its lead clause).
+   *
+   * ⚠️ A ROW IS DRAWN FOR THE WHOLE LINE OR NOT AT ALL (`rowsInLine`). Shown
+   * only once its first capture lands, it would push the board and the
+   * controls down under the finger pressing "next". A side that never takes
+   * gets no row, and a line with no capture gets none: no empty strip, no
+   * reserved gap. The server renders the same rows, so hydration moves
+   * nothing either.
+   *
+   * Not in exercises, deliberately: a row appearing after the right move
+   * would confirm the answer before the student commits to it.
+   */
+  const showLead = startsFromInitialPosition(startFen);
+  const captureRows = useMemo(() => rowsInLine(plies, showLead), [plies, showLead]);
+  const material = materialAt(plies, cursor, showLead);
+  /* The side at the top of the board is the one the board is NOT oriented
+     for — as on /jouer/, where the opponent's row is above. */
+  const topSide = orientation === 'white' ? 'black' : 'white';
 
   const rows: { moveNumber: number; white?: SerializedPly; black?: SerializedPly }[] = [];
   for (let i = 0; i < plies.length; i += 2) {
@@ -272,6 +332,9 @@ export default function ReplayView(props: ReplayViewProps) {
       data-ready={hydrated ? 'true' : 'false'}
     >
       <div class="mcc-replayer-board">
+        {captureRows[topSide] && (
+          <CapturedRow side={topSide} position="top" material={material} words={labels.captures} />
+        )}
         <BoardSurface
           fen={fen}
           orientation={orientation}
@@ -285,6 +348,9 @@ export default function ReplayView(props: ReplayViewProps) {
           instant={instant}
           animationMs={REPLAY_ANIMATION_MS}
         />
+        {captureRows[orientation] && (
+          <CapturedRow side={orientation} position="bottom" material={material} words={labels.captures} />
+        )}
 
         {/*
           ⚠️ THE FIRST CONTROL A READER SEES IS A NAMED BUTTON, NOT AN ICON.
