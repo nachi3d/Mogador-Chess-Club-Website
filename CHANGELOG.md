@@ -11,6 +11,15 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.37.0] — 2026-12-17
+
+**In short:** lessons and traps now show the captured pieces, like `/jouer/`,
+and the rows follow the replayer's cursor: step forward and a capture
+appears, step back and it goes. On a phone, stepping through a line no longer
+scrolls the board off the screen; the move list scrolls inside its own box.
+The move list's height stays uncapped: on a small phone the later moves sit
+below the fold until the reader scrolls, and the board never moves.
+
 ### Added — captured pieces in lessons and traps
 
 - The replayer shows the **same two rows as `/jouer/`**: the same component
@@ -8411,7 +8420,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...v0.37.0
 [0.36.2]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...v0.36.2
 [0.36.1]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0
