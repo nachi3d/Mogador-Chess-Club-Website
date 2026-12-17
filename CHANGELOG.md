@@ -11,6 +11,14 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.36.1] — 2026-12-17
+
+**In short:** on a phone, the header and the bottom bar no longer shift on a
+first load. It was a real layout shift a reader could see, not a flaky
+measurement: reproduced on the live site under CPU throttling, and gone with the
+fix applied to the same HTML. When a CLS test fails, it now names the elements
+that moved.
+
 ### Fixed — the phone header jumped on load (the resume.spec CLS flake)
 
 `resume.spec.ts` "CLS is 0 on the home page — phone, seeded: false" failed in
@@ -8331,7 +8339,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...HEAD
+[0.36.1]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0
