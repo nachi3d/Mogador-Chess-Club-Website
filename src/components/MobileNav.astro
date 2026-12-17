@@ -222,6 +222,16 @@ function isActive(match: readonly string[]): boolean {
     /* ⚠️ The inset is PADDING, not margin: the bar's background has to extend
        into the gesture area, or there is a strip of page colour under it. */
     padding-block-end: env(safe-area-inset-bottom, 0px);
+    /* ⚠️ ITS FULL HEIGHT FROM THE FIRST FRAME, NOT FROM ITS CONTENTS. Chromium
+       can paint before the bar's links are parsed. A fixed-to-the-bottom box
+       sized by its contents is then a 1px border at the screen's edge that
+       grows UPWARD as the links arrive: a layout shift (measured 843 → 791 at
+       390×844, 0.0039). The links make it exactly this tall anyway
+       (`.mobile-nav-link`'s min-block-size), so nothing changes once loaded.
+       ⚠️ The box is border-box (measured), so the minimum carries the 1px
+       hairline above and the safe-area padding below — 53px at 390×844, the
+       height the finished bar measures. */
+    min-block-size: calc(var(--mcc-bottom-nav) + 1px + env(safe-area-inset-bottom, 0px));
   }
 
   @media (min-width: 768px) {

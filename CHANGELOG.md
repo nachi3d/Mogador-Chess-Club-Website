@@ -11,6 +11,54 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.36.1] — 2026-12-17
+
+**In short:** on a phone, the header and the bottom bar no longer shift on a
+first load. It was a real layout shift a reader could see, not a flaky
+measurement: reproduced on the live site under CPU throttling, and gone with the
+fix applied to the same HTML. When a CLS test fails, it now names the elements
+that moved.
+
+### Fixed — the phone header jumped on load (the resume.spec CLS flake)
+
+`resume.spec.ts` "CLS is 0 on the home page — phone, seeded: false" failed in
+two of three gates (49824880399, 49916370890), both times with **CLS
+0.017617864916…**, and passed on retry. Same value twice is one event, not noise.
+
+**It was a real layout shift, and a reader could see it.** It wasn't a
+measurement race. Chromium can paint a page it has not finished parsing.
+AccountButton's inline script sat right after the « Se connecter » link, and a
+parser-blocking script is where the parser yields a frame. That frame held the
+brand and the sign-in link only. They fit on one 390px row; the full cluster
+(+ theme + language) does not, so the next frame wrapped it to a second row and
+the brand jumped (`header-tools` y 8→44, brand 11→8). It is one frame, on a
+first or slow load, but it is the header moving under the reader's eyes.
+
+- **Evidence.** In the preserved artefacts (run 49824880399 only; see below),
+  the page snapshot is normal and the shift is the only clue. Reproduced by
+  hand against the live v0.36.0 page at 6× CPU throttle: **6 of 20 and 2 of 30
+  loads** shifted, including 0.01761 exactly with the CI sources. With the fix
+  applied to the same HTML: **0 of 20 and 0 of 30**.
+- **The fix.** The script is gone from the header. BaseLayout's head script,
+  which already runs before `<body>` exists, reads the `mcc:auth:v1` hint and
+  sets `html.auth-in`; CSS shows « Mon compte » or « Se connecter ». So nothing
+  can split the header, and a signed-in reader no longer risks a « Se
+  connecter » frame either.
+- **A second shift found on the way:** the bottom bar is fixed to the bottom
+  and was sized by its links, so a half-parsed frame showed a 1px border at
+  y 843 that grew up to 791 (0.0039, also over the 0.001 limit). It now has its
+  full height (`--mcc-bottom-nav` + its hairline + the safe area) from the
+  first frame. Its finished height is unchanged (53px at 390×844).
+- **Specs:** a partial paint cannot be forced on demand, so `resume.spec.ts`
+  pins the causes. No parser-blocking script inside the header or the bar (on
+  `/`, `/en/`, `/jouer/`, `/exercices/`), and the bar's min-height equals its
+  height. Both were run against the live v0.36.0 page and failed there. The CLS
+  test now names what moved when it fails. No threshold was raised and no retry
+  was added. CLAUDE.md → Critical Feature 98.
+- ⚠️ **Only one of the two runs had artefacts.** The upload step runs on
+  `failure()`, and a test that passes on retry leaves the job green, so the
+  second run (49916370890) kept nothing but its log.
+
 ## [0.36.0] — 2026-12-16
 
 **In short:** `/jouer/` can be played in full screen. Desktop, Android and
@@ -8291,7 +8339,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...HEAD
+[0.36.1]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.33.0...v0.34.0

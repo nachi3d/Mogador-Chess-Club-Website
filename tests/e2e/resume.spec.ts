@@ -84,12 +84,28 @@ function keysOf(steps: readonly Step[], record: unknown): Record<string, unknown
  */
 async function watchCls(page: Page) {
   await page.addInitScript(() => {
-    (window as unknown as { __cls: number }).__cls = 0;
+    const w = window as unknown as { __cls: number; __clsSources: string[] };
+    w.__cls = 0;
+    w.__clsSources = [];
     try {
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
-          const shift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
-          if (!shift.hadRecentInput) (window as unknown as { __cls: number }).__cls += shift.value;
+          const shift = entry as PerformanceEntry & {
+            value: number;
+            hadRecentInput: boolean;
+            sources?: { node?: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[];
+          };
+          if (shift.hadRecentInput) continue;
+          w.__cls += shift.value;
+          /* WHAT moved, so a red run names it. The two flakes this file had
+             (0.0176, twice) were diagnosed only by reproducing them by hand. */
+          for (const s of shift.sources ?? []) {
+            const node = s.node as Element | null | undefined;
+            const name = node ? `${node.nodeName.toLowerCase()}.${String(node.className ?? '').split(' ')[0]}` : '?';
+            w.__clsSources.push(
+              `${name} y ${Math.round(s.previousRect.y)}→${Math.round(s.currentRect.y)} h ${Math.round(s.previousRect.height)}→${Math.round(s.currentRect.height)} (${shift.value.toFixed(4)})`,
+            );
+          }
         }
       }).observe({ type: 'layout-shift', buffered: true });
     } catch {
@@ -98,12 +114,15 @@ async function watchCls(page: Page) {
   });
 }
 
-async function readCls(page: Page): Promise<number> {
+async function readCls(page: Page): Promise<{ cls: number; sources: string[] }> {
   // One frame past load, so a shift caused by a late script has been recorded.
   await page.evaluate(
     () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   );
-  return page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+  return page.evaluate(() => {
+    const w = window as unknown as { __cls: number; __clsSources: string[] };
+    return { cls: w.__cls, sources: w.__clsSources };
+  });
 }
 
 /* ═══ 1. Resolved before the first paint ════════════════════════════════ */
@@ -140,13 +159,73 @@ test.describe('the resolution is invisible', () => {
           await expect(page.locator('[data-menu-resume]')).toHaveAttribute('data-resolved', 'true');
         }
 
-        const cls = await readCls(page);
-        expect(cls, `the home page shifted by ${cls} — the resolver ran too late`).toBeLessThan(
-          0.001,
-        );
+        const { cls, sources } = await readCls(page);
+        expect(
+          cls,
+          `the home page shifted by ${cls}. Moved: ${sources.join('; ') || '(no sources)'}`,
+        ).toBeLessThan(0.001);
       });
     }
   }
+});
+
+/* ═══ 1b. A half-parsed page must already have the final chrome ══════════ */
+
+/**
+ * ⚠️ WHAT THE "CLS is 0 … phone, seeded: false" FLAKE WAS. Two gates
+ * (49824880399, 49916370890) failed it with the SAME value, 0.017617864916…,
+ * and passed on retry. Not the resolver, and not noise: Chromium may paint a
+ * page it has not finished parsing, and the first frame sometimes held a
+ * HALF-BUILT HEADER. AccountButton's inline script sat right after the
+ * sign-in link, and a parser-blocking script is where the parser hands the
+ * renderer a frame. Brand + sign-in fit on one 390px row; brand + the whole
+ * cluster do not, so the next frame wrapped the cluster to a second row
+ * (header-tools y 8→44, brand 11→8). Reproduced against the live v0.36.0
+ * page at 6× CPU throttle: 6 of 20 loads, including 0.01761 exactly; 0 of 20
+ * with the script moved out of the header. The same throttled runs found a
+ * second shift: the bottom bar, sized by its contents, painted as a 1px
+ * border at y 843 and grew up to 791 (0.0039).
+ *
+ * A partial paint cannot be forced on demand, so the CAUSES are pinned here,
+ * deterministically, and the CLS test above stays the measurement.
+ */
+test.describe('a half-parsed page already has its final header and bar', () => {
+  for (const path of ['/', '/en/', '/jouer/', '/exercices/']) {
+    test(`${path}: no parser-blocking script inside the header or the bottom bar`, async ({
+      request,
+    }) => {
+      const html = await (await request.get(path)).text();
+      const regions = [
+        ['the header', html.match(/<header\b[^>]*\bsite-header\b[\s\S]*?<\/header>/)?.[0]],
+        ['the bottom bar', html.match(/<nav\b[^>]*\bdata-mobile-nav\b[\s\S]*?<\/nav>/)?.[0]],
+      ] as const;
+      for (const [name, region] of regions) {
+        expect(region, `${name} was not found in ${path}`).toBeTruthy();
+        const blocking = [...region!.matchAll(/<script\b([^>]*)>/g)]
+          .map(([tag, attrs]) => ({ tag, attrs: attrs ?? '' }))
+          .filter(({ attrs }) => !/\btype=["']?module\b/.test(attrs) && !/\b(async|defer)\b/.test(attrs));
+        expect(
+          blocking.map((b) => b.tag),
+          `a parser-blocking script inside ${name} lets Chromium paint it half-built`,
+        ).toEqual([]);
+      }
+    });
+  }
+
+  test('the bottom bar is its full height whatever has been parsed', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto('/');
+    const bar = await page.locator('[data-mobile-nav]').evaluate((el) => ({
+      min: parseFloat(getComputedStyle(el).minHeight) || 0,
+      height: el.getBoundingClientRect().height,
+    }));
+    /* Its minimum IS its height, so an empty bar in a first frame is already
+       the bar the finished page has, and nothing grows upward. */
+    expect(bar.min, `the bar's min-height is ${bar.min}px and it renders ${bar.height}px`).toBeCloseTo(
+      bar.height,
+      0,
+    );
+  });
 });
 
 /* ═══ 2. Inline, never fetched ══════════════════════════════════════════ */
@@ -373,8 +452,11 @@ test.describe('the index pages offer the same resume', () => {
        nothing has painted yet, which is what the inline resolver buys. */
     await expect(page.getByTestId('resume-exercices')).toBeVisible();
 
-    const cls = await readCls(page);
-    expect(cls, `/exercices/ shifted by ${cls} when the resume card appeared`).toBeLessThan(0.001);
+    const { cls, sources } = await readCls(page);
+    expect(
+      cls,
+      `/exercices/ shifted by ${cls} when the resume card appeared. Moved: ${sources.join('; ') || '(no sources)'}`,
+    ).toBeLessThan(0.001);
   });
 
   test('the resume card never appears without JavaScript', async ({ browser }) => {

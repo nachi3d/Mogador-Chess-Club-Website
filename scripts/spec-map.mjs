@@ -291,12 +291,12 @@ export const SPEC_MAP = [
   [/^src\/styles\/cards\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'feel.spec.ts']],
   [/^src\/styles\//, ['themes.spec.ts', 'theme.spec.ts', 'feel.spec.ts']],
 
-  [/^src\/layouts\//, ['smoke.spec.ts', 'mobile-app.spec.ts', 'pwa.spec.ts', 'mobile-fit.spec.ts']],
+  [/^src\/layouts\//, ['smoke.spec.ts', 'mobile-app.spec.ts', 'pwa.spec.ts', 'mobile-fit.spec.ts', 'auth.spec.ts', 'resume.spec.ts']],
   /* ⚠️ THE BAR AND THE TRAIL ARE ONE FEATURE (M4). The bar says which SECTION
      you are in; the trail says how to leave the page you are on. Changing one
      without running the spec for the other is how the two halves of "where am
      I" drift apart — which is the state M4 found the site in. */
-  [/^src\/components\/MobileNav\./, ['mobile-app.spec.ts', 'wayfinding.spec.ts']],
+  [/^src\/components\/MobileNav\./, ['mobile-app.spec.ts', 'wayfinding.spec.ts', 'resume.spec.ts']],
   [/^src\/components\/nav\//, ['wayfinding.spec.ts', 'mobile-app.spec.ts']],
   /* Every page below a section landing carries a Trail, so any page component
      is a candidate for having lost it. */
@@ -312,7 +312,7 @@ export const SPEC_MAP = [
      files matter: mobile-app owns the breakpoint divergence and the
      bar-vs-header reachability rule, main-menu owns the shared `nav.*`
      labels the home menu reuses. */
-  [/^src\/components\/(Header|SettingsLink|AccountButton)\./, ['mobile-app.spec.ts', 'main-menu.spec.ts', 'smoke.spec.ts']],
+  [/^src\/components\/(Header|SettingsLink|AccountButton)\./, ['mobile-app.spec.ts', 'main-menu.spec.ts', 'smoke.spec.ts', 'auth.spec.ts', 'resume.spec.ts']],
   [/^src\/components\/(CardGrid|NumberedCard|ProgressStates|LevelBadge)\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/home\//, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'progression.spec.ts']],
   [/^src\/components\/pages\/HomePage\./, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'award-notice.spec.ts']],
