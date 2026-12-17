@@ -628,6 +628,24 @@ iPhone proves Safari has none and lays the focus mode out properly.
 - [ ] On a 360px phone in portrait, the two rows and the board fit on screen
       together between the header and the bar
 
+### ⚠️ Captured pieces in lessons and traps (v0.37)
+
+- [ ] On `/pieges/legal/`, step forward: after 5. Nxe5 a black pawn appears in
+      White's row (below the board) with « +1 »; after 5… Bxd1 the white queen
+      appears in Black's row (above) with « +8 »
+- [ ] Step **back** one move: the queen leaves the row. « ⏭ » then « ⏮ »: the
+      rows are full, then empty
+- [ ] Stepping never moves the board up or down, on a phone or a computer
+- [ ] On `/cours/les-motifs-tactiques/lattraction/` (set up from a diagram):
+      the taken pieces appear, and **no « +N » at all**
+- [ ] On `/cours/bien-ouvrir-une-partie/roquer-tot/` (no capture): **no rows
+      and no gap** above or below the board
+- [ ] On a 360px phone: the board, the rows, the buttons and the top of the
+      move list are on screen together, and pressing « ▶ » never scrolls the page
+- [ ] All four themes, light and dark: the pieces in the rows are the board's
+      set and plainly visible
+- [ ] An exercise **never** shows the rows
+
 ### ⚠️ Teacher awards above 50
 
 - [ ] In `/admin/eleve/?id=…`, award **80 points** with a reason. It is
