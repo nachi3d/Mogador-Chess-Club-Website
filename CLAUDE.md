@@ -439,6 +439,11 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     route, which would otherwise serve a returning visitor the PREVIOUS release.
     ⚠️ **Never "reload when a new worker takes control"**: it can throw away a
     game in progress. `sw-update.spec.ts` pins all three properties.
+100. **A game in progress is stored as its MOVES, per owner (CF88), and every
+    result goes through `claimFinish` — recorded once.** Restore = replay;
+    unplayable or finished → discarded silently. A take-back game
+    (Débutant only) is `recordGame(…, { takenBack: true })`: log row only,
+    never a counter, queue or guest batch. See engine.md → "Resume and take-back".
 
 ---
 

@@ -94,7 +94,13 @@ export const SPEC_MAP = [
      SCRIPTED engine, so they are cheap; `play.spec.ts` keeps the real one. */
   [
     /^src\/components\/board\/(PlayView|PlayBoard|useFullscreen|CapturedRow|play)\./,
-    ['play.spec.ts', 'play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts'],
+    ['play.spec.ts', 'play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts', 'play-resume.spec.ts', 'play-takeback.spec.ts'],
+  ],
+  /* v0.38 — a game in progress survives a reload; Débutant may take a move
+     back. The rule is in saved-game; the scoring half is in progress.ts. */
+  [
+    /^(src\/lib\/chess\/saved-game\.|tests\/captures\/saved-game\.)/,
+    ['play-resume.spec.ts', 'play-takeback.spec.ts'],
   ],
   /* v0.37 — the same rows in the lesson and trap replayer, at its cursor. */
   [
@@ -106,14 +112,14 @@ export const SPEC_MAP = [
     /^(src\/lib\/chess\/captures\.|tests\/captures\/|scripts\/check-captures\.)/,
     ['play-captures.spec.ts', 'replayer-captures.spec.ts'],
   ],
-  [/^tests\/e2e\/helpers\/fake-engine\./, ['play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts']],
+  [/^tests\/e2e\/helpers\/fake-engine\./, ['play-screen.spec.ts', 'play-captures.spec.ts', 'mobile-fit.spec.ts', 'play-resume.spec.ts', 'play-takeback.spec.ts']],
   /* The piece sets now draw the captured rows as well as the board. */
   [/^(public\/pieces\/|scripts\/build-pieces\.)/, ['themes.spec.ts', 'play-captures.spec.ts']],
   [/^src\/lib\/chess\/exercise\./, ['exercise.spec.ts', 'board-pointer.spec.ts']],
   [/^src\/lib\/chess\/replay\./, ['replayer.spec.ts', 'replayer-captures.spec.ts']],
   [/^src\/lib\/chess\//, ['exercise.spec.ts', 'replayer.spec.ts']],
-  [/^src\/lib\/engine\//, ['play.spec.ts', 'engine-levels.spec.ts']],
-  [/^src\/lib\/progress\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts']],
+  [/^src\/lib\/engine\//, ['play.spec.ts', 'engine-levels.spec.ts', 'play-takeback.spec.ts']],
+  [/^src\/lib\/progress\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'play-takeback.spec.ts']],
   /* The journey table and the shared resolver (M3). Everything that reads
      `mcc:progress:v1` on a page now goes through these two. */
   [/^src\/lib\/journey\./, ['resume.spec.ts', 'main-menu.spec.ts', 'mobile-app.spec.ts']],
@@ -351,7 +357,7 @@ export const SPEC_MAP = [
     /^(src\/config\/fixtures\.|src\/content\/traps\/fixture-)/,
     ['video.spec.ts', 'index-cards.spec.ts', 'lessons.spec.ts', 'smoke.spec.ts'],
   ],
-  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'progress-sync.spec.ts']],
+  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'progress-sync.spec.ts', 'play-takeback.spec.ts']],
   [/^src\/components\/pages\/(Cours|Exercices|Pieges|TutorialIndex)Page\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'resume.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/pages\/ExercicesPage\./, ['exercise-filters.spec.ts']],
   /* Both consume the fixture predicates — the index draws the cards and the hub

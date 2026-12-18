@@ -490,6 +490,7 @@ function achievementLabel(id: string): string {
       data-label-win={t('games.win')}
       data-label-draw={t('games.draw')}
       data-label-loss={t('games.loss')}
+      data-label-taken-back={t('games.takenBack')}
       data-count-pattern={t('games.count')}
       data-count-one={t('games.countOne')}
       data-trimmed-pattern={t('games.trimmed')}
@@ -581,6 +582,7 @@ function achievementLabel(id: string): string {
     GAME_LOG_MAX,
     loadGameHistory,
     refreshAwards,
+    takenBackGames,
     startSync,
     syncState,
     SYNC_EVENT,
@@ -653,6 +655,8 @@ function achievementLabel(id: string): string {
     readonly outcome: string;
     readonly at: string | null;
     readonly pending?: boolean;
+    /** A move was taken back: listed, marked, and worth no points. */
+    readonly takenBack?: true;
   }
 
   /**
@@ -715,6 +719,7 @@ function achievementLabel(id: string): string {
       row.className = 'progress-row game-row';
       row.dataset['outcome'] = game.outcome;
       if (game.pending) row.dataset['pending'] = 'true';
+      if (game.takenBack) row.dataset['takenBack'] = 'true';
 
       const label = document.createElement('span');
       label.className = 'progress-row-label';
@@ -731,6 +736,14 @@ function achievementLabel(id: string): string {
         when.className = 'award-when';
         when.textContent = dayFmt.format(new Date(stamp));
         label.appendChild(when);
+      }
+      /* Said in words beside the level, not by a colour or an icon: the game
+         happened and is listed, and it earned nothing. */
+      if (game.takenBack) {
+        const mark = document.createElement('span');
+        mark.className = 'award-when game-taken-back';
+        mark.textContent = d.labelTakenBack ?? '';
+        label.appendChild(mark);
       }
 
       const outcome = document.createElement('span');
@@ -769,8 +782,24 @@ function achievementLabel(id: string): string {
       drawGames(gameLog(), true, false);
       return;
     }
-    drawGames(history, false, true);
+    drawGames(withTakenBack(history), false, true);
     refreshScore();
+  }
+
+  /**
+   * ⚠️ A TAKEN-BACK GAME HAS NO CLOUD ROW — by design, it is what makes it
+   * worth no points anywhere — so a signed-in list, which is read from the
+   * rows, would lose it. The device's own marked entries are put back in date
+   * order. They are this learner's: `loadGameHistory` returned non-null only
+   * after checking the store's owner is the active child.
+   */
+  function withTakenBack(history: readonly ListedGame[]): readonly ListedGame[] {
+    const marked = takenBackGames();
+    if (marked.length === 0) return history;
+    const dated = [...history.filter((g) => g.at), ...marked.filter((g) => g.at)].sort((a, b) =>
+      a.at! < b.at! ? 1 : a.at! > b.at! ? -1 : 0,
+    );
+    return [...dated, ...history.filter((g) => !g.at), ...marked.filter((g) => !g.at)];
   }
 
   if (hasAuthFlag()) {

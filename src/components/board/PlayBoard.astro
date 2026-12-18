@@ -63,6 +63,22 @@ const labels = {
   resigned: t('play.result.resigned'),
   check: t('play.check'),
   screen: { enter: t('play.screen.enter'), exit: t('play.screen.exit') },
+  // A game in progress, offered back after a reload; the moves are counted the
+  // way the move list numbers them.
+  resume: {
+    heading: t('play.resume.heading'),
+    continue: t('play.resume.continue'),
+    movesOne: t('play.resume.movesOne'),
+    movesMany: t('play.resume.movesMany'),
+  },
+  // Take back a move (Débutant only).
+  takeback: {
+    button: t('play.takeback'),
+    warning: t('play.takeback.warning'),
+    confirm: t('play.takeback.confirm'),
+    keep: t('play.takeback.keep'),
+    marked: t('play.takeback.marked'),
+  },
   // The captured rows' screen-reader sentence, assembled in the island from
   // these words (`describeCaptures` in @lib/chess/captures). Shared with the
   // replayer: one list, in `@i18n/capture-words`.
