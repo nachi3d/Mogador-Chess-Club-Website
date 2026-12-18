@@ -217,8 +217,9 @@ test.describe('take back — the game earns nothing, and says so', () => {
     await page.getByTestId('play-takeback').click();
     await page.getByTestId('play-takeback-apply').click();
     await moveAndWait(page, 'e4', /e5/);
-    await moveAndWait(page, 'Dh5', /Cc6/);
-    await moveAndWait(page, 'Fc4', /Cf6/);
+    /* Typed in French; the move list prints SAN, as on every /jouer/ page. */
+    await moveAndWait(page, 'Dh5', /Nc6/);
+    await moveAndWait(page, 'Fc4', /Nf6/);
     await typeMove(page, 'Dxf7', 30_000);
     await expect(page.getByTestId('play-result')).toHaveText('Échec et mat. Vous gagnez.');
     await expect(page.getByTestId('play-unscored')).toBeVisible();
