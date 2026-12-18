@@ -11,6 +11,53 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Added — resume an interrupted game on `/jouer/`
+
+- A game in progress survives a reload, a closed tab or a locked phone. On
+  return, « Partie en cours » offers « Reprendre la partie » (with the level,
+  the colour and the move count) or « Nouvelle partie ».
+- **Stored as its moves only**, per owner like the progress store (Critical
+  Feature 88): another child or a guest is never offered someone else's game,
+  and a sibling's game does not overwrite it. Position, captured pieces, turn
+  and "the computer owes a reply" come back by replaying the moves. A stored
+  game that does not replay legally, or replays to a finished position, is
+  dropped silently. Cleared when the game ends, is abandoned, or on sign-out.
+- **Recorded once.** Every result goes through one gate that clears the saved
+  game and remembers its id; the same game finished in two tabs counts once.
+- chess.js is fetched at page load only when there is a saved game to check;
+  the engine still loads only on a click.
+
+### Added — « Annuler le coup », Débutant only
+
+- Takes back the student's last move and the computer's reply; pressed while
+  the computer is thinking, the student's move, and the search is stopped.
+  Disabled when there is nothing to take back; absent at Intermédiaire and
+  Avancé; works in full screen.
+- The first press of a game says, before anything changes: « Une partie où
+  l'on annule un coup ne rapporte pas de points. »
+- **A taken-back game earns no points.** It is written to the history,
+  marked « coup annulé, sans points », and to nothing that scores: not the
+  counters the points are read from, not the guest batch the import uploads,
+  not the cloud queue. A signed-in history adds the device's marked games to
+  the cloud list. The mark survives a reload.
+
+### Fixed — a search abandoned mid-thought could freeze the next game
+
+Two engine searches in flight both took the first answer, so a new search
+asked while an abandoned one was still running got the OLD position's move,
+which was illegal and silently dropped — the computer never replied. It was
+reachable with « Nouvelle partie » mid-search as Black. The engine wrapper now
+runs one search at a time, and `cancel()` stops the one in flight.
+
+### Checks
+
+- `check-captures.mjs`: ~1,000 take-backs over random games (~430 while the
+  engine was to move), ~340 resumes through JSON, illegal and finished
+  records, the owner, once-only and sign-out rules. Adds about 17 s.
+- `check-sync.mjs`: `takeback-unscored`, `signout-clears-game`.
+- New `play-resume.spec.ts` and `play-takeback.spec.ts` (scripted engine,
+  FR/EN, four themes × light/dark with axe).
+
 ## [0.37.0] — 2026-12-17
 
 **In short:** lessons and traps now show the captured pieces, like `/jouer/`,

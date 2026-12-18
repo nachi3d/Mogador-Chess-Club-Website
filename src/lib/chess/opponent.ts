@@ -31,6 +31,13 @@ export interface MoveProvider {
    * exists.
    */
   nextMove(fen: string): Promise<Uci | null>;
+  /**
+   * Abandon the request in flight: its promise resolves null (or to a move the
+   * caller will drop), and the NEXT `nextMove` is answered for its own
+   * position, never with the abandoned one's reply. Optional — a provider with
+   * nothing to stop need not implement it. Used by a take-back mid-search.
+   */
+  cancel?(): void;
   /** Release whatever backs this — a worker, a socket. Must be idempotent. */
   dispose(): void;
 }

@@ -182,6 +182,16 @@ class StockfishProvider implements MoveProvider {
   /** Rejects every in-flight request once disposed. */
   #disposed = false;
   #level: EngineLevel = LEVELS.intermediaire;
+  /**
+   * ⚠️ ONE SEARCH AT A TIME. Every search waits for the first `bestmove` line
+   * it sees; two in flight both take the FIRST one, so a search asked for while
+   * an abandoned one is still running would be answered with the abandoned
+   * position's move — illegal on the new board, so the game silently froze.
+   * Searches are chained: the next starts after the previous answer arrived.
+   */
+  #queue: Promise<unknown> = Promise.resolve();
+  /** Bumped by `cancel()`; a search that sees it change stops asking. */
+  #cancelled = 0;
 
   constructor(worker: Worker) {
     this.#worker = worker;
@@ -302,13 +312,33 @@ class StockfishProvider implements MoveProvider {
     this.#send(`setoption name Skill Level value ${level.skill}`);
   }
 
-  async nextMove(fen: string): Promise<Uci | null> {
+  nextMove(fen: string): Promise<Uci | null> {
+    const run = this.#queue.then(() => this.#search(fen));
+    this.#queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * Stop the search in flight. Stockfish answers `stop` with a `bestmove`
+   * at once, which settles the abandoned request (its caller drops it) and
+   * frees the queue for the next one. Harmless when nothing is searching.
+   */
+  cancel(): void {
+    if (this.#disposed) return;
+    this.#cancelled += 1;
+    this.#send('stop');
+  }
+
+  async #search(fen: string): Promise<Uci | null> {
     if (this.#disposed || !this.#worker) return null;
+    const ticket = this.#cancelled;
 
     // The blunder is decided BEFORE the search, so a blundering move costs one
     // shallow sweep rather than a full search plus a sweep.
     if (this.#level.blunderChance > 0 && Math.random() < this.#level.blunderChance) {
       const random = await this.#randomLegalMove(fen);
+      /* Cancelled during the sweep: do not start the real search at all. */
+      if (ticket !== this.#cancelled) return null;
       if (random) return random;
       // Fall through: an empty sweep means the position has no moves, or the
       // engine answered oddly. Better a good move than none.

@@ -646,6 +646,30 @@ iPhone proves Safari has none and lays the focus mode out properly.
       set and plainly visible
 - [ ] An exercise **never** shows the rows
 
+### ⚠️ Resume a game, and take a move back (v0.38)
+
+- [ ] On `/jouer/`, start a game at Débutant, play three moves, then **lock the
+      phone** (or close the tab). Come back to `/jouer/`: « Partie en cours —
+      Débutant · Les blancs · 3 coups » with « Reprendre la partie » and
+      « Nouvelle partie »
+- [ ] Reprendre: the same position, the same captured pieces, your turn
+- [ ] « Nouvelle partie » on that offer: the form, and on reload no offer
+- [ ] On a shared tablet: a game started by one child is **not** offered to
+      another child or to a guest
+- [ ] After a sign-out, no game is offered
+- [ ] At Débutant, « Annuler le coup » is greyed until you have played a move.
+      The first press shows **one sentence** saying the game will not earn
+      points, and nothing moves until « Annuler quand même »
+- [ ] It takes back your move and the computer's reply; pressed while the
+      computer is thinking, only your move — and the computer then answers
+      your NEXT move normally
+- [ ] In full screen it works the same
+- [ ] At Intermédiaire and Avancé there is no « Annuler le coup »
+- [ ] Win a game where you took a move back: `/progres/` lists it with
+      « coup annulé, sans points », and your points have **not** gone up
+- [ ] All four themes, light and dark: the offer, the sentence and the
+      « Coup annulé » line are plainly readable
+
 ### ⚠️ Teacher awards above 50
 
 - [ ] In `/admin/eleve/?id=…`, award **80 points** with a reason. It is

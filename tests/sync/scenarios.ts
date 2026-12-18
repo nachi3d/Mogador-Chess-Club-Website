@@ -172,6 +172,47 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
     check('the next account receives none of it', leaked === 0 && Object.keys(read().exercises).length === 0, `leaked=${leaked}`);
   },
 
+  /* v0.38 — a game where a move was taken back is history, never score: no
+     counter, no queue, no cloud row, signed in or not; the history keeps it. */
+  async 'takeback-unscored'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    write({ exercises: {}, games: {}, guest: { batch: '', games: {} }, owner: 'kid-a', announced: [], log: [] });
+    progress.recordGame('debutant', 'win', { takenBack: true });
+    check('signed in: no counter', JSON.stringify(read().games) === '{}', JSON.stringify(read().games));
+    check('signed in: no win for the ledger', (progress.winsByLevel()['debutant'] ?? 0) === 0);
+    check('signed in: nothing queued', queued().length === 0, `queued=${queued().length}`);
+    const log = progress.gameLog();
+    check('signed in: listed, marked', log.length === 1 && log[0]?.takenBack === true && log[0]?.outcome === 'win', JSON.stringify(log));
+    await progress.importFromCloud();
+    await (await syncLib()).flush();
+    check('no cloud row, after a merge and a flush', T('game_results').length === 0, `rows=${T('game_results').length}`);
+    check('the mark survives the merge', progress.takenBackGames().length === 1, JSON.stringify(progress.gameLog()));
+    progress.recordGame('debutant', 'win');
+    await (await syncLib()).flush();
+    check('an ordinary win still scores beside it', T('game_results').length === 1 && progress.winsByLevel()['debutant'] === 1, `rows=${T('game_results').length}`);
+
+    storage.removeItem('mcc:auth:v1');
+    write({ exercises: {}, games: {}, guest: { batch: '', games: {} }, owner: null, announced: [], log: [] });
+    progress.recordGame('avance', 'win', { takenBack: true });
+    check('guest: not in the guest batch the import uploads', JSON.stringify(read().guest?.games) === '{}', JSON.stringify(read().guest));
+    check('guest: no counter', JSON.stringify(read().games) === '{}');
+  },
+
+  /* v0.38 — sign-out takes every saved game off the device, confirmed or not. */
+  async 'signout-clears-game'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    const saved = JSON.stringify({ games: { 'o:kid-a': { id: 'g', owner: 'kid-a', colour: 'white', level: 'debutant', moves: ['e2e4'], takenBack: false } }, finished: [] });
+    write({ exercises: {}, games: {}, announced: [] });
+    storage.setItem('mcc:play:v1', saved);
+    check('cleared release: the saved game goes', (await progress.releaseDevice()) === 'cleared' && storage.getItem('mcc:play:v1') === null);
+    storage.setItem('mcc:play:v1', saved);
+    write({ exercises: { 'mat-du-couloir': SOLVED }, games: {}, announced: [] });
+    db.fail = true;
+    check('kept release: the saved game goes all the same', (await progress.releaseDevice()) === 'kept' && storage.getItem('mcc:play:v1') === null);
+  },
+
   /* v0.34.0 fix 3 — staff reads page past the row cap. */
   async paging() {
     const admin = await import('@lib/admin');

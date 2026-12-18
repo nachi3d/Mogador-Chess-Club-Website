@@ -33,6 +33,7 @@
  */
 import { hasAuthFlag } from '@lib/auth-flag';
 import { bindStore, queueExercise, queueGame } from '@lib/progress-sync';
+import { clearSavedGames } from '@lib/chess/saved-game';
 
 const STORAGE_KEY = 'mcc:progress:v1';
 
@@ -118,6 +119,12 @@ export interface GameLogEntry {
   readonly at: string | null;
   readonly level: string;
   readonly outcome: GameOutcome;
+  /**
+   * A move was taken back during this game (Débutant only). The row is history
+   * and nothing else: the game is in no counter, no queue and no guest batch,
+   * so it earns no points on this device or in the cloud. See `recordGame`.
+   */
+  readonly takenBack?: true;
 }
 
 /**
@@ -341,6 +348,7 @@ function normalizeLog(value: unknown): GameLogEntry[] {
       at: typeof raw['at'] === 'string' ? raw['at'] : null,
       level,
       outcome,
+      ...(raw['takenBack'] === true ? { takenBack: true as const } : {}),
     });
     if (out.length >= GAME_LOG_MAX) break;
   }
@@ -671,6 +679,15 @@ export function gameLog(): readonly GameLogEntry[] {
   return readProgress().log;
 }
 
+/**
+ * The games on this device where a move was taken back. A signed-in history is
+ * read from the cloud's rows, and these never become rows — so the page adds
+ * them from here, or a student who took a move back would find the game gone.
+ */
+export function takenBackGames(): readonly GameLogEntry[] {
+  return readProgress().log.filter((entry) => entry.takenBack === true);
+}
+
 /** The slugs solved at least once — what the index needs to draw its ticks. */
 export function solvedSlugs(): readonly string[] {
   return Object.entries(readProgress().exercises)
@@ -729,9 +746,25 @@ export function progressStates(): ReadonlyMap<string, ProgressState> {
  * against a union, for the same reason the read path tolerates unknown levels:
  * a record written by a build with a fourth preset must survive this one.
  */
-export function recordGame(level: string, outcome: GameOutcome): GameRecord {
+export function recordGame(
+  level: string,
+  outcome: GameOutcome,
+  options: { readonly takenBack?: boolean } = {},
+): GameRecord {
   const current = readProgress();
   const previous = current.games[level] ?? EMPTY_GAMES;
+  /**
+   * ⚠️ A GAME WHERE A MOVE WAS TAKEN BACK IS HISTORY, NEVER SCORE. It gets its
+   * row in the log, marked, and nothing else: not the counters (which are all
+   * the ledger reads), not the guest batch (which the import turns into cloud
+   * rows), not the queue (which IS a cloud row). Points cannot come from a
+   * game that exists nowhere a point is counted — here or on a prof's screen.
+   */
+  if (options.takenBack) {
+    const marked: GameLogEntry = { at: new Date().toISOString(), level, outcome, takenBack: true };
+    persist({ ...current, log: [marked, ...current.log].slice(0, GAME_LOG_MAX) });
+    return previous;
+  }
   const next: GameRecord = bump(previous, outcome);
   /**
    * ⚠️ NEWEST FIRST, AND TRIMMED HERE RATHER THAN ON READ. The page renders the
@@ -1033,6 +1066,10 @@ bindStore({ read: readProgress, write: persist, hold: holdStore, takeHeld, peekH
  * Returns what happened, so the caller can say so; it never throws.
  */
 export async function releaseDevice(): Promise<'cleared' | 'kept'> {
+  /* A game in progress never outlives the device being handed back — whether
+     or not the store itself can be cleared. Its moves are not work to upload:
+     an unfinished game scores nothing. */
+  clearSavedGames();
   try {
     const { flush, pendingFor } = await import('@lib/progress-sync');
     const report = await importFromCloud();
