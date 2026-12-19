@@ -360,3 +360,76 @@ All of it lives behind that one module. **Nothing else in the codebase may touch
 - `resetAttempts()` ("Recommencer") clears the counter and **never the solve**. Having solved something once is a fact about the reader; a retry button that silently takes back a tick would punish curiosity.
 
 The solved ticks on `/exercices/` are drawn by a plain `<script>`, **not an island** — ~1 KB of vanilla JS that reads the module and removes a `hidden` attribute. The one-board-island rule is about hydrated framework components, and this must stay on the right side of that line. The card reserves the marker's height (`.card-status`), so revealing it cannot reflow the grid.
+
+---
+
+## Progression — ranks, points, streaks, achievements (E3) — the rules in full
+
+**Read when:** touching `points.ts`, `scoreboard.ts`, `progress.ts`, a threshold, an achievement, a hint cost, or an index card.
+
+*Moved verbatim from CLAUDE.md in v0.38.0; the rule and a pointer stay there.*
+
+## Progression — ranks, points, streaks, achievements (E3)
+
+Everything is LOCAL: `localStorage`, guest-first, no account anywhere in it.
+Ranks are **Pion → Cavalier → Fou → Tour → Dame**.
+
+- ⚠️ **POINTS ARE DERIVED, NEVER BANKED** (Critical Feature 33). There is no
+  `points` number in `localStorage` and there must never be one. A stored balance
+  is a number a student types into a console in three clicks; a derived total is
+  exactly as good as the records behind it. Two things fall out for free: **no
+  farming, with no anti-farming code**, and a multi-board lesson awarding on its
+  last board.
+- ⚠️ **NO POLICY LIVES IN THE INLINE SCRIPT.** Every award value, threshold and
+  condition arrives as **data**, computed at build time by `scoreboard.ts` from
+  `points.ts`.
+- ⚠️ **NO DAILY OR CONSECUTIVE-DAY STREAK. EVER** (Critical Feature 34). The club
+  meets weekly; a daily streak would punish the normal rhythm of the people it is
+  for. The session streak (`sessionStorage`) is the honest version, and it is
+  **never presented as a loss**.
+- ⚠️ **A loss costs nothing** (Critical Feature 35). Losses and draws are recorded
+  and read by no scoring rule at all.
+- ⚠️ **Thresholds are absolute numbers against a MOVING ceiling** — since batch 6,
+  0 / 75 / 200 / 790 / 1380 against a measured **1575** (learning **1455**).
+  ⚠️ **RECOMPUTE AGAINST `ceilingOf()` WHENEVER CONTENT GROWS OR SHRINKS**, and say
+  what full marks totals — the numbers are meaningless without it.
+- ⚠️⚠️ **THE OLD "NEVER DEMOTE" RULE IS GONE, AND ITS REMEDY WAS THE PROBLEM.**
+  It said thresholds may only move in the direction that does not demote a
+  holder, "in practice raising them only alongside a `v2` progress key". But a
+  `v2` key **deletes every reader's records** to protect a badge — trading a
+  visible demotion for actual data loss. Raising demotes and that is now the
+  accepted cost (Seàn's call): a reader on 250 was Tour and is Fou, and **their
+  work is untouched**, because points are DERIVED (Critical Feature 33).
+  ⚠️ **Say so in the CHANGELOG when it happens** — a rank that moves without
+  explanation is the part a student notices.
+- ⚠️ **A HINT OPENED ON A BOARD ALREADY SOLVED COSTS NOTHING** (v0.34.0, Seàn's
+  call) — `recordHintUsed()` records nothing for a solved key. ⚠️ **"N
+  exercices résolus" and "Dix exercices résolus" count CATALOGUE EXERCISES**
+  (`computeLedger().solvedExercises`), never solved rows — rows include
+  tutorial steps, every lesson board and slugs since cut.
+- ⚠️ **When accounts land, the balance must be computed SERVER-SIDE.** No endpoint
+  may take a total, a rank or an achievement list as input. The client may send
+  *what it solved*; the server decides what that is worth. Nothing in `points.ts`
+  may become a wire format for a client-supplied total.
+  ⚠️⚠️ **AND THAT IS NOT ENOUGH FOR ANYTHING THAT BUYS AN OBJECT** — the solves
+  themselves are client-written. So points stay declarative and the shop spends
+  **jetons**, which come only from a prof (Critical Features 82–83).
+
+### ⚠️ A CARD THAT RENDERS HAS A DESTINATION
+
+`CardItem.href` is **required**. There is no unlinked card state on `/cours/`,
+`/pieges/` or `/exercices/`, and there is not going to be one. `/cours/` shipped
+one: a full card that did nothing when clicked. **That is worse than the card
+being absent** — an absent card tells a reader nothing is there; a present, inert
+one tells them the site is broken, and nothing is *missing* from the page for a
+test to notice.
+
+Two halves hold it: the type (`href: string`), and `index-cards.spec.ts`, which
+asserts every card's link **resolves 200** and that the index is non-empty first.
+
+**A course with no lessons FAILS THE BUILD**, naming the slug and both ways out.
+`draft: true` is how you park a course that is genuinely being written.
+
+**➡️ [`docs/reference/progression.md`](./docs/reference/progression.md)** — the
+thresholds and why those numbers, the achievement bookmark, the inline-script
+size decision, and why the `les-bases` record was removed rather than linked.
