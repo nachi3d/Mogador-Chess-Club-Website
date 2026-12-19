@@ -11,6 +11,17 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.38.0] — 2026-12-19
+
+**In short:** a game on `/jouer/` survives a reload, a closed tab or a locked
+phone, and is offered back to the same child only. At Débutant, « Annuler le
+coup » takes back a move; that game then earns no points and is marked so in
+the history. The engine's search can now be cancelled cleanly, which also
+fixes a game that could freeze after « Nouvelle partie » mid-thought. Every
+move list — `/jouer/`, the lesson and trap replayer, a solved exercise —
+now prints the page's language: `Cf3` on the French page, `Nf3` on the
+English one.
+
 ### Added — resume an interrupted game on `/jouer/`
 
 - A game in progress survives a reload, a closed tab or a locked phone. On
@@ -8492,7 +8503,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...HEAD
+[0.38.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...v0.37.0
 [0.36.2]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...v0.36.2
 [0.36.1]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.0...v0.36.1
