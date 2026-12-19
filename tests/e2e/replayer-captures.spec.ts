@@ -59,11 +59,11 @@ async function next(replayer: Locator, times = 1) {
   for (let i = 0; i < times; i += 1) await replayer.getByTestId('replay-next').click();
 }
 
-/** Légal from the start up to 5. Nxe5 — the first capture, ply 8. */
+/** Légal from the start up to 5. Nxe5 — the first capture, ply 8 — printed `Cxe5` on this French page. */
 async function toFirstCapture(replayer: Locator) {
   await replayer.getByTestId('replay-launch').click();
   await next(replayer, 8);
-  await expect(current(replayer)).toHaveText('Nxe5');
+  await expect(current(replayer)).toHaveText('Cxe5');
 }
 
 test.describe('replayer captures — they follow the cursor', () => {
@@ -85,7 +85,7 @@ test.describe('replayer captures — they follow the cursor', () => {
 
     // Forward: 5… Bxd1 takes the queen.
     await next(replayer);
-    await expect(current(replayer)).toHaveText('Bxd1');
+    await expect(current(replayer)).toHaveText('Fxd1');
     expect(await drawn(replayer, 'black')).toEqual(['queen white']);
     await expect(blackLead).toHaveText('+8');
     await expect(whiteLead).toHaveCount(0);
@@ -95,7 +95,7 @@ test.describe('replayer captures — they follow the cursor', () => {
 
     // Back: the queen is on the board again.
     await replayer.getByTestId('replay-prev').click();
-    await expect(current(replayer)).toHaveText('Nxe5');
+    await expect(current(replayer)).toHaveText('Cxe5');
     expect(await drawn(replayer, 'black')).toEqual([]);
     await expect(blackLead).toHaveCount(0);
     await expect(whiteLead).toHaveText('+1');
@@ -108,7 +108,7 @@ test.describe('replayer captures — they follow the cursor', () => {
 
     // Jump to the end.
     await replayer.getByTestId('replay-end').click();
-    await expect(current(replayer)).toHaveText('Nd5#');
+    await expect(current(replayer)).toHaveText('Cd5#');
     expect(await drawn(replayer, 'white')).toEqual(['pawn black', 'pawn black']);
     expect(await drawn(replayer, 'black')).toEqual(['queen white']);
     await expect(blackLead).toHaveText('+7');
@@ -126,15 +126,15 @@ test.describe('replayer captures — they follow the cursor', () => {
     await expect(blackLead).toHaveCount(0);
 
     // Jump from the move list, into the middle.
-    await replayer.locator('[data-testid="move-list"] button.mcc-move', { hasText: 'Bxd1' }).click();
-    await expect(current(replayer)).toHaveText('Bxd1');
+    await replayer.locator('[data-testid="move-list"] button.mcc-move', { hasText: 'Fxd1' }).click();
+    await expect(current(replayer)).toHaveText('Fxd1');
     expect(await drawn(replayer, 'white')).toEqual(['pawn black']);
     expect(await drawn(replayer, 'black')).toEqual(['queen white']);
     await expect(blackLead).toHaveText('+8');
 
     // And from the keyboard.
     await page.keyboard.press('End');
-    await expect(current(replayer)).toHaveText('Nd5#');
+    await expect(current(replayer)).toHaveText('Cd5#');
     await expect(blackLead).toHaveText('+7');
     await page.keyboard.press('Home');
     await expect(current(replayer)).toHaveCount(0);
@@ -192,11 +192,11 @@ test.describe('replayer captures — what a line shows', () => {
     const replayer = await open(page, SETUP_LESSON);
     await replayer.getByTestId('replay-launch').click();
     await next(replayer);
-    await expect(current(replayer)).toHaveText('Kxh8');
+    await expect(current(replayer)).toHaveText('Rxh8');
     expect(await drawn(replayer, 'black')).toEqual(['rook white']);
 
     await replayer.getByTestId('replay-end').click();
-    await expect(current(replayer)).toHaveText('Nxe7+');
+    await expect(current(replayer)).toHaveText('Cxe7+');
     expect(await drawn(replayer, 'white')).toEqual(['queen black']);
     expect(await drawn(replayer, 'black')).toEqual(['rook white']);
     /* Counting the line alone, White is "up" 4 (a queen for a rook) — while

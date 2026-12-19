@@ -96,7 +96,7 @@ test.describe('resume — a game survives a reload', () => {
     await openPlay(page);
     await startGame(page);
     await moveAndWait(page, 'e4', /d5/);
-    await moveAndWait(page, 'exd5', /Dxd5|Qxd5/);
+    await moveAndWait(page, 'exd5', /Dxd5/);
 
     const raw = await stored(page);
     expect(raw, 'the game was not saved').toContain('"moves":["e2e4","d7d5","e4d5","d8d5"]');
@@ -112,7 +112,7 @@ test.describe('resume — a game survives a reload', () => {
     await page.getByTestId('play-resume-continue').click();
     await expect(page.getByTestId('play')).toHaveAttribute('data-phase', 'playing', { timeout: 30_000 });
     await expect(page.getByTestId('play-move-list')).toContainText(/e4\s*d5/);
-    await expect(page.getByTestId('play-move-list')).toContainText(/exd5\s*(Dxd5|Qxd5)/);
+    await expect(page.getByTestId('play-move-list')).toContainText(/exd5\s*Dxd5/);
     await expect(page.getByTestId('play')).toHaveAttribute('data-turn', 'white');
     await expect(page.getByTestId('captured-white-text')).toHaveText('Les blancs ont pris : pion.');
     await expect(page.getByTestId('captured-black-text')).toHaveText('Les noirs ont pris : pion.');

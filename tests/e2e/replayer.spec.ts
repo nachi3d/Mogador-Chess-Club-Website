@@ -14,21 +14,25 @@ import { settleReveals } from './helpers/reveal';
 const TRAP_FR = '/pieges/legal/';
 const TRAP_EN = '/en/pieges/legal/';
 
-/** Légal's mate, as stored in src/content/traps/legal.json. */
+/**
+ * Légal's mate as the FRENCH page prints it: the PGN in
+ * src/content/traps/legal.json stays standard (Nf3, Bc4, Ke7), and the move
+ * list renders French piece letters — C cavalier, F fou, D dame, R roi, T tour.
+ */
 const MOVES = [
   'e4',
   'e5',
-  'Nf3',
+  'Cf3',
   'd6',
-  'Bc4',
-  'Bg4',
-  'Nc3',
+  'Fc4',
+  'Fg4',
+  'Cc3',
   'g6',
-  'Nxe5',
-  'Bxd1',
-  'Bxf7+',
-  'Ke7',
-  'Nd5#',
+  'Cxe5',
+  'Fxd1',
+  'Fxf7+',
+  'Re7',
+  'Cd5#',
 ];
 
 async function openReplayer(page: Page, path: string) {
@@ -83,6 +87,8 @@ test.describe('replayer — rendering', () => {
     await expect(list.locator('button')).toHaveCount(MOVES.length);
     await expect(list.locator('button').first()).toHaveText(MOVES[0]!);
     await expect(list.locator('button').last()).toHaveText(MOVES.at(-1)!);
+    // What a screen reader says is the printed text, French letters included.
+    await expect(list.locator('button').nth(2)).toHaveAccessibleName('Cf3');
   });
 
   /**
@@ -155,12 +161,12 @@ test.describe('replayer — navigation', () => {
   test('clicking a move jumps straight to it', async ({ page }) => {
     await openReplayer(page, TRAP_FR);
 
-    await page.locator('[data-testid="move-list"] button', { hasText: 'Bxd1' }).click();
-    expect(await currentMove(page)).toBe('Bxd1');
+    await page.locator('[data-testid="move-list"] button', { hasText: 'Fxd1' }).click();
+    expect(await currentMove(page)).toBe('Fxd1');
 
     // And back up the list again — jumping must work in both directions.
-    await page.locator('[data-testid="move-list"] button', { hasText: 'Bc4' }).click();
-    expect(await currentMove(page)).toBe('Bc4');
+    await page.locator('[data-testid="move-list"] button', { hasText: 'Fc4' }).click();
+    expect(await currentMove(page)).toBe('Fc4');
   });
 
   test('the arrow keys step through the game', async ({ page }) => {
@@ -171,14 +177,14 @@ test.describe('replayer — navigation', () => {
 
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    expect(await currentMove(page)).toBe('Nf3');
+    expect(await currentMove(page)).toBe('Cf3');
 
     await page.keyboard.press('ArrowLeft');
     expect(await currentMove(page)).toBe('e5');
 
     // End / Home jump to the extremes.
     await page.keyboard.press('End');
-    expect(await currentMove(page)).toBe('Nd5#');
+    expect(await currentMove(page)).toBe('Cd5#');
 
     await page.keyboard.press('Home');
     expect(await currentMove(page)).toBeNull();
@@ -228,7 +234,7 @@ test.describe('replayer — content', () => {
     await openReplayer(page, TRAP_FR);
     await page.getByTestId('replay-end').click();
 
-    expect(await currentMove(page)).toBe('Nd5#');
+    expect(await currentMove(page)).toBe('Cd5#');
     await expect(page.getByTestId('checkmate-flag')).toBeVisible();
     await expect(page.getByTestId('checkmate-flag')).toHaveText('Échec et mat');
     // Chessground marks the mated king's square.
@@ -240,7 +246,7 @@ test.describe('replayer — content', () => {
 
     // Ply 8 (Nxe5) carries the "fake sacrifice" note — 9 steps from the start.
     for (let i = 0; i < 9; i++) await page.getByTestId('replay-next').click();
-    expect(await currentMove(page)).toBe('Nxe5');
+    expect(await currentMove(page)).toBe('Cxe5');
     await expect(page.getByTestId('commentary-text')).toContainText('offre la dame');
 
     // Ply 9 (Bxd1) explains why taking loses, and names the correct move.
@@ -252,8 +258,12 @@ test.describe('replayer — content', () => {
     await openReplayer(page, TRAP_EN);
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    // SAN is language-neutral by the PGN rule — identical in both locales.
-    await expect(page.locator('[data-testid="move-list"] button').first()).toHaveText('e4');
+    // The stored PGN is language-neutral; the English page prints it as is —
+    // standard piece letters, where the French page prints C, F, D, R, T.
+    const buttons = page.locator('[data-testid="move-list"] button');
+    await expect(buttons.first()).toHaveText('e4');
+    await expect(buttons.nth(2)).toHaveText('Nf3');
+    await expect(buttons.last()).toHaveText('Nd5#');
 
     await page.getByTestId('replay-end').click();
     await expect(page.getByTestId('checkmate-flag')).toHaveText('Checkmate');

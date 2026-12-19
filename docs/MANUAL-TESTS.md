@@ -669,6 +669,10 @@ iPhone proves Safari has none and lays the focus mode out properly.
       « coup annulé, sans points », and your points have **not** gone up
 - [ ] All four themes, light and dark: the offer, the sentence and the
       « Coup annulé » line are plainly readable
+- [ ] The move list on `/jouer/` reads **Cf3, Fc4, Dh5, Re7, Te1** on the French
+      page and Nf3, Bc4, Qh5, Ke7, Re1 on the English one; so does a trap's
+      list in the replayer and a solved exercise's line. With VoiceOver or
+      TalkBack, the list is read with the same letters it shows
 
 ### ⚠️ Teacher awards above 50
 
