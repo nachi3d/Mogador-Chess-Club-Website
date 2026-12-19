@@ -239,6 +239,31 @@ const fr = {
   'score.rank.fou': 'Fou',
   'score.rank.tour': 'Tour',
   'score.rank.dame': 'Dame',
+  /* ══ v0.39 — six grades above the pieces. A learner reads "Capitaine, Fou":
+     the grade, then the piece walked inside it. The pattern is a whole phrase
+     (grade, piece) so a language that wants the other order can have it. */
+  'score.grade.fantassin': 'Fantassin',
+  'score.grade.ecuyer': 'Écuyer',
+  'score.grade.capitaine': 'Capitaine',
+  'score.grade.commandant': 'Commandant',
+  'score.grade.stratege': 'Stratège',
+  'score.grade.general': 'Général',
+  'score.step': '%s, %s',
+  /* The three plain lines under the rank. Learning is everything done on the
+     site; attendance is the register a prof keeps. */
+  'score.line.learning': 'Apprentissage',
+  'score.line.games': 'Parties gagnées',
+  'score.line.attendance': 'Présence au club',
+  'score.line.attendanceNote': '25 points par séance où l’on est marqué présent.',
+  /* The promotion notice. ⚠️ No pronoun for the reader (CF54): a parent may
+     be the one reading it. */
+  'grade.title': 'Nouveau grade',
+  'grade.body': '{name} passe au grade de {grade}.',
+  'grade.body.guest': 'Nouveau grade atteint : {grade}.',
+  'grade.read': 'Compris',
+  'grade.read.aria': 'Compris — ne plus annoncer ce grade',
+  'grade.saving': 'Un instant…',
+  'grade.failed': 'Pas enregistré. Réessayez dans un instant.',
 
   'score.title': 'Rang',
   'score.points': 'points',
@@ -1466,6 +1491,24 @@ const en: Record<keyof typeof fr, string> = {
   'score.rank.fou': 'Bishop',
   'score.rank.tour': 'Rook',
   'score.rank.dame': 'Queen',
+  'score.grade.fantassin': 'Footsoldier',
+  'score.grade.ecuyer': 'Squire',
+  'score.grade.capitaine': 'Captain',
+  'score.grade.commandant': 'Commander',
+  'score.grade.stratege': 'Strategist',
+  'score.grade.general': 'General',
+  'score.step': '%s, %s',
+  'score.line.learning': 'Learning',
+  'score.line.games': 'Games won',
+  'score.line.attendance': 'Club attendance',
+  'score.line.attendanceNote': '25 points for each session marked present.',
+  'grade.title': 'New grade',
+  'grade.body': '{name} has reached the grade of {grade}.',
+  'grade.body.guest': 'New grade reached: {grade}.',
+  'grade.read': 'Got it',
+  'grade.read.aria': 'Got it — stop announcing this grade',
+  'grade.saving': 'One moment…',
+  'grade.failed': 'Not saved. Try again in a moment.',
 
   'score.title': 'Rank',
   'score.points': 'points',

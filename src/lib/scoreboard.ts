@@ -24,13 +24,14 @@ import { getCollection } from 'astro:content';
 import { Chess } from 'chess.js';
 import type { Achievement, Level, PointSource } from '@lib/points';
 import {
+  AWARD_ATTENDANCE,
   AWARD_EXERCISE,
   AWARD_LESSON,
   AWARD_MATE_BONUS,
   AWARD_TUTORIAL_STEP,
   AWARD_WIN,
   COUNTED_WINS_PER_LEVEL,
-  RANKS,
+  LADDER,
   STREAK_ACHIEVEMENT,
   TEN_EXERCISES,
   withHint,
@@ -61,7 +62,10 @@ export interface ScoreCatalogue {
   /** Points per win, and how many wins per level are counted. */
   readonly wins: Readonly<Record<Level, number>>;
   readonly winCap: number;
-  readonly ranks: readonly { readonly id: string; readonly min: number }[];
+  /** The thirty steps — piece `id`, grade `g`, threshold `min` (v0.39). */
+  readonly ranks: readonly { readonly id: string; readonly g: string; readonly min: number }[];
+  /** Points per session marked present. */
+  readonly attendance: number;
   readonly achievements: readonly Achievement[];
 }
 
@@ -196,7 +200,8 @@ export async function scoreCatalogue(locale: 'fr' | 'en'): Promise<ScoreCatalogu
     entries,
     wins: AWARD_WIN,
     winCap: COUNTED_WINS_PER_LEVEL,
-    ranks: RANKS.map((rank) => ({ id: rank.id, min: rank.min })),
+    ranks: LADDER.map((step) => ({ id: step.id, g: step.grade, min: step.min })),
+    attendance: AWARD_ATTENDANCE,
     achievements: buildAchievements(entries, lessonCourse),
   };
 }
@@ -251,7 +256,8 @@ function buildAchievements(
 /**
  * The ceiling — every point the site can currently award.
  *
- * Used by `/progres/` to say "x of y", and by nothing else. It exists so the
+ * Used by `/progres/` to say "x of y", and by nothing else. ⚠️ SINCE v0.39 IT
+ * MOVES NO THRESHOLD — the ladder is fixed (see `LADDER` in points.ts). It exists so the
  * page never has to hardcode a total that content growth would falsify.
  */
 export function ceilingOf(catalogue: ScoreCatalogue): number {

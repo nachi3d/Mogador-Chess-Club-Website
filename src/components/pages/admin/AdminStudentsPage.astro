@@ -27,21 +27,18 @@
  */
 import AdminShell from '@components/admin/AdminShell.astro';
 import { scoreCatalogue } from '@lib/scoreboard';
-import { RANKS } from '@lib/points';
+import { useTranslations } from '@i18n/ui';
+import { stepLabels } from '@lib/step-labels';
 
 /* FR: the admin surfaces are single-locale, so there is one catalogue. */
 const catalogue = await scoreCatalogue('fr');
 
 /* The rank LABELS are French here for the same reason every other string on
    this page is. The ids come from `points.ts`, so the ladder cannot drift. */
-const rankLabels: Record<string, string> = {
-  pion: 'Pion',
-  cavalier: 'Cavalier',
-  fou: 'Fou',
-  tour: 'Tour',
-  dame: 'Dame',
-};
-const ranks = RANKS.map((r) => ({ id: r.id, min: r.min }));
+/* v0.39 — "Capitaine, Fou", keyed `<grade>:<piece>`. French, like every
+   other string here; the ladder itself comes from the catalogue. */
+const rankLabels = stepLabels(useTranslations('fr'));
+const ranks = catalogue.ranks;
 
 const COLUMNS = [
   { id: 'name', label: 'Élève', numeric: false },
@@ -67,6 +64,7 @@ const COLUMNS = [
       wins: catalogue.wins,
       winCap: catalogue.winCap,
       ranks,
+      attendance: catalogue.attendance,
     })}
   />
   <script type="application/json" data-rank-labels set:html={JSON.stringify(rankLabels)} />
@@ -109,7 +107,8 @@ const COLUMNS = [
 </AdminShell>
 
 <script>
-  import { listChildren, listGames, listProgress } from '@lib/admin';
+  import { listChildren, listGames, listPresence, listProgress } from '@lib/admin';
+  import { stepLabel } from '@lib/step-labels';
   import { computeLedger, type LedgerCatalogue } from '@lib/ledger';
   import { kindOf } from '@lib/progress-sync';
 
@@ -217,11 +216,19 @@ const COLUMNS = [
 
     /* ⚠️ NO AWARDS HERE SINCE 0016: a prof's award is a JETON, not a point,
        and the points column is the rank. Jetons live on /admin/jetons/. */
-    const [children, progress, games] = await Promise.all([
+    const [children, progress, games, presence] = await Promise.all([
       listChildren(),
       listProgress(),
       listGames(),
+      listPresence(),
     ]);
+    /* v0.39 — sessions marked present, per child: the attendance line. */
+    const present = new Map<string, Set<string>>();
+    for (const row of presence) {
+      let set = present.get(row.childId);
+      if (!set) present.set(row.childId, (set = new Set()));
+      set.add(row.sessionId);
+    }
 
     if (children.length === 0) {
       if (body) body.innerHTML = '';
@@ -266,6 +273,7 @@ const COLUMNS = [
       const ledger = computeLedger(catalogue, {
         exercises: value?.exercises ?? {},
         games: value?.games ?? {},
+        attendance: present.get(child.id)?.size ?? 0,
       });
       return {
         id: child.id,
@@ -275,7 +283,7 @@ const COLUMNS = [
         lessons: value?.lessons.size ?? 0,
         points: ledger.points,
         rankId: ledger.rank,
-        rank: rankLabels[ledger.rank] ?? ledger.rank,
+        rank: stepLabel(rankLabels, ledger.grade, ledger.rank),
         last: value?.last ?? null,
       };
     });

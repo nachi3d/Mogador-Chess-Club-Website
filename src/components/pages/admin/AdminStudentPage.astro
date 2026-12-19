@@ -30,18 +30,14 @@
  */
 import AdminShell from '@components/admin/AdminShell.astro';
 import { scoreCatalogue } from '@lib/scoreboard';
-import { RANKS } from '@lib/points';
+import { useTranslations } from '@i18n/ui';
+import { stepLabels } from '@lib/step-labels';
 
 
 const catalogue = await scoreCatalogue('fr');
-const ranks = RANKS.map((r) => ({ id: r.id, min: r.min }));
-const rankLabels: Record<string, string> = {
-  pion: 'Pion',
-  cavalier: 'Cavalier',
-  fou: 'Fou',
-  tour: 'Tour',
-  dame: 'Dame',
-};
+const ranks = catalogue.ranks;
+/* v0.39 — "Capitaine, Fou", keyed `<grade>:<piece>`. */
+const rankLabels = stepLabels(useTranslations('fr'));
 ---
 
 <AdminShell title="Élève" current="eleves">
@@ -53,6 +49,7 @@ const rankLabels: Record<string, string> = {
       wins: catalogue.wins,
       winCap: catalogue.winCap,
       ranks,
+      attendance: catalogue.attendance,
     })}
   />
   <script type="application/json" data-rank-labels set:html={JSON.stringify(rankLabels)} />
@@ -142,11 +139,13 @@ const rankLabels: Record<string, string> = {
     listAwards,
     listChildren,
     listGames,
+    listPresence,
     listProgress,
     listSessions,
     validateAward,
   } from '@lib/admin';
-  import { computeLedger, type LedgerCatalogue } from '@lib/ledger';
+  import { computeLedger, pointLines, type LedgerCatalogue } from '@lib/ledger';
+  import { stepLabel } from '@lib/step-labels';
   import { kindOf } from '@lib/progress-sync';
   import { getUser } from '@lib/supabase';
 
@@ -238,11 +237,13 @@ const rankLabels: Record<string, string> = {
     const rankLabels = json<Record<string, string>>('[data-rank-labels]', {});
 
     /* ⚠️ NO AWARDS IN THE POINTS SINCE 0016 — they are jetons, read below. */
-    const [progress, games, jetons] = await Promise.all([
+    const [progress, games, jetons, presence] = await Promise.all([
       listProgress(),
       listGames(),
       listJetonBalances(),
+      listPresence(),
     ]);
+    const sessions = new Set(presence.filter((p) => p.childId === childId).map((p) => p.sessionId));
 
     const mine = progress.filter((p) => p.childId === childId);
     const exercises: Record<string, { solved: boolean; hintUsed: boolean }> = {};
@@ -261,24 +262,24 @@ const rankLabels: Record<string, string> = {
       if (game.outcome === 'win') bucket.wins += 1;
     }
 
-    const ledger = computeLedger(catalogue, { exercises, games: wins });
+    const ledger = computeLedger(catalogue, { exercises, games: wins, attendance: sessions.size });
 
     set('points', ledger.points);
-    set('rank', rankLabels[ledger.rank] ?? ledger.rank);
+    set('rank', stepLabel(rankLabels, ledger.grade, ledger.rank));
     /* ⚠️ CATALOGUE EXERCISES ONLY — not solved rows. See `solvedExercises`. */
     set('solved', ledger.solvedExercises);
     set('lessons', lessons.size);
     set('jetons', jetons ? String(jetons.get(childId)?.balance ?? 0) : '—');
 
+    /* v0.39 — the same three lines the student and the parent read. */
     const labels: Record<string, string> = {
-      basics: 'Les bases',
-      lessons: 'Leçons',
-      exercises: 'Exercices',
+      learning: 'Apprentissage',
       games: 'Parties gagnées',
+      attendance: 'Présence au club',
     };
     const sources = document.querySelector('[data-sources]');
     if (sources) {
-      sources.innerHTML = Object.entries(ledger.sources)
+      sources.innerHTML = Object.entries(pointLines(ledger.sources))
         .map(
           ([key, value]) => `
           <li class="mark-row">

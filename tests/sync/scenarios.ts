@@ -436,6 +436,141 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
     check('Badr: the counters switched with the list', read().owner === 'badr' && sorted(read().games) === tally(badr), sorted(read().games));
   },
 
+  /* ══ v0.39 — attendance points and the grade ladder ══════════════════════
+     Every scenario below was watched to fail against a broken copy of the code
+     it guards (see the CHANGELOG's v0.39 checks). */
+
+  /* The thirty thresholds are the decided table, and the ledger walks them. */
+  async ladder() {
+    const { LADDER, RANKS, stepAt, AWARD_ATTENDANCE } = await import('@lib/points');
+    const { computeLedger, pointLines } = await import('@lib/ledger');
+    const table = [
+      [0, 75, 200, 790, 1380],
+      [1600, 1880, 2160, 2440, 2720],
+      [3000, 3280, 3560, 3840, 4120],
+      [4400, 4680, 4960, 5240, 5520],
+      [5800, 6080, 6360, 6640, 6920],
+      [7200, 7480, 7760, 8040, 8320],
+    ].flat();
+    check('thirty steps, exactly the decided table', JSON.stringify(LADDER.map((x) => x.min)) === JSON.stringify(table), JSON.stringify(LADDER.map((x) => x.min)));
+    check('Fantassin is today\'s ladder, unchanged', JSON.stringify(RANKS.map((r) => [r.grade, r.id, r.min])) === JSON.stringify([['fantassin', 'pion', 0], ['fantassin', 'cavalier', 75], ['fantassin', 'fou', 200], ['fantassin', 'tour', 790], ['fantassin', 'dame', 1380]]));
+    check('grades in order, five pieces each', LADDER.map((x) => x.grade).join(',') === ['fantassin', 'ecuyer', 'capitaine', 'commandant', 'stratege', 'general'].flatMap((g) => Array(5).fill(g)).join(',') && LADDER.every((x, i) => x.id === ['pion', 'cavalier', 'fou', 'tour', 'dame'][i % 5]));
+    check('everything on today\'s site (1575) is still Fantassin, Dame', stepAt(1575).step.grade === 'fantassin' && stepAt(1575).step.id === 'dame');
+    check('Écuyer, Pion at 1600; Général, Dame at 8320 and beyond', stepAt(1600).step.grade === 'ecuyer' && stepAt(1599).step.grade === 'fantassin' && stepAt(99999).step.id === 'dame' && stepAt(99999).next === null);
+    check('25 points a session', AWARD_ATTENDANCE === 25);
+
+    const catalogue = { entries: [{ k: ['x'], p: 40, h: 24, s: 'exercises' as const }], wins: { debutant: 5 }, winCap: 2, ranks: LADDER.map((x) => ({ id: x.id, g: x.grade, min: x.min })), attendance: AWARD_ATTENDANCE };
+    const l = computeLedger(catalogue, { exercises: { x: { solved: true } }, games: { debutant: { wins: 3 } }, attendance: 64 });
+    check('the ledger adds attendance to the one total', l.points === 40 + 10 + 64 * 25 && l.sources.attendance === 1600, JSON.stringify(l.sources));
+    check('and answers grade and piece', l.grade === 'ecuyer' && l.rank === 'pion' && l.next === 'cavalier' && l.nextGrade === 'ecuyer' && l.remaining === 1880 - l.points, JSON.stringify(l));
+    check('three plain lines', JSON.stringify(pointLines(l.sources)) === JSON.stringify({ learning: 40, games: 10, attendance: 1600 }));
+    const none = computeLedger(catalogue, { exercises: {}, games: {} });
+    check('no attendance given is none, never NaN', none.points === 0 && none.sources.attendance === 0 && none.grade === 'fantassin');
+    const junk = computeLedger(catalogue, { exercises: {}, games: {}, attendance: -3 });
+    check('a negative count is none', junk.sources.attendance === 0);
+  },
+
+  /* "Promus cette semaine": the same ledger, now against before Monday. */
+  async promotions() {
+    const { LADDER, AWARD_ATTENDANCE } = await import('@lib/points');
+    const { promotionsSince } = await import('@lib/promotions');
+    const catalogue = { entries: [{ k: ['x'], p: 80, h: 48, s: 'exercises' as const }], wins: {}, winCap: 2, ranks: LADDER.map((x) => ({ id: x.id, g: x.grade, min: x.min })), attendance: AWARD_ATTENDANCE };
+    const since = Date.parse('2026-12-14T00:00:00Z');
+    const old = '2026-12-01T10:00:00Z';
+    const fresh = '2026-12-16T10:00:00Z';
+    const sessions = (child: string, n: number, at: string | null, from = 0) => Array.from({ length: n }, (_, i) => ({ childId: child, sessionId: `s${from + i}`, at }));
+    const result = promotionsSince(catalogue, ['aya', 'badr', 'chama', 'dina'], {
+      exercises: [{ childId: 'badr', slug: 'x', solved: true, hintUsed: false, solvedAt: fresh }],
+      games: [],
+      presence: [
+        ...sessions('aya', 63, old), ...sessions('aya', 1, fresh, 63), // 1575 → 1600: a new grade
+        ...sessions('badr', 2, old), // 50 → 130 by an exercise this week: Fantassin, Cavalier
+        ...sessions('chama', 5, null), // undated: old, never "this week"
+        ...sessions('dina', 1, old), ...sessions('dina', 1, fresh, 1), // 25 → 50: no step
+      ],
+    }, since);
+    const by = Object.fromEntries(result.map((r) => [r.childId, r]));
+    check('a session marked this week can be a new grade', by['aya']?.to.grade === 'ecuyer' && by['aya']?.newGrade === true, JSON.stringify(by['aya']));
+    check('a piece inside a grade is a promotion too, not a new grade', by['badr']?.to.rank === 'cavalier' && by['badr']?.newGrade === false, JSON.stringify(by['badr']));
+    check('undated rows are history, never this week', !by['chama']);
+    check('points without a step are not a promotion', !by['dina']);
+  },
+
+  /* Two devices: each mirrors the register; neither counts a session twice. */
+  async 'attendance-two-devices'() {
+    const progress = await progressLib();
+    const { attendance } = progress;
+    T('child_profiles').push(child('kid-a'));
+    T('attendance').push(
+      { session_id: 's1', child_id: 'kid-a', status: 'present' },
+      { session_id: 's2', child_id: 'kid-a', status: 'present' },
+      { session_id: 's3', child_id: 'kid-a', status: 'excuse' },
+      { session_id: 's4', child_id: 'kid-a', status: 'absent' },
+    );
+    const register = JSON.stringify(T('attendance'));
+    await progress.importFromCloud();
+    check('device A: the two PRESENT sessions, not excusé, not absent', attendance().length === 2, JSON.stringify(attendance()));
+    await progress.importFromCloud();
+    check('device A again: still two', attendance().length === 2);
+    /* Device B: the same child, a fresh browser. */
+    memory.clear();
+    storage.setItem('mcc:auth:v1', '1');
+    await progress.importFromCloud();
+    check('device B: the same two, from the same rows', attendance().length === 2 && read().owner === 'kid-a', JSON.stringify(attendance()));
+    T('attendance').push({ session_id: 's5', child_id: 'kid-a', status: 'present' });
+    check('a session marked later arrives on refresh', (await progress.refreshAwards()) === true && attendance().length === 3);
+    check('nothing on either device wrote to the register', JSON.stringify(T('attendance').slice(0, 4)) === register && T('attendance').length === 5);
+  },
+
+  /* A sibling never sees, or is credited with, the other's register. */
+  async 'attendance-sibling'() {
+    const progress = await progressLib();
+    const { attendance } = progress;
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    T('attendance').push(
+      { session_id: 's1', child_id: 'aya', status: 'present' },
+      { session_id: 's2', child_id: 'aya', status: 'present' },
+      { session_id: 's3', child_id: 'aya', status: 'present' },
+    );
+    storage.setItem('mcc:child:v1', JSON.stringify({ chosen: { 'acct-1': { id: 'aya', name: 'aya', isSelf: false } } }));
+    await progress.importFromCloud();
+    check('Aya: her three sessions', attendance().length === 3 && read().owner === 'aya');
+    (await childLib()).chooseChild('acct-1', { id: 'badr', name: 'badr', isSelf: false });
+    await progress.importFromCloud();
+    check("Badr: none of Aya's sessions", read().owner === 'badr' && attendance().length === 0, JSON.stringify(attendance()));
+    check('and the refresh for Badr adds none either', (await progress.refreshAwards()) === false && attendance().length === 0);
+    (await childLib()).chooseChild('acct-1', { id: 'aya', name: 'aya', isSelf: false });
+    await progress.importFromCloud();
+    check('Aya again: her three', read().owner === 'aya' && attendance().length === 3);
+  },
+
+  /* Sign-out: the register mirror never outlives the account on the device. */
+  async 'attendance-signout'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    T('attendance').push({ session_id: 's1', child_id: 'kid-a', status: 'present' });
+    await progress.importFromCloud();
+    check('setup: one session mirrored', progress.attendance().length === 1);
+    check('a confirmed sign-out leaves none', (await progress.releaseDevice()) === 'cleared' && progress.attendance().length === 0);
+    await progress.importFromCloud();
+    check('setup again: one session mirrored', progress.attendance().length === 1);
+    db.fail = true;
+    const r = await progress.releaseDevice();
+    check('an unconfirmed sign-out keeps the work but drops the register', r === 'kept' && read().owner === 'kid-a' && progress.attendance().length === 0, `result=${r} attendance=${progress.attendance().length}`);
+  },
+
+  /* A failed register read keeps the line a learner was shown. */
+  async 'attendance-failed-read'() {
+    const progress = await progressLib();
+    T('child_profiles').push(child('kid-a'));
+    T('attendance').push({ session_id: 's1', child_id: 'kid-a', status: 'present' });
+    await progress.importFromCloud();
+    db.failTables = ['attendance'];
+    await progress.importFromCloud();
+    check('the merge keeps the mirror when the register read fails', progress.attendance().length === 1);
+    check('and so does the refresh', (await progress.refreshAwards()) === false && progress.attendance().length === 1);
+  },
+
   /* A failed award read must not wipe the jetons a student was shown. */
   async 'awards-failed-read'() {
     const progress = await progressLib();

@@ -172,6 +172,24 @@ export interface AwardRecord {
   readonly awardedAt: string | null;
 }
 
+/**
+ * One session the learner was marked PRESENT at (v0.39).
+ *
+ * ⚠️ MIRRORED FROM `attendance`, LIKE `AwardRecord` — and for the same three
+ * reasons: it is rows, never a total; nothing on this device creates one (a
+ * prof marks the register, and the database has no write policy for a
+ * family); and a guest has none, which is not a degraded state.
+ *
+ * ⚠️ IT IS DROPPED AT SIGN-OUT, whether or not the store is kept. It is not
+ * work to upload — the register is the server's — so dropping it loses
+ * nothing, and it must never be what a guest's screen counts next.
+ */
+export interface AttendanceRecord {
+  readonly sessionId: string;
+  /** When the session took place (ISO 8601), or null if the read had none. */
+  readonly at: string | null;
+}
+
 export interface Progress {
   readonly exercises: Readonly<Record<string, ExerciseProgress>>;
   /**
@@ -193,6 +211,8 @@ export interface Progress {
   readonly announced: readonly string[];
   /** Teacher awards, mirrored from the cloud. Rows, never a total. */
   readonly awards: readonly AwardRecord[];
+  /** Sessions marked present, mirrored from the cloud. Rows, never a total. */
+  readonly attendance: readonly AttendanceRecord[];
   /**
    * Finished games, newest first, bounded to `GAME_LOG_MAX`.
    *
@@ -259,6 +279,7 @@ const EMPTY_PROGRESS: Progress = {
   games: {},
   announced: [],
   awards: [],
+  attendance: [],
   log: [],
   owner: null,
   guest: { batch: '', games: {} },
@@ -377,6 +398,22 @@ function normalizeAwards(value: unknown): AwardRecord[] {
   return out;
 }
 
+/** One row per session: a duplicated id is the same session, counted once. */
+function normalizeAttendance(value: unknown): AttendanceRecord[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: AttendanceRecord[] = [];
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const raw = entry as Record<string, unknown>;
+    const id = typeof raw['sessionId'] === 'string' ? raw['sessionId'] : '';
+    if (id === '' || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ sessionId: id, at: typeof raw['at'] === 'string' ? raw['at'] : null });
+  }
+  return out;
+}
+
 function normalizeGames(value: unknown): Record<string, GameRecord> {
   if (typeof value !== 'object' || value === null) return {};
   const out: Record<string, GameRecord> = {};
@@ -462,6 +499,7 @@ function normalizeProgress(parsed: unknown): Progress {
       games,
       announced,
       awards: normalizeAwards(record['awards']),
+      attendance: normalizeAttendance(record['attendance']),
       log: normalizeLog(record['log']),
       /* ⚠️ ABSENT STAYS ABSENT. `undefined` is "written before the tag" and the
          sync layer reads it differently from `null` ("a guest's"). */
@@ -594,6 +632,23 @@ export function mirrorAwards(awards: readonly AwardRecord[]): readonly AwardReco
 }
 
 /** What a prof has awarded, newest first. Empty for a guest, always. */
+/**
+ * Replace the mirrored attendance with what the cloud says — the sync layer's
+ * job, like `mirrorAwards()`. Replaced, never merged: the register's author
+ * is a prof, so its list IS the list.
+ */
+export function mirrorAttendance(rows: readonly AttendanceRecord[]): readonly AttendanceRecord[] {
+  const current = readProgress();
+  const next = normalizeAttendance(rows);
+  persist({ ...current, attendance: next });
+  return next;
+}
+
+/** Sessions this device knows the learner was present at. */
+export function attendance(): readonly AttendanceRecord[] {
+  return readProgress().attendance;
+}
+
 export function awards(): readonly AwardRecord[] {
   return [...readProgress().awards].sort((a, b) => (b.awardedAt ?? '').localeCompare(a.awardedAt ?? ''));
 }
@@ -1070,6 +1125,8 @@ export async function releaseDevice(): Promise<'cleared' | 'kept'> {
      or not the store itself can be cleared. Its moves are not work to upload:
      an unfinished game scores nothing. */
   clearSavedGames();
+  /* The register is the server's: nothing to upload, and never a guest's. */
+  dropAttendance();
   try {
     const { flush, pendingFor } = await import('@lib/progress-sync');
     const report = await importFromCloud();
@@ -1093,6 +1150,11 @@ export async function releaseDevice(): Promise<'cleared' | 'kept'> {
  * not know which child's. It is tagged with the ACCOUNT, and so are its queued
  * entries, so it is held rather than merged and nothing drains to a stranger.
  */
+function dropAttendance(): void {
+  const current = readProgress();
+  if (current.attendance.length > 0) persist({ ...current, attendance: [] });
+}
+
 async function keepTagged(): Promise<'kept'> {
   try {
     if (readProgress().owner) return 'kept';

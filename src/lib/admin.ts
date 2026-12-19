@@ -98,6 +98,20 @@ export interface AdminGameRow {
   readonly childId: string;
   readonly level: string;
   readonly outcome: string;
+  /** When it was played (ISO 8601), or null — for "promus cette semaine". */
+  readonly at: string | null;
+}
+
+/**
+ * One session a child was marked PRESENT at (v0.39) — what the attendance line
+ * of the ledger counts. `at` is when the mark was MADE (`marked_at`): a
+ * point appears the moment a prof marks it, so that is when a promotion it
+ * causes happened.
+ */
+export interface AdminPresenceRow {
+  readonly childId: string;
+  readonly sessionId: string;
+  readonly at: string | null;
 }
 
 /** Is the signed-in account staff? A UX question, never an authorisation. */
@@ -365,7 +379,7 @@ export async function listGames(): Promise<AdminGameRow[]> {
   const { data } = await selectAll<Record<string, unknown>>((from, to) =>
     supabase
       .from('game_results')
-      .select('child_id,level,outcome')
+      .select('child_id,level,outcome,played_at')
       .order('child_id')
       .order('id')
       .range(from, to),
@@ -374,6 +388,31 @@ export async function listGames(): Promise<AdminGameRow[]> {
     childId: String(row['child_id']),
     level: String(row['level']),
     outcome: String(row['outcome']),
+    at: typeof row['played_at'] === 'string' ? row['played_at'] : null,
+  }));
+}
+
+/**
+ * Every PRESENT mark in the club (v0.39) — the attendance line of every
+ * child's ledger, in one paged read. Staff see every row because
+ * `attendance_staff_all` says so; the same call from a family token would
+ * return its own children's and nothing else.
+ */
+export async function listPresence(): Promise<AdminPresenceRow[]> {
+  const supabase = await getSupabase();
+  const { data } = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase
+      .from('attendance')
+      .select('child_id,session_id,marked_at')
+      .eq('status', 'present')
+      .order('child_id')
+      .order('session_id')
+      .range(from, to),
+  );
+  return data.map((row) => ({
+    childId: String(row['child_id']),
+    sessionId: String(row['session_id']),
+    at: typeof row['marked_at'] === 'string' ? row['marked_at'] : null,
   }));
 }
 

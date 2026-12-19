@@ -94,6 +94,210 @@ demote" rule under it is superseded (CLAUDE.md → Progression: demotion is the
 accepted cost, a `v2` key that deletes records is not). The live numbers are
 `RANKS` in `src/lib/points.ts`, and their arithmetic is in the comment above it.
 
+### Grades and attendance (v0.39, 2026-12)
+
+Decided with Seàn, not to be reopened here: six grades above the pieces —
+**Fantassin, Écuyer, Capitaine, Commandant, Stratège, Général** (EN Footsoldier,
+Squire, Captain, Commander, Strategist, General) — each walked Pion → Dame. A
+learner reads "Capitaine, Fou". Nobody moves backwards on launch day; the
+thresholds are fixed; promotion is automatic; no leaderboard.
+
+| Grade | Pion | Cavalier | Fou | Tour | Dame |
+|---|---|---|---|---|---|
+| Fantassin | 0 | 75 | 200 | 790 | 1380 |
+| Écuyer | 1600 | 1880 | 2160 | 2440 | 2720 |
+| Capitaine | 3000 | 3280 | 3560 | 3840 | 4120 |
+| Commandant | 4400 | 4680 | 4960 | 5240 | 5520 |
+| Stratège | 5800 | 6080 | 6360 | 6640 | 6920 |
+| Général | 7200 | 7480 | 7760 | 8040 | 8320 |
+
+**The arithmetic.**
+- Fantassin is the pre-v0.39 ladder unchanged, so every learner keeps the piece
+  they showed. It is 1600 wide (0 → Écuyer).
+- **Écuyer, Pion = 1600**, just above full marks today (**1575** = 1455 learning
+  + 120 games). A learner with all current content and no attendance stays
+  **Fantassin, Dame**, 25 points (one session) short of Écuyer.
+- Each later grade costs **1400**, in five steps of **280** (≈ 11 sessions, a
+  term). That is "roughly what Fantassin costs" net of its free first steps.
+- Attendance: 25 × ~36 sessions (weekly, September–June) = **900 a year** for
+  a learner who never misses; ~800 at a realistic rate.
+- Général, Pion = 7200. From full current content (1575), 5625 more:
+  at 800–900 a year from attendance plus ~250 a year of new content, **4.9–5.4
+  years**; with no new content at all, 6.3–7 years. About three points in four
+  above Fantassin come from being there.
+
+**Attendance** comes from the `attendance` table, which a family can only
+SELECT (RLS `attendance_select_own`); staff write it. It is read in the same
+ledger every surface uses (`computeLedger()`'s `attendance` count; the inline
+resolver counts unique `sessionId`s of the mirror). Only `present` counts.
+A prof who corrects a mark corrects the total — it is derived (CF33), so
+"nothing is ever removed" holds for every mark that stands.
+
+**The announcement** — `GradeNotice.astro` on home and /progres/, for the
+active child: `child_profiles.grade_seen` (0018), moved forward only by
+`mark_grade_seen(child, grade)`; a guest's bookmark is `grade:<id>` in
+`announced`. Fantassin is never announced.
+
+**"Promus cette semaine"** (prof dashboard) — `promotionsSince()` in
+`src/lib/promotions.ts`: the ledger now vs the ledger before Monday 00:00,
+dated by `solved_at`, `played_at` and `marked_at`; undated rows count as old.
+It lists any step change and flags a new grade. Read-only.
+
+#### The pre-v0.39 comment above `RANKS`, kept as history
+
+```
+/* ───────────────────────────── the ranks ─────────────────────────────── */
+
+export type RankId = 'pion' | 'cavalier' | 'fou' | 'tour' | 'dame';
+
+export interface Rank {
+  readonly id: RankId;
+  /** Points at or above which this rank is held. */
+  readonly min: number;
+}
+
+/**
+ * ⚠️ RE-SPACED AGAINST THE CONTENT THAT EXISTS TODAY. The E3 numbers were set
+ * against a 350-point ceiling and the site had grown to 965 — every threshold
+ * had silently become about a quarter as hard.
+ *
+ * ⚠️⚠️ AND THEN RE-SPACED AGAIN, IN THE SAME RELEASE, WHEN THREE DUPLICATE
+ * EXERCISES WERE CUT. That is not churn; it is the liability at the bottom of
+ * this block firing immediately, in the SHRINK direction nobody thinks about.
+ * Removing 65 points of content pushed Dame (then 800) ABOVE the learning
+ * ceiling (then 780) — quietly making the top rank unreachable without games,
+ * which is the one property this table is not allowed to lose. **Cutting
+ * content moves these numbers exactly as adding it does.**
+ *
+ * ⚠️⚠️ AND A THIRD TIME FOR CONTENT BATCH 6 — sixteen `avance` exercises, the
+ * first of that level. They add 675 points (16 × 40, plus the +5 mate bonus on
+ * the seven that end in mate), which is 75% more than everything that existed
+ * before them. Left alone, Dame (740) would have sat at 51% of the learning
+ * ceiling: the top rank, reachable without touching the advanced tier at all.
+ *
+ * ⚠️ MEASURED, NOT ESTIMATED. Read off the built catalogue, not counted by
+ * hand:
+ *
+ *   13 tutorial steps      × 5   =   65
+ *   18 lessons with boards × 10  =  180
+ *   24 débutant/intermédiaire    =  535   (incl. the +5 mate bonuses)
+ *   16 avancé exercises          =  675   (16 × 40 + 7 × 5)
+ *
+ * (The previous breakdown read "19 lessons = 190" and "24 exercises = 525".
+ * Its TOTAL, 780, was right and its parts were not — the catalogue measured
+ * 180 and 535. Which is the argument for reading it off the build.)
+ *   ──────────────────────────────────
+ *   everything there is to learn   1455
+ *   games, both wins at all three   120   (2×5 + 2×15 + 2×40)
+ *   ──────────────────────────────────
+ *   FULL MARKS TODAY               1575
+ *
+ * | Rank     | Points | % of 1575 | What it actually takes |
+ * |----------|--------|-----------|------------------------|
+ * | Pion     |      0 |        0% | arriving |
+ * | Cavalier |     75 |        5% | the whole tutorial, or most of it plus an exercise |
+ * | Fou      |    200 |       13% | the basics, a full course, and a handful of exercises |
+ * | Tour     |    790 |       50% | half of everything — about all the teaching below the advanced tier |
+ * | Dame     |   1380 |       88% | very nearly all the teaching, the advanced tier included |
+ *
+ * ⚠️ WHY CAVALIER AND FOU DID NOT MOVE IN BATCH 6, when "every threshold gets
+ * cheaper" is the reason this block exists. Their % fell, but their definition
+ * is a SPECIFIC BODY OF WORK — the tutorial; the tutorial plus one course plus
+ * a few exercises — and none of that work changed. The cost of reaching them is
+ * exactly what it was. Tour and Dame are defined against EVERYTHING ("half",
+ * "very nearly all"), so they are the two that must follow the ceiling. If a
+ * proportional Fou is wanted instead, 22% of 1575 is 350.
+ *
+ * ⚠️ WHAT EACH RANK IS *FOR* — the part a number cannot say, and the reason the
+ * next person to re-tune these has something to argue with:
+ *
+ * - **Pion — you turned up.** It exists so nobody is rankless. It is not
+ *   earned and must never require anything.
+ *
+ * - **Cavalier — you have the rules.** The "achievable in one sitting" rank,
+ *   aimed at a child who had never played before today. 75 is the finished
+ *   tutorial (65) plus a little, so it lands *just after* the basics rather
+ *   than during them: finishing should feel like completing something and then
+ *   being given something, in that order. ⚠️ **Unmoved by the cuts**, because
+ *   the tutorial did not change — a threshold pinned to a specific body of work
+ *   should not drift when unrelated content moves.
+ *
+ * - **Fou — you have started properly.** The basics plus a whole course plus a
+ *   few exercises. The first rank that cannot be reached in one sitting, which
+ *   is the point: it marks the difference between having seen the site and
+ *   having used it.
+ *
+ * - **Tour — you are a serious student.** Half of everything. Since batch 6
+ *   that is roughly the whole of the débutant and intermédiaire teaching (780)
+ *   with a little to spare — or less of it plus the first advanced exercises,
+ *   or plus games. By here hints have usually cost some points, so Tour is
+ *   where PLAY starts carrying part of the load — never required, but the
+ *   natural way to cover the gap.
+ *
+ * - **Dame — you have done very nearly all of it.** 1380 against a learning
+ *   ceiling of 1455 — the same 95% of the teaching that 740/780 was. This is
+ *   the direction doc's non-negotiable — *un rang gagné en cliquant ne dure pas
+ *   deux minutes face à un ado*. ⚠️ **Dame still does NOT require games**:
+ *   1455 > 1380, so a student who only ever studies reaches it. The 75-point
+ *   gap is the slack for about four or five hinted advanced exercises (a hint
+ *   costs 16–18 there), and games can cover it instead.
+ *
+ * ⚠️⚠️ RAISING THESE DEMOTES EXISTING READERS, AND THAT IS A KNOWN, ACCEPTED
+ * COST — SEÀN'S CALL, NOT AN OVERSIGHT.
+ *
+ * The rule that stood here said thresholds "may only ever move in the direction
+ * that does NOT demote a reader who already holds a rank... in practice raising
+ * them only alongside a `v2` progress key, or not at all." That rule was right
+ * about the harm and wrong about the remedy: bumping the key to `v2` would
+ * DELETE every reader's records to protect their rank badge, trading a visible
+ * demotion for actual data loss. Demotion is the lesser harm and it is the one
+ * taken.
+ *
+ * Concretely: a reader on 250 points was Tour and is now Fou. Nothing they did
+ * is lost — points are DERIVED (Critical Feature 33), every record is intact,
+ * and the same work now measures against a site three times the size.
+ *
+ * ⚠️ THE NEXT PERSON TO CHANGE THE CONTENT INHERITS THIS AGAIN, IN EITHER
+ * DIRECTION. These are absolute numbers against a moving ceiling. **Recompute
+ * against `ceilingOf()` and check Dame is still below the LEARNING ceiling** —
+ * that single comparison is what the second re-spacing above existed to
+ * restore. The durable fix is to express thresholds as a FRACTION of the
+ * ceiling, deliberately not done here: it changes what a rank means from "this
+ * much work" to "this much of what exists", and a reader whose rank falls
+ * because somebody else published an exercise is a worse surprise than this
+ * one.
+ */
+export const RANKS: readonly Rank[] = [
+  { id: 'pion', min: 0 },
+  { id: 'cavalier', min: 75 },
+  { id: 'fou', min: 200 },
+  { id: 'tour', min: 790 },
+  { id: 'dame', min: 1380 },
+];
+
+/** The rank held at a given total, and how far the next one is. */
+export function rankAt(points: number): {
+  readonly rank: Rank;
+  readonly next: Rank | null;
+  /** 0–1 through the current band. 1 when there is no next rank. */
+  readonly progress: number;
+} {
+  let index = 0;
+  for (let i = 0; i < RANKS.length; i += 1) {
+    if (points >= RANKS[i]!.min) index = i;
+  }
+  const rank = RANKS[index]!;
+  const next = RANKS[index + 1] ?? null;
+  if (!next) return { rank, next: null, progress: 1 };
+  const span = next.min - rank.min;
+  return {
+    rank,
+    next,
+    progress: span > 0 ? Math.min(1, Math.max(0, (points - rank.min) / span)) : 1,
+  };
+}
+```
+
 ### The ceiling, every time it moved
 
 | When | Learning | Full marks | Pion / Cavalier / Fou / Tour / Dame |
@@ -389,10 +593,11 @@ Ranks are **Pion → Cavalier → Fou → Tour → Dame**.
   **never presented as a loss**.
 - ⚠️ **A loss costs nothing** (Critical Feature 35). Losses and draws are recorded
   and read by no scoring rule at all.
-- ⚠️ **Thresholds are absolute numbers against a MOVING ceiling** — since batch 6,
-  0 / 75 / 200 / 790 / 1380 against a measured **1575** (learning **1455**).
-  ⚠️ **RECOMPUTE AGAINST `ceilingOf()` WHENEVER CONTENT GROWS OR SHRINKS**, and say
-  what full marks totals — the numbers are meaningless without it.
+- ⚠️ **THE THRESHOLDS ARE FIXED SINCE v0.39** — the "recompute against
+  `ceilingOf()` whenever content changes" rule is RETIRED (Seàn's decision).
+  Content added later only lets learners climb faster. See "Grades and
+  attendance (v0.39)" below for the table and its arithmetic. `ceilingOf()`
+  still reports full marks, for the record; it moves no threshold.
 - ⚠️⚠️ **THE OLD "NEVER DEMOTE" RULE IS GONE, AND ITS REMEDY WAS THE PROBLEM.**
   It said thresholds may only move in the direction that does not demote a
   holder, "in practice raising them only alongside a `v2` progress key". But a

@@ -11,6 +11,34 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+**In short:** six grades above the pieces. A learner now reads « Capitaine,
+Fou »: Fantassin → Écuyer → Capitaine → Commandant → Stratège → Général, each
+walked Pion → Dame. Being at the club counts: **25 points per session marked
+« présent »** by a prof. A new grade is announced once.
+
+### Added
+- **Grades** (`LADDER`, 30 fixed steps). Fantassin is the old ladder,
+  unchanged (0 / 75 / 200 / 790 / 1380): **nobody moves backwards**. Écuyer
+  starts at 1600, above full marks today (1575). Each later grade is 1400
+  points in five steps of 280. Général, Pion = 7200 ≈ 5 years of regular
+  attendance plus new content.
+- **Attendance points**: 25 per session marked « présent », from the register
+  (a family can only read it), in the one ledger: learner, parent and prof
+  read one total. Excusé and absent earn nothing. Sessions already marked
+  count. ⚠️ **On launch day some learners move UP** (never down) by their
+  past attendance.
+- /progres/ and the home dashboard: grade and piece, the next step, and three
+  plain lines — Apprentissage, Parties gagnées, Présence au club.
+- « Nouveau grade » notice, once per child (home and /progres/); guests too.
+- Prof dashboard: « Promus cette semaine », read-only.
+- Migration **0018_grade_seen** — `child_profiles.grade_seen` and
+  `mark_grade_seen()`. ⚠️ **Apply it to production at promotion**; without it
+  the notice stays silent and everything else works.
+
+### Changed
+- **Thresholds are fixed.** Adding content no longer recomputes them; it only
+  lets learners climb faster (CLAUDE.md → Progression).
+
 ## [0.38.0] — 2026-12-19
 
 **In short:** a game on `/jouer/` survives a reload, a closed tab or a locked
