@@ -79,10 +79,10 @@ test.describe('captured pieces — derived from the moves', () => {
 
     await moveAndWait(page, 'e4', /d5/);
     await moveAndWait(page, 'exd5', /c6/);
-    await moveAndWait(page, 'dxc6', /Na6|Ca6/);
-    await moveAndWait(page, 'cxb7', /Bd7|Fd7/);
+    await moveAndWait(page, 'dxc6', /Ca6/);
+    await moveAndWait(page, 'cxb7', /Fd7/);
     // The pawn takes the rook and becomes a queen; Black takes the queen.
-    await moveAndWait(page, 'bxa8=D', /Qxa8|Dxa8/);
+    await moveAndWait(page, 'bxa8=D', /Dxa8/);
 
     expect(await drawn(page, 'white'), 'White took the rook and three pawns, highest value first').toEqual([
       'rook black',

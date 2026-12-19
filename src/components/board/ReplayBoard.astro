@@ -18,6 +18,7 @@ import type { Locale } from '@config/site';
 import { useTranslations } from '@i18n/ui';
 import { captureWords } from '@i18n/capture-words';
 import { parseReplay, serializeReplay } from '@lib/chess/replay';
+import { displaySan } from '@lib/chess/san-display';
 import ChessBoard, {
   type ReplayComment,
   type ReplayShapes,
@@ -41,7 +42,15 @@ const { locale, pgn, moveComments = [], shapes = [], orientation = 'white' } = A
 const t = useTranslations(locale);
 
 // Throws at build time on a malformed PGN — exactly what we want.
-const replay = serializeReplay(parseReplay(pgn));
+const parsed = serializeReplay(parseReplay(pgn));
+// The move list and the empty-commentary line print `san`: in the page's
+// language, as the prose around the board writes it (see @lib/chess/san-display).
+// Only the printed text changes; `x`, `+`, `#` and `O-O` survive, so the
+// move sounds read from it are the same in both languages.
+const replay = {
+  ...parsed,
+  plies: parsed.plies.map((p) => ({ ...p, san: displaySan(p.san, locale) })),
+};
 
 const comments: ReplayComment[] = moveComments.map((c) => ({
   ply: c.ply,

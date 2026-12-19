@@ -32,6 +32,7 @@ import MoveInput, { type MoveInputLabels } from './MoveInput';
 import { PULSE_MS, SHAKE_MS, thinkingFloorMs } from '@lib/motion';
 import type { ExerciseDefinition, ExerciseMove, ResolvedExercise } from '@lib/chess/exercise';
 import type { MoveTextResult } from '@lib/chess/notation';
+import { displaySan } from '@lib/chess/san-display';
 import {
   readExercise,
   extendStreak,
@@ -919,7 +920,7 @@ export default function ExerciseView(props: ExerciseViewProps) {
                     aria-current={index === reviewIndex ? 'true' : undefined}
                     onClick={() => setReviewIndex(index)}
                   >
-                    {move.san}
+                    {displaySan(move.san, locale)}
                   </button>
                 </li>
               ))}

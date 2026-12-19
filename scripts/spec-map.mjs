@@ -102,6 +102,11 @@ export const SPEC_MAP = [
     /^(src\/lib\/chess\/saved-game\.|tests\/captures\/saved-game\.)/,
     ['play-resume.spec.ts', 'play-takeback.spec.ts'],
   ],
+  /* v0.38 — every move list prints the page's language (C, F, D, R, T). */
+  [
+    /^(src\/lib\/chess\/san-display\.|tests\/captures\/san-display\.)/,
+    ['play-notation.spec.ts', 'play-screen.spec.ts', 'play-captures.spec.ts', 'play-takeback.spec.ts', 'replayer.spec.ts', 'replayer-captures.spec.ts', 'exercise.spec.ts'],
+  ],
   /* v0.37 — the same rows in the lesson and trap replayer, at its cursor. */
   [
     /^(src\/components\/board\/(CapturedRow|captured)\.|src\/i18n\/capture-words\.)/,

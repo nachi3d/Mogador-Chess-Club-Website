@@ -49,12 +49,37 @@ which was illegal and silently dropped — the computer never replied. It was
 reachable with « Nouvelle partie » mid-search as Black. The engine wrapper now
 runs one search at a time, and `cancel()` stops the one in flight.
 
+### Changed — every move list prints the page's language
+
+- The French page now prints moves with French piece letters — **C** cavalier,
+  **F** fou, **D** dame, **R** roi, **T** tour — the letters the lessons write
+  and the move field takes. Before, `/jouer/` printed `Nc6` beside a field
+  that had just accepted `Cc6`.
+- **The same mismatch was on two more surfaces, now fixed with it:** the move
+  list and the step-by-step line of the lesson and trap replayer, and the
+  solution list of a solved exercise. One function, `displaySan()`, does the
+  mapping for all three. The English page keeps standard letters.
+- **Only the printed text changes.** The stored PGN stays standard (Critical
+  rule: PGN is language-neutral), and so do the move history, the saved game
+  and every comparison. What a screen reader reads is the printed text; no
+  English twin is hidden in the list.
+
 ### Checks
 
+- `check-captures.mjs`: every printed French move of random games, and every
+  legal move of sampled and set-up positions (both readings of R, all
+  promotions, both castlings), is fed back to the move field and must play
+  the same move. About 4,300 moves; adds about 13 s.
+- New `play-notation.spec.ts`: FR and EN lists, the screen-reader text, and a
+  resumed game in French. The replayer, exercise and play specs now expect
+  French letters on French pages.
 - `check-captures.mjs`: ~1,000 take-backs over random games (~430 while the
   engine was to move), ~340 resumes through JSON, illegal and finished
   records, the owner, once-only and sign-out rules. Adds about 17 s.
 - `check-sync.mjs`: `takeback-unscored`, `signout-clears-game`.
+- CLAUDE.md split 80% → 75%, verbatim (`check-split.mjs` clean): the video
+  and fixtures section, progression, and the deployment bullets moved into
+  their reference files, the rules and a pointer left behind.
 - New `play-resume.spec.ts` and `play-takeback.spec.ts` (scripted engine,
   FR/EN, four themes × light/dark with axe).
 

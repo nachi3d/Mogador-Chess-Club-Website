@@ -163,8 +163,8 @@ test.describe('full screen — the native API, where it exists', () => {
 
     for (const [move, reply] of [
       ['e4', /e5/],
-      ['Bc4', /Nc6|Cc6/],
-      ['Qh5', /Nf6|Cf6/],
+      ['Bc4', /Cc6/],
+      ['Qh5', /Cf6/],
     ] as const) {
       await typeMove(page, move, 30_000);
       await expect(page.getByTestId('play-move-list')).toContainText(reply, { timeout: 30_000 });
@@ -340,20 +340,20 @@ for (const path of ['native', 'focus'] as const) {
       await expect(shell(page)).toHaveAttribute('data-screen', path);
       await expect(play).toHaveAttribute('data-phase', 'playing');
       await expect(play).toHaveAttribute('data-thinking', 'true');
-      await expect(list).toContainText('Nf3');
+      await expect(list).toContainText('Cf3');
       await expect(page.locator('cg-board[data-survivor="yes"]')).toHaveCount(1);
 
       // The reply lands IN full screen…
       await releaseEngine(page);
-      await expect(list).toContainText('Nc6', { timeout: 30_000 });
+      await expect(list).toContainText('Cc6', { timeout: 30_000 });
       await expect(play).toHaveAttribute('data-turn', 'white', { timeout: 30_000 });
 
       /* …and the board still takes a TAP where it now is. Chessground caches
          its bounds; a stale cache would put this tap on the wrong square. */
       await page.locator('cg-board').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await movePiece(page, 'f1', 'c4');
-      await expect(list).toContainText('Bc4', { timeout: 30_000 });
-      await expect(list).toContainText('Bc5', { timeout: 30_000 });
+      await expect(list).toContainText('Fc4', { timeout: 30_000 });
+      await expect(list).toContainText('Fc5', { timeout: 30_000 });
 
       // The captured rows are there in full screen too.
       await expect(page.getByTestId('captured-white')).toBeVisible();
@@ -364,7 +364,8 @@ for (const path of ['native', 'focus'] as const) {
       await expect(shell(page)).toHaveAttribute('data-screen', 'off');
       await expect(page.locator('cg-board[data-survivor="yes"]')).toHaveCount(1);
       const moves = ((await list.textContent()) ?? '').replace(/\s+/g, ' ');
-      for (const san of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']) {
+      // The French page prints French piece letters (C cavalier, F fou).
+      for (const san of ['e4', 'e5', 'Cf3', 'Cc6', 'Fc4', 'Fc5']) {
         expect(moves, `${san} was lost across full screen`).toContain(san);
       }
       await expect(play).toHaveAttribute('data-phase', 'playing');

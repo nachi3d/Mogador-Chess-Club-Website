@@ -57,6 +57,7 @@ import { delay, remainingFloorMs, thinkingFloorMs } from '@lib/motion';
 import type { MoveProvider } from '@lib/chess/opponent';
 import type { EngineLevel, LevelId } from '@lib/engine/stockfish';
 import type { MoveTextResult } from '@lib/chess/notation';
+import { displaySan } from '@lib/chess/san-display';
 import {
   deriveMaterial,
   NO_MATERIAL,
@@ -898,8 +899,9 @@ export default function PlayView(props: PlayViewProps) {
     const row: { n: number; white?: string; black?: string } = { n: Math.floor(i / 2) + 1 };
     const w = snapshot?.history[i];
     const b = snapshot?.history[i + 1];
-    if (w) row.white = w.san;
-    if (b) row.black = b.san;
+    /* Printed in the page's language — the letters the move field takes. */
+    if (w) row.white = displaySan(w.san, locale);
+    if (b) row.black = displaySan(b.san, locale);
     rows.push(row);
   }
 
