@@ -19,6 +19,13 @@
  * jumps, against the same two oracles applied to the prefix the cursor stands
  * on. Plus which rows a line draws at all (`rowsInLine`).
  *
+ * Then THE MOVE LISTS' NOTATION (`./san-display.ts`): every printed French
+ * move read back by the move field as the same move.
+ *
+ * Then A GAME IN PROGRESS (`./saved-game.ts`): take-backs mid-game and
+ * mid-search, saving and resuming from the moves alone, discarding what does
+ * not replay, the owner rule and the record-once rule.
+ *
  * ⚠️ A RUN THAT NEVER SAW THE CASE IT EXISTS FOR MUST NOT PASS. Random games
  * reach promotions, and captured promoted pieces, only sometimes — so the run
  * counts them and fails if there were too few to mean anything.
@@ -35,6 +42,8 @@ import {
   type CapturedRole,
   type Material,
 } from '@lib/chess/captures';
+import { runSavedGameChecks } from './saved-game';
+import { runSanDisplayChecks } from './san-display';
 
 let checks = 0;
 let failures = 0;
@@ -420,11 +429,16 @@ const FR: CaptureWords = {
   );
 }
 
+const saved = runSavedGameChecks(check, (moves) => originReplay(moves));
+const printed = runSanDisplayChecks(check);
+
 if (failures > 0) {
   console.log(`\n${failures} of ${checks} checks failed.`);
   process.exit(1);
 }
 console.log(
   `PASS ${checks} checks — ${GAMES} random games, ${promotions} promotions, ` +
-    `${promotedCaptured} promoted pieces captured, ${cursorPositions} replayer cursor positions.`,
+    `${promotedCaptured} promoted pieces captured, ${cursorPositions} replayer cursor positions, ` +
+    `${saved.takebacks} take-backs (${saved.midSearch} mid-search), ${saved.resumes} resumed positions, ` +
+    `${printed.moves} moves printed in French and read back (${printed.promotions} promotions, ${printed.castles} castles).`,
 );

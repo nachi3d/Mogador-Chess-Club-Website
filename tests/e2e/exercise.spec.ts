@@ -96,8 +96,9 @@ test.describe('exercise — solving', () => {
     await openExercise(page, MATE_IN_1.fr);
     await playMove(page, 'a1', 'a8');
     await expect(page.getByTestId('exercise-solution')).toBeVisible({ timeout: 10_000 });
-    // SAN, language-neutral by the PGN rule — the same in both locales.
-    await expect(page.getByTestId('exercise-solution').locator('button')).toHaveText(['Ra8#']);
+    // The stored line is standard SAN (Ra8#); the French page prints the
+    // rook as T, tour — the letter the move field takes.
+    await expect(page.getByTestId('exercise-solution').locator('button')).toHaveText(['Ta8#']);
   });
 });
 

@@ -487,6 +487,68 @@ scripted move. `hold()` / `release()` keep a reply pending, which is the only
 reliable way to enter full screen *while* the engine is thinking. ⚠️ **Never
 use it where the engine is the thing under test** — that is `play.spec.ts`.
 
+### Resume and take-back on `/jouer/` (v0.38)
+
+**Saved as moves.** `src/lib/chess/saved-game.ts` stores, per owner, the move
+list in UCI plus colour, level, id and `takenBack` (`mcc:play:v1`). Nothing
+derived is stored: position, captured rows, turn and "the engine owes a reply"
+all come back by replaying the moves with chess.js. A record that does not
+parse, does not replay legally, or replays to a finished position is dropped
+without a word. It is written after every move — before the engine is asked,
+so a reload mid-search resumes on the engine's turn and asks again.
+
+**Whose.** The owner is the progress store's owner when the game started
+(Critical Feature 88): a child id, an `account:` tag, or null for a guest. A
+game is offered only to that owner; a sibling's new game does not overwrite
+it. `releaseDevice()` clears every saved game at sign-out, confirmed or not.
+
+**chess.js at hydration — only when there is something to offer.** Shape and
+owner are read from storage first; only a reader with a saved game of their
+own fetches chess.js, to prove it replays before offering it. The engine still
+waits for the click ("Reprendre la partie").
+
+**Recorded once.** Every result — mate, draw, resignation — goes through
+`claimFinish(owner, id)`, which clears the saved game and remembers the id
+(last 20) in one write. A second tab finishing the same game, or a stale tab
+re-saving it, records nothing and is never offered again.
+
+**Abandoning records nothing.** "Nouvelle partie" mid-game, or on the offer,
+drops the saved game — as before saving existed, when the game was forgotten.
+
+**Take-back, Débutant only.** `takebackPlies(plies, colour)`: the student
+to move → 2 (their move and the reply); the engine to move → 1 (their move;
+the search is cancelled); nothing of the student's yet → 0, button disabled.
+Playing black, the engine's opening move is not the student's to take back.
+The first press of a game opens one sentence ("Une partie où l'on annule un
+coup ne rapporte pas de points.") and changes nothing until "Annuler quand
+même"; later presses in the same game apply at once.
+
+**What a taken-back game is worth: nothing, and it says so.** `recordGame(level,
+outcome, { takenBack: true })` writes a marked row to the log and nothing else
+— not `games` (the only thing the ledger reads), not `guest` (which the
+import uploads), not the queue (which IS a cloud row). It therefore cannot
+score on this device or on a prof's screen. `/progres/` lists it with
+"coup annulé, sans points"; a signed-in list, read from the cloud's rows, adds
+the device's marked rows back (`takenBackGames()`) in date order. The mark is
+saved with the game, so a reload does not clear it.
+
+**Cancelling a search.** `MoveProvider.cancel?()`. The Stockfish wrapper now
+runs ONE search at a time: two in flight both take the first `bestmove`, so
+a search asked while an abandoned one ran got the OLD position's move —
+illegal on the new board, and the game froze. (Reachable before v0.38 with
+"Nouvelle partie" mid-search as black.) `cancel()` sends `stop`; a search
+cancelled during the blunder sweep does not start its real search. The
+scripted engine answers `stop` with `bestmove (none)` without consuming a
+reply, as Stockfish answers at once.
+
+**Proved where.** `check-captures.mjs` (`tests/captures/saved-game.ts`):
+~1,000 take-backs over random games (~430 while the engine was to move)
+against FENs recorded when played and the origin oracle; ~340 resumes through
+JSON (same FEN, SAN, rows, turn, mark); illegal and finished records refused;
+owner, once-only and sign-out rules. `check-sync.mjs`: `takeback-unscored`
+(no counter, queue, guest batch or cloud row; the mark survives a merge) and
+`signout-clears-game`. E2E: `play-resume.spec.ts`, `play-takeback.spec.ts`.
+
 ### The lesson replayer could show the same rows — cheaply, but not trivially
 
 Not built. `ReplayPly` already comes from chess.js's verbose history at build

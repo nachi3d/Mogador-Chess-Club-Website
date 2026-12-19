@@ -439,6 +439,11 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     route, which would otherwise serve a returning visitor the PREVIOUS release.
     ⚠️ **Never "reload when a new worker takes control"**: it can throw away a
     game in progress. `sw-update.spec.ts` pins all three properties.
+100. **A game in progress is stored as its MOVES, per owner (CF88), and every
+    result goes through `claimFinish` — recorded once.** Restore = replay;
+    unplayable or finished → discarded silently. A take-back game
+    (Débutant only) is `recordGame(…, { takenBack: true })`: log row only,
+    never a counter, queue or guest batch. See engine.md → "Resume and take-back".
 
 ---
 
@@ -642,6 +647,8 @@ All prose lives in the frontmatter `moveComments` array, keyed to a **ply index*
 
 Piece letters in the notation stay English (`N`, `B`, `Q`) — that is what "standard" means. If French piece letters are ever wanted for display (`C`, `F`, `D`), that is a **rendering** transform applied from the parsed move list, never a second stored PGN.
 
+⚠️ **Since v0.38.0 the French page prints them, on EVERY move list** — `/jouer/`, the replayer, the exercise solution — through `displaySan()` (`@lib/chess/san-display`), the one place the mapping lives. The stored PGN, `history()` and every comparison stay standard SAN. What a list prints, the move field reads back as the same move: `check-captures.mjs` proves it over thousands of moves.
+
 ---
 
 ## Content model (Astro content collections)
@@ -756,68 +763,26 @@ Detail routes take their URL from the content's **`slug` field, not the filename
 
 ## Progression — ranks, points, streaks, achievements (E3)
 
-Everything is LOCAL: `localStorage`, guest-first, no account anywhere in it.
-Ranks are **Pion → Cavalier → Fou → Tour → Dame**.
+Everything is LOCAL: `localStorage`, guest-first. Ranks are **Pion → Cavalier →
+Fou → Tour → Dame**.
 
-- ⚠️ **POINTS ARE DERIVED, NEVER BANKED** (Critical Feature 33). There is no
-  `points` number in `localStorage` and there must never be one. A stored balance
-  is a number a student types into a console in three clicks; a derived total is
-  exactly as good as the records behind it. Two things fall out for free: **no
-  farming, with no anti-farming code**, and a multi-board lesson awarding on its
-  last board.
-- ⚠️ **NO POLICY LIVES IN THE INLINE SCRIPT.** Every award value, threshold and
-  condition arrives as **data**, computed at build time by `scoreboard.ts` from
-  `points.ts`.
-- ⚠️ **NO DAILY OR CONSECUTIVE-DAY STREAK. EVER** (Critical Feature 34). The club
-  meets weekly; a daily streak would punish the normal rhythm of the people it is
-  for. The session streak (`sessionStorage`) is the honest version, and it is
-  **never presented as a loss**.
-- ⚠️ **A loss costs nothing** (Critical Feature 35). Losses and draws are recorded
-  and read by no scoring rule at all.
-- ⚠️ **Thresholds are absolute numbers against a MOVING ceiling** — since batch 6,
-  0 / 75 / 200 / 790 / 1380 against a measured **1575** (learning **1455**).
-  ⚠️ **RECOMPUTE AGAINST `ceilingOf()` WHENEVER CONTENT GROWS OR SHRINKS**, and say
-  what full marks totals — the numbers are meaningless without it.
-- ⚠️⚠️ **THE OLD "NEVER DEMOTE" RULE IS GONE, AND ITS REMEDY WAS THE PROBLEM.**
-  It said thresholds may only move in the direction that does not demote a
-  holder, "in practice raising them only alongside a `v2` progress key". But a
-  `v2` key **deletes every reader's records** to protect a badge — trading a
-  visible demotion for actual data loss. Raising demotes and that is now the
-  accepted cost (Seàn's call): a reader on 250 was Tour and is Fou, and **their
-  work is untouched**, because points are DERIVED (Critical Feature 33).
-  ⚠️ **Say so in the CHANGELOG when it happens** — a rank that moves without
-  explanation is the part a student notices.
-- ⚠️ **A HINT OPENED ON A BOARD ALREADY SOLVED COSTS NOTHING** (v0.34.0, Seàn's
-  call) — `recordHintUsed()` records nothing for a solved key. ⚠️ **"N
-  exercices résolus" and "Dix exercices résolus" count CATALOGUE EXERCISES**
-  (`computeLedger().solvedExercises`), never solved rows — rows include
-  tutorial steps, every lesson board and slugs since cut.
-- ⚠️ **When accounts land, the balance must be computed SERVER-SIDE.** No endpoint
-  may take a total, a rank or an achievement list as input. The client may send
-  *what it solved*; the server decides what that is worth. Nothing in `points.ts`
-  may become a wire format for a client-supplied total.
-  ⚠️⚠️ **AND THAT IS NOT ENOUGH FOR ANYTHING THAT BUYS AN OBJECT** — the solves
-  themselves are client-written. So points stay declarative and the shop spends
-  **jetons**, which come only from a prof (Critical Features 82–83).
+- ⚠️ **POINTS ARE DERIVED, NEVER BANKED** (Critical Feature 33) — no `points`
+  number in `localStorage`, ever. **No policy lives in the inline script**: every
+  value arrives as data from `scoreboard.ts` / `points.ts`.
+- ⚠️ **NO DAILY STREAK, EVER** (CF34); **a loss costs nothing** (CF35).
+- ⚠️ **Thresholds are absolute against a MOVING ceiling: RECOMPUTE AGAINST
+  `ceilingOf()` WHENEVER CONTENT CHANGES.** Raising one demotes and that is the
+  accepted cost — **say so in the CHANGELOG**. Never a `v2` key to avoid it.
+- ⚠️ **A hint on a board already solved costs nothing; "N exercices résolus"
+  counts CATALOGUE exercises.**
+- ⚠️ **A balance with an account is computed SERVER-SIDE**, and anything that buys
+  an object spends **jetons**, never points (CF82–83).
+- ⚠️ **A CARD THAT RENDERS HAS A DESTINATION** — `CardItem.href` is required, and
+  a course with no lessons fails the build.
 
-### ⚠️ A CARD THAT RENDERS HAS A DESTINATION
-
-`CardItem.href` is **required**. There is no unlinked card state on `/cours/`,
-`/pieges/` or `/exercices/`, and there is not going to be one. `/cours/` shipped
-one: a full card that did nothing when clicked. **That is worse than the card
-being absent** — an absent card tells a reader nothing is there; a present, inert
-one tells them the site is broken, and nothing is *missing* from the page for a
-test to notice.
-
-Two halves hold it: the type (`href: string`), and `index-cards.spec.ts`, which
-asserts every card's link **resolves 200** and that the index is non-empty first.
-
-**A course with no lessons FAILS THE BUILD**, naming the slug and both ways out.
-`draft: true` is how you park a course that is genuinely being written.
-
-**➡️ [`docs/reference/progression.md`](./docs/reference/progression.md)** — the
-thresholds and why those numbers, the achievement bookmark, the inline-script
-size decision, and why the `les-bases` record was removed rather than linked.
+**➡️ The section in full, the thresholds and why those numbers, the achievement
+bookmark and the card rule: [`docs/reference/progression.md`](./docs/reference/progression.md)
+→ "Progression — ranks, points".**
 
 ---
 
@@ -1225,66 +1190,28 @@ work.**
 ---
 ## ⚠️ VIDEO — A FACADE, AND A SELF-HOSTED POSTER (Critical Feature 66)
 
-The `youtube` field on `traps` and `cours` renders `VideoFacade.astro`: a still,
-a play button and the title. Nothing is requested until the reader presses it;
-then an iframe is built pointing at **`youtube-nocookie.com`**.
+The `youtube` field renders `VideoFacade.astro`: nothing is requested until the
+reader presses play, then an iframe on **`youtube-nocookie.com`**.
+⚠️ **The poster is self-hosted** (`public/video/`, written by hand by
+`scripts/fetch-video-posters.mjs`, never by the build); a hot-linked
+`i.ytimg.com` still is the same Critical Feature 9 violation, and
+`check-content.mjs` fails a missing poster. ⚠️ **No `preconnect` for YouTube.**
+⚠️ **The zero-request spec filters on `hostname !== localhost`.**
+⚠️ **No published content carries a `youtube` id; the facade is driven by a
+FIXTURE** — never put a placeholder on real content.
 
-- ⚠️⚠️ **THE POSTER IS THE HALF THAT GETS LOST.** A plain iframe contacts Google
-  on page **load**, not on play — and so does `<img src="https://i.ytimg.com/…">`,
-  which is **the same Critical Feature 9 violation wearing a hostname nobody
-  thinks of as YouTube**, and *more* tempting because it deletes a build step.
-  Every poster is a committed file in `public/video/`, written by
-  `scripts/fetch-video-posters.mjs`, and ⚠️ **`check-content.mjs` FAILS THE BUILD**
-  when an id has no poster, because the obvious repair for a missing file is the
-  hot-link.
-- ⚠️ **The zero-request spec filters on `hostname !== localhost`, NEVER on
-  `includes('youtube')`.** A youtube-only filter passes a hot-linked poster
-  cleanly — which is the exact case it exists to catch.
-- ⚠️ **NO `preconnect` OR `dns-prefetch` FOR YOUTUBE, EVER.** It looks like a
-  free performance win and it completes a TLS handshake with Google before the
-  reader has decided anything.
-- ⚠️ **THE POSTER SCRIPT IS RUN BY HAND, LIKE `build-icons.mjs`** — never part of
-  `npm run build`; a Cloudflare build must need no image toolchain and no reach
-  to Google. ⚠️ **A thumbnail is a frame of the video**, so anybody else's takes
-  an author-supplied still under `src/assets/video/`.
-- ⚠️ **PLACEMENT IS ONE RULE, BOTH PAGES: BELOW the page's primary content, above
-  the way onward** — asserted at 390px and 360px, not trusted.
-  ⚠️ **`src/styles/video.css` is imported by `global.css` and is NOT scoped**, for
-  the same two reasons as `admin.css`.
-- ⚠️ **`/mentions-legales/#video` STATES WHAT A CLICK SENDS, and deliberately
-  UNDERSELLS `youtube-nocookie.com`.** Every facade links to it **before** the
-  click. If that section ever reads like reassurance rather than disclosure, it
-  is wrong.
-- ⚠️⚠️ **NO PUBLISHED CONTENT CARRIES A `youtube` ID TODAY.** The facade's
-  exercised path is a **FIXTURE**, not live content — see the rule below.
-  **Do not put a placeholder back on published content to give a spec something
-  to drive**; the first version did, and handed a reader "video unavailable" on a
-  real trap.
+**Fixtures** (`src/config/fixtures.ts`): `isRoutable()` (only with
+`PUBLIC_FIXTURES=true`) and `isListed()` (never) are two predicates on
+purpose; `fixture` is not `draft`; the default is OFF and the flag never goes
+in `.env.local`. `smoke:prod` proves the OFF shape on the live site.
 
-### ⚠️ TEST FIXTURES — ROUTABLE, NEVER LISTED, NEVER IN PRODUCTION
-
-`src/config/fixtures.ts`. A fixture is content that exists **only** so a spec has
-something real to drive.
-
-⚠️ **TWO PREDICATES, AND THE SPLIT IS THE WHOLE DESIGN.** `isRoutable()` decides
-whether a page is emitted (fixtures: only when `PUBLIC_FIXTURES=true`);
-`isListed()` decides whether a reader can find it (fixtures: **never, in any
-build**). Collapsing them puts the fixture on `/pieges/` in every test build.
-⚠️ **`fixture` is a separate field from `draft`** — a draft will one day be
-published; a fixture must never be. ⚠️ **The default is OFF, because the default
-must be what production ships**, and ⚠️ **`PUBLIC_FIXTURES` must never go in
-`.env.local`** — same rule as `PUBLIC_AUTH_ENABLED`. By hand:
-`PUBLIC_FIXTURES=true npm run demo`. ⚠️ **No local spec can prove the OFF shape**,
-because the build under test is by construction the ON one; `npm run smoke:prod`
-fails if a fixture route answers anything but 404 on the live site, and that is
-on the promotion checklist.
-
-**➡️ [`docs/reference/video.md`](./docs/reference/video.md)** — the poster
-pipeline and its three sources, the measured Lighthouse before/after, the
-accessibility decisions, the house plate, and the fixture that was watched to
-fail. **Read it before touching the facade or adding any third-party embed.**
+**➡️ Both sections in full — placement, the disclosure on `/mentions-legales/#video`,
+the poster pipeline and the fixture rules:
+[`docs/reference/video.md`](./docs/reference/video.md) → "VIDEO — A FACADE".
+Read it before touching the facade or adding any third-party embed.**
 
 ---
+
 ## Analytics
 
 Umami, env-driven. `PUBLIC_UMAMI_WEBSITE_ID` is read at build time from the Cloudflare **build** variables. When unset the snippet is **omitted entirely** — no empty `<script>`, no request to umami.is. That is also why dev, CI and the Playwright run make no third-party network calls at all, which `tests/e2e/pwa.spec.ts` asserts.
@@ -1695,47 +1622,21 @@ It is a **living document**: keep it in step with the site, in the same commit a
 `npx wrangler deploy`, config `wrangler.jsonc`. Production domain:
 **`mogadorchess.nachi3dlabs.com`**.
 
-- ⚠️ **`wrangler.jsonc` exists to stop wrangler helping.** With no config present
-  wrangler detects an Astro project and runs `astro add cloudflare`, installing an
-  adapter that is incompatible with Astro 7 — and it fails during *deploy* rather
-  than during *build*, where nobody is looking. **Deleting or emptying that file
-  reintroduces the trap.** If a deploy fails mentioning the Cloudflare adapter,
-  check the file exists before debugging anything else.
-- ⚠️ **Adding a domain must NOT add a `main`.** A Worker with `assets` and no
-  entry script is served entirely by the assets runtime.
-- ⚠️ **The hostname lives in three files** (`src/config/site.ts`,
-  `astro.config.mjs`, `wrangler.jsonc`) and cannot be imported between them. A
-  mismatch produces a site that works perfectly while telling Google and every
-  share preview to use a hostname that may not resolve. `npm run smoke:prod`
-  compares them **before it touches the network**.
-- **`npm run smoke:prod` is the one check the local gate structurally cannot do** —
-  it asserts, per route, 200 + `lang` + a **structural** sentinel + the GPL footer
-  link + canonical agreement + no third-party subresource, plus the manifest and
-  `sw.js`. ⚠️ It is **not** part of `npm run build` and must not become part of it.
-- ⚠️⚠️ **`npm run verify:deploy` ANSWERS THE QUESTION NOTHING ELSE DOES: is the
-  live site running the tree I just cut?** It compares the **rendered HTML** of
-  three live documents against `dist/`, **with the `/_astro/*` fingerprints
-  normalised away**. **This is the check v0.13.0 did not have**, and it needs a
-  `dist/` built from the tree you are asking about, **with the same build
-  variables Cloudflare uses**. It asserts the build is THE ONE; `smoke:prod`
-  asserts the build is GOOD. Run both, in that order, after every deploy.
-- ⚠️⚠️ **DO NOT "IMPROVE" IT BY COMPARING THE HASHES — THAT WAS THE FIRST
-  VERSION AND IT FAILED ON EVERY CORRECT DEPLOY.** Cloudflare builds on Linux
-  and this repo is developed on Windows; Rollup emits a chunk's imports in
-  filesystem order, so identical source yields different minified identifiers
-  and a different hash — **while the chunks either side of it hash
-  identically**. Fingerprints are not reproducible across build environments.
-  ⚠️ The residual gap is stated rather than hidden: a release changing **only
-  island JS**, with every byte of HTML identical, is invisible here — verify a
-  behaviour for those.
-  **➡️ The measured evidence and why the other signals cannot answer it:
-  [`docs/reference/deployment.md`](./docs/reference/deployment.md).**
-- **`wrangler` stays out of `package.json`** — invoked with `npx`, to keep its
-  transitive advisories out of every install.
-- `not_found_handling` is `"none"` because there is no `404.astro`. When one
-  lands, change it in the same commit.
-- ⚠️ **The fix must reach `main` before the next production deploy** — production
-  deploys run from `main`, whatever `dev` holds.
+- ⚠️ **`wrangler.jsonc` exists to stop wrangler helping** — without it a deploy
+  runs `astro add cloudflare`. Never delete it; **adding a domain must NOT add a
+  `main`**; `not_found_handling` stays `"none"` until a `404.astro` lands.
+- ⚠️ **The hostname lives in three files** (`site.ts`, `astro.config.mjs`,
+  `wrangler.jsonc`); `smoke:prod` compares them before the network.
+- **After every deploy: `npm run verify:deploy` (is the live site THIS tree —
+  rendered HTML against `dist/`, fingerprints normalised; ⚠️ never compare the
+  hashes) then `npm run smoke:prod` (is it GOOD).** ⚠️ Neither is part of
+  `npm run build`. A release changing only island JS is invisible to
+  `verify:deploy` — verify a behaviour for those.
+- **`wrangler` stays out of `package.json`** (`npx` only).
+- ⚠️ **The fix must reach `main` before the next production deploy.**
+
+**➡️ The bullets in full, and the measured evidence:
+[`docs/reference/deployment.md`](./docs/reference/deployment.md) → "Deployment — the rules in full".**
 
 ### ⚠️ TWO CONFIGURATION INVARIANTS — VERIFY THEM AT EVERY PROMOTION
 

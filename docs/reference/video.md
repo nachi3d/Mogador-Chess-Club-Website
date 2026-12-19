@@ -509,3 +509,72 @@ something real to drive.
 pipeline and its three sources, the measured Lighthouse before/after, the
 accessibility decisions, the house plate, and the fixture that was watched to
 fail. **Read it before touching the facade or adding any third-party embed.**
+
+---
+
+## ⚠️ VIDEO — A FACADE, AND A SELF-HOSTED POSTER (Critical Feature 66) — the rules in full
+
+**Read when:** touching `VideoFacade.astro`, `video.css`, the poster script, `src/config/fixtures.ts`, or adding any third-party embed.
+
+*Moved verbatim from CLAUDE.md in v0.38.0; the rule and a pointer stay there.*
+
+## ⚠️ VIDEO — A FACADE, AND A SELF-HOSTED POSTER (Critical Feature 66)
+
+The `youtube` field on `traps` and `cours` renders `VideoFacade.astro`: a still,
+a play button and the title. Nothing is requested until the reader presses it;
+then an iframe is built pointing at **`youtube-nocookie.com`**.
+
+- ⚠️⚠️ **THE POSTER IS THE HALF THAT GETS LOST.** A plain iframe contacts Google
+  on page **load**, not on play — and so does `<img src="https://i.ytimg.com/…">`,
+  which is **the same Critical Feature 9 violation wearing a hostname nobody
+  thinks of as YouTube**, and *more* tempting because it deletes a build step.
+  Every poster is a committed file in `public/video/`, written by
+  `scripts/fetch-video-posters.mjs`, and ⚠️ **`check-content.mjs` FAILS THE BUILD**
+  when an id has no poster, because the obvious repair for a missing file is the
+  hot-link.
+- ⚠️ **The zero-request spec filters on `hostname !== localhost`, NEVER on
+  `includes('youtube')`.** A youtube-only filter passes a hot-linked poster
+  cleanly — which is the exact case it exists to catch.
+- ⚠️ **NO `preconnect` OR `dns-prefetch` FOR YOUTUBE, EVER.** It looks like a
+  free performance win and it completes a TLS handshake with Google before the
+  reader has decided anything.
+- ⚠️ **THE POSTER SCRIPT IS RUN BY HAND, LIKE `build-icons.mjs`** — never part of
+  `npm run build`; a Cloudflare build must need no image toolchain and no reach
+  to Google. ⚠️ **A thumbnail is a frame of the video**, so anybody else's takes
+  an author-supplied still under `src/assets/video/`.
+- ⚠️ **PLACEMENT IS ONE RULE, BOTH PAGES: BELOW the page's primary content, above
+  the way onward** — asserted at 390px and 360px, not trusted.
+  ⚠️ **`src/styles/video.css` is imported by `global.css` and is NOT scoped**, for
+  the same two reasons as `admin.css`.
+- ⚠️ **`/mentions-legales/#video` STATES WHAT A CLICK SENDS, and deliberately
+  UNDERSELLS `youtube-nocookie.com`.** Every facade links to it **before** the
+  click. If that section ever reads like reassurance rather than disclosure, it
+  is wrong.
+- ⚠️⚠️ **NO PUBLISHED CONTENT CARRIES A `youtube` ID TODAY.** The facade's
+  exercised path is a **FIXTURE**, not live content — see the rule below.
+  **Do not put a placeholder back on published content to give a spec something
+  to drive**; the first version did, and handed a reader "video unavailable" on a
+  real trap.
+
+### ⚠️ TEST FIXTURES — ROUTABLE, NEVER LISTED, NEVER IN PRODUCTION
+
+`src/config/fixtures.ts`. A fixture is content that exists **only** so a spec has
+something real to drive.
+
+⚠️ **TWO PREDICATES, AND THE SPLIT IS THE WHOLE DESIGN.** `isRoutable()` decides
+whether a page is emitted (fixtures: only when `PUBLIC_FIXTURES=true`);
+`isListed()` decides whether a reader can find it (fixtures: **never, in any
+build**). Collapsing them puts the fixture on `/pieges/` in every test build.
+⚠️ **`fixture` is a separate field from `draft`** — a draft will one day be
+published; a fixture must never be. ⚠️ **The default is OFF, because the default
+must be what production ships**, and ⚠️ **`PUBLIC_FIXTURES` must never go in
+`.env.local`** — same rule as `PUBLIC_AUTH_ENABLED`. By hand:
+`PUBLIC_FIXTURES=true npm run demo`. ⚠️ **No local spec can prove the OFF shape**,
+because the build under test is by construction the ON one; `npm run smoke:prod`
+fails if a fixture route answers anything but 404 on the live site, and that is
+on the promotion checklist.
+
+**➡️ [`docs/reference/video.md`](./docs/reference/video.md)** — the poster
+pipeline and its three sources, the measured Lighthouse before/after, the
+accessibility decisions, the house plate, and the fixture that was watched to
+fail. **Read it before touching the facade or adding any third-party embed.**
