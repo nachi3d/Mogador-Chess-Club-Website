@@ -11,6 +11,8 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.39.0] — 2026-12-20
+
 **In short:** six grades above the pieces. A learner now reads « Capitaine,
 Fou »: Fantassin → Écuyer → Capitaine → Commandant → Stratège → Général, each
 walked Pion → Dame. Being at the club counts: **25 points per session marked
@@ -33,8 +35,8 @@ walked Pion → Dame. Being at the club counts: **25 points per session marked
 - « Nouveau grade » notice, once per child (home and /progres/); guests too.
 - Prof dashboard: « Promus cette semaine », read-only.
 - Migration **0018_grade_seen** — `child_profiles.grade_seen` and
-  `mark_grade_seen()`. ⚠️ **Apply it to production at promotion**; without it
-  the notice stays silent and everything else works.
+  `mark_grade_seen()`. ✅ **Applied and verified on production before this
+  release**; without it the notice stays silent and everything else works.
 
 ### Changed
 - **Thresholds are fixed.** Adding content no longer recomputes them; it only
@@ -8532,7 +8534,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...v0.37.0
 [0.36.2]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...v0.36.2
