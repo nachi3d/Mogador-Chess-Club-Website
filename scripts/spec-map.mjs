@@ -28,13 +28,15 @@ export const SPEC_MAP = [
   /* ⚠️ An exercise now feeds the FILTER routes as well as the index: its
      level and its themes decide which static pages exist at all, so adding
      or retagging one can emit or delete a route. `index-cards.spec.ts` is
-     what catches a card whose destination stopped being built. */
-  [/^src\/content\/exercices\//, ['exercise.spec.ts', 'index-cards.spec.ts', 'exercise-filters.spec.ts']],
+     what catches a card whose destination stopped being built.
+     ⚠️ Content also moves the POINTS CEILING, which `progression.spec.ts`
+     reads off the page — batch 7 broke it at the gate, not on the branch. */
+  [/^src\/content\/exercices\//, ['exercise.spec.ts', 'index-cards.spec.ts', 'exercise-filters.spec.ts', 'progression.spec.ts']],
   [
     /^(src\/lib\/exercise-filters\.|src\/components\/ExerciseFilters\.|src\/pages\/(en\/)?exercices\/)/,
     ['exercise-filters.spec.ts', 'index-cards.spec.ts', 'smoke.spec.ts', 'themes.spec.ts'],
   ],
-  [/^src\/content\/(cours|lessons)\//, ['lessons.spec.ts', 'index-cards.spec.ts', 'video.spec.ts']],
+  [/^src\/content\/(cours|lessons)\//, ['lessons.spec.ts', 'index-cards.spec.ts', 'video.spec.ts', 'progression.spec.ts']],
   [/^src\/content\/tutoriel\//, ['tutorial.spec.ts']],
   /* The public agenda. ⚠️ The git collection is GONE — sessions come from the
      database via `scripts/fetch-agenda.mjs`, so the things that can break it
