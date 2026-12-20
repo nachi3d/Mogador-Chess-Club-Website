@@ -1,0 +1,32 @@
+{
+  "title_fr": "Une pièce que personne ne garde",
+  "title_en": "A piece nobody guards",
+  "slug": "piece-sans-defense",
+  "fen": "6k1/5ppp/8/8/3b4/8/5PPP/3R2K1 w - - 0 1",
+  "solution": [
+    "d1d4"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Avant de chercher une combinaison, fais le tour des pièces noires une par une : y en a-t-il une que personne ne défend ?",
+  "hint_en": "Before looking for a combination, go through the black pieces one by one: is there one that nobody defends?",
+  "level": "debutant",
+  "themes": [
+    "tactique",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "d1d4"
+      ],
+      "ends": "quiet",
+      "captures": "b"
+    },
+    {
+      "kind": "manual",
+      "note": "Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: Rxd4 wins a clean bishop (+7.1); the next best move is +2.9."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "title_fr": "Prendre la plus grosse",
+  "title_en": "Take the bigger one",
+  "slug": "prendre-la-plus-grosse",
+  "fen": "6k1/3r1ppp/2n5/4N3/8/7P/5PP1/6K1 w - - 0 1",
+  "solution": [
+    "e5d7"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Ton cavalier peut prendre deux pièces différentes. Avant de choisir, compte ce que vaut chacune.",
+  "hint_en": "Your knight can capture two different pieces. Before you choose, count what each one is worth.",
+  "level": "debutant",
+  "themes": [
+    "tactique",
+    "cavalier"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "e5d7"
+      ],
+      "ends": "quiet",
+      "captures": "r"
+    },
+    {
+      "kind": "manual",
+      "note": "Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: Nxd7 (0.0) wins the rook back and levels the game; Nxc6 takes the smaller piece (−3.0)."
+    }
+  ]
+}

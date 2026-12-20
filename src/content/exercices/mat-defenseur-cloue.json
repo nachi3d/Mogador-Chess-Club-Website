@@ -1,0 +1,33 @@
+{
+  "title_fr": "Mat — le défenseur cloué",
+  "title_en": "Mate — the pinned defender",
+  "slug": "mat-defenseur-cloue",
+  "fen": "6k1/6pp/4n3/6N1/2B5/8/8/3R2K1 w - - 0 1",
+  "solution": [
+    "d1d8"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Le cavalier noir a l'air de protéger la dernière rangée. Mais regarde ce qu'il y a derrière lui : a-t-il le droit de bouger ?",
+  "hint_en": "The black knight seems to guard the back rank. But look at what stands behind it: is it even allowed to move?",
+  "level": "debutant",
+  "themes": [
+    "mat",
+    "couloir",
+    "clouage",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "d1d8"
+      ],
+      "ends": "mate"
+    },
+    {
+      "kind": "pin",
+      "piece": "e6"
+    }
+  ]
+}

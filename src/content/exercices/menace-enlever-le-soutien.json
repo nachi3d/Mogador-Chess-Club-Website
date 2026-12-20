@@ -1,0 +1,33 @@
+{
+  "title_fr": "Repérer la menace — enlever le soutien",
+  "title_en": "Spot the threat — remove the support",
+  "slug": "menace-enlever-le-soutien",
+  "fen": "6k1/pp3ppp/8/5R2/8/5pPq/PP3P1P/R5K1 w - - 0 1",
+  "solution": [
+    "f5f3"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "La dame noire ne peut mater que si quelqu'un la soutient. Enlève ce soutien.",
+  "hint_en": "The black queen can only give mate if something backs her up. Take that support away.",
+  "level": "debutant",
+  "themes": [
+    "defense",
+    "menace",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "f5f3"
+      ],
+      "ends": "quiet",
+      "captures": "p"
+    },
+    {
+      "kind": "manual",
+      "note": "Exhaustive search, checked 2026-12-20: Rxf3 is the ONLY move after which Black has no mate in one (...Qg2#). Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: after Rxf3 the position holds (+0.6)."
+    }
+  ]
+}

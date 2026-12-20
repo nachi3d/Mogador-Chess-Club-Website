@@ -1,0 +1,38 @@
+{
+  "title_fr": "Mat en 2 — dame et cavalier",
+  "title_en": "Mate in 2 — queen and knight",
+  "slug": "mat-dame-et-cavalier",
+  "fen": "r3k2r/pp1p1ppp/8/4N2Q/8/8/5PPP/6K1 w - - 0 1",
+  "solution": [
+    "h5f7",
+    "f7d7"
+  ],
+  "opponentReplies": [
+    "e8d8"
+  ],
+  "onlyMove": true,
+  "hint_fr": "f7 n'est défendu que par le roi noir, et ton cavalier le vise. Après l'échec, cherche où ta dame peut finir, toujours protégée par lui.",
+  "hint_en": "f7 is defended only by the black king, and your knight is aiming at it. After the check, find where your queen can finish, still protected by the knight.",
+  "level": "intermediaire",
+  "themes": [
+    "mat",
+    "dame",
+    "cavalier"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "h5f7",
+        "e8d8",
+        "f7d7"
+      ],
+      "ends": "mate"
+    },
+    {
+      "kind": "manual",
+      "note": "Exhaustive search, checked 2026-12-20: Qxf7+ is the ONLY mate in 2 and there is no mate in 1; ...Kd8 is the only legal reply, then Qxd7# is the only mate."
+    }
+  ],
+  "forcedReplies": true
+}
