@@ -39,6 +39,7 @@ import Dashboard from '@components/home/Dashboard.astro';
 import ResumeResolver from '@components/progress/ResumeResolver.astro';
 import ScoreResolver from '@components/progress/ScoreResolver.astro';
 import AwardNotice from '@components/awards/AwardNotice.astro';
+import GradeNotice from '@components/grades/GradeNotice.astro';
 import { AUTH_ENABLED } from '@config/auth';
 
 interface Props {
@@ -110,6 +111,8 @@ const journey = await fullJourney(locale);
       Server-rendered `hidden`: a guest and a reader with nothing new get no
       element on screen and no request, so the first paint is unchanged. */}
   {AUTH_ENABLED && <AwardNotice locale={locale} shopLink />}
+  {/* v0.39 — a new grade, announced once. Guests too (local bookmark). */}
+  <GradeNotice locale={locale} />
 
   <Dashboard locale={locale} />
 

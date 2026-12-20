@@ -2844,6 +2844,21 @@ d’un vrai élève qui revient le samedi suivant.
 | 10 | Les quatre thèmes, clair et sombre | La pastille « Nouveau » et le texte secondaire se lisent ; chaque don est un bloc distinct |
 | 11 | `/en/` | « Tokens received », « Given by … », « Got it » — **jamais** « points » |
 
+### 7h. Grades et présence (v0.39, 0018)
+
+| # | Action | Attendu |
+|---|---|---|
+| 1 | Élève sans rien, `/progres/` | « Fantassin, Pion », 0 point, trois lignes à 0 |
+| 2 | Prof : marquer l’élève **présent** à une séance passée | Chez l’élève (après rechargement) : « Présence au club » 25 ; même total sur la carte parent et `/admin/eleve/` |
+| 3 | Prof : **excusé** puis **absent** | 0 point chacun |
+| 3b | Prof : corriger un « présent » en « absent » | L’élève perd ces 25 points (les points suivent le registre) |
+| 4 | Élève qui passe 1600 points | Carte « Nouveau grade » sur l’accueil et `/progres/` ; « Compris » la retire ici **et** sur un autre appareil |
+| 5 | Parent avec deux enfants | La carte n’apparaît que pour l’enfant actif ; changer d’enfant ne la montre pas pour l’autre |
+| 6 | `/admin/` | « Promus cette semaine » liste l’élève, « nouveau grade » ; aucun bouton |
+| 7 | `/en/progres/` | « Squire, Pawn », « Club attendance », « Got it » |
+| 8 | Les quatre thèmes, clair et sombre | La carte et les trois lignes se lisent |
+| 9 | Déconnexion | La ligne « Présence au club » revient à 0 sur l’appareil |
+
 ### ⚠️ After a release — a returning visitor sees it on the first visit (v0.36.2)
 
 On a phone that has visited the site before (so the service worker is installed):

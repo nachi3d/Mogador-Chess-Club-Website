@@ -37,7 +37,26 @@
 const LEVELS = ['debutant', 'intermediaire', 'avance'] as const;
 
 /** The award buckets a total is broken into. */
-export type LedgerSource = 'basics' | 'lessons' | 'exercises' | 'games';
+export type LedgerSource = 'basics' | 'lessons' | 'exercises' | 'games' | 'attendance';
+
+/**
+ * The three plain lines a learner, a parent and a prof read (v0.39): what was
+ * LEARNED on the site, what was WON against the engine, and what being AT the
+ * club earned. Learning is the three content buckets added together.
+ */
+export interface PointLines {
+  readonly learning: number;
+  readonly games: number;
+  readonly attendance: number;
+}
+
+export function pointLines(sources: Readonly<Record<LedgerSource, number>>): PointLines {
+  return {
+    learning: sources.basics + sources.lessons + sources.exercises,
+    games: sources.games,
+    attendance: sources.attendance,
+  };
+}
 
 /**
  * One scoreable unit, exactly as `scoreboard.ts` serialises it.
@@ -59,7 +78,10 @@ export interface LedgerCatalogue {
   readonly entries: readonly LedgerEntry[];
   readonly wins: Readonly<Record<string, number>>;
   readonly winCap: number;
-  readonly ranks: readonly { readonly id: string; readonly min: number }[];
+  /** The thirty steps, lowest first: piece `id`, grade `g`, threshold `min`. */
+  readonly ranks: readonly { readonly id: string; readonly g?: string; readonly min: number }[];
+  /** Points per session marked PRESENT. Absent from a pre-v0.39 catalogue → 0. */
+  readonly attendance?: number;
 }
 
 /** What one board's record looks like, from either source. */
@@ -80,6 +102,12 @@ export interface LedgerRecord {
 export interface LedgerInput {
   readonly exercises: Readonly<Record<string, LedgerRecord>>;
   readonly games: Readonly<Record<string, { readonly wins?: number }>>;
+  /**
+   * Sessions marked PRESENT — a count of `attendance` rows with that status,
+   * read under RLS by whoever is asking (v0.39). A guest, and an account no
+   * prof has marked, simply has none.
+   */
+  readonly attendance?: number;
 }
 
 export interface LedgerResult {
@@ -99,8 +127,17 @@ export interface LedgerResult {
   readonly solvedExercises: number;
   /** True when any completed entry ends in checkmate. */
   readonly mate: boolean;
+  /** The piece held — `pion` … `dame`. */
   readonly rank: string;
+  /** The grade it is held in — `fantassin` … `general`. */
+  readonly grade: string;
+  /** 0–29: where on the thirty-step ladder. */
+  readonly step: number;
+  /** The next step's piece and grade, or null at Général, Dame. */
   readonly next: string | null;
+  readonly nextGrade: string | null;
+  /** Sessions counted — the attendance line divided by its award. */
+  readonly sessions: number;
   readonly remaining: number;
   /** 0–1 through the current rank's band; 1 at the top rank. */
   readonly progress: number;
@@ -129,6 +166,7 @@ export function computeLedger(
     lessons: 0,
     exercises: 0,
     games: 0,
+    attendance: 0,
   };
 
   const solved = (key: string) => input.exercises[key]?.solved === true;
@@ -158,7 +196,13 @@ export function computeLedger(
     sources.games += Math.min(wins, catalogue.winCap) * (catalogue.wins[level] ?? 0);
   }
 
-  const points = sources.basics + sources.lessons + sources.exercises + sources.games;
+  /* ⚠️ PRESENT ONLY, ONCE PER SESSION — the caller counts rows whose primary
+     key is (session, child), so a session cannot be counted twice. */
+  const sessions = count(input.attendance);
+  sources.attendance = sessions * count(catalogue.attendance);
+
+  const points =
+    sources.basics + sources.lessons + sources.exercises + sources.games + sources.attendance;
 
   let index = 0;
   for (let i = 0; i < catalogue.ranks.length; i += 1) {
@@ -175,7 +219,11 @@ export function computeLedger(
     solvedExercises,
     mate,
     rank: rank.id,
+    grade: rank.g ?? 'fantassin',
+    step: index,
     next: next ? next.id : null,
+    nextGrade: next ? (next.g ?? 'fantassin') : null,
+    sessions,
     remaining: next ? Math.max(0, next.min - points) : 0,
     progress: next && span > 0 ? Math.min(1, (points - rank.min) / span) : 1,
   };

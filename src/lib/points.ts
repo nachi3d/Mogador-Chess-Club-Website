@@ -156,156 +156,163 @@ export function gamePoints(wins: Readonly<Partial<Record<Level, number>>>): numb
   return total;
 }
 
-/* ───────────────────────────── the ranks ─────────────────────────────── */
+/* ─────────────────────────── attendance (v0.39) ──────────────────────── */
+
+/**
+ * A session the learner was marked PRESENT at.
+ *
+ * ⚠️ FROM ROWS A LEARNER CANNOT WRITE. The `attendance` table has no INSERT,
+ * UPDATE or DELETE policy for a family (0001, 0005): a prof marks the
+ * register and nobody else can. The ledger counts PRESENT rows — `excuse` and
+ * `absent` pay nothing and cost nothing — and the primary key
+ * `(session_id, child_id)` is what makes it once per session.
+ *
+ * ⚠️ IT FOLLOWS THE REGISTER. A prof who corrects a mis-tap from `present` to
+ * `absent` corrects the total with it; there is no "points already paid"
+ * table that could disagree with the register (derived, never banked — CF33).
+ * Sessions are never deleted by the admin UI (cancelled instead), so a marked
+ * register is not lost by tidying up.
+ */
+export const AWARD_ATTENDANCE = 25;
+
+/* ───────────────────────────── the ladder ────────────────────────────── */
 
 export type RankId = 'pion' | 'cavalier' | 'fou' | 'tour' | 'dame';
 
-export interface Rank {
+/** The six grades, lowest first. Each is walked Pion → Dame. */
+export type GradeId = 'fantassin' | 'ecuyer' | 'capitaine' | 'commandant' | 'stratege' | 'general';
+
+export const GRADES: readonly GradeId[] = [
+  'fantassin',
+  'ecuyer',
+  'capitaine',
+  'commandant',
+  'stratege',
+  'general',
+];
+
+export const PIECES: readonly RankId[] = ['pion', 'cavalier', 'fou', 'tour', 'dame'];
+
+/** One of the thirty steps: a grade and a piece, held at or above `min`. */
+export interface Step {
+  readonly grade: GradeId;
   readonly id: RankId;
-  /** Points at or above which this rank is held. */
   readonly min: number;
 }
 
+/** @deprecated name kept for the five-piece shape; a Step is a Rank plus its grade. */
+export type Rank = Step;
+
 /**
- * ⚠️ RE-SPACED AGAINST THE CONTENT THAT EXISTS TODAY. The E3 numbers were set
- * against a 350-point ceiling and the site had grown to 965 — every threshold
- * had silently become about a quarter as hard.
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️⚠️ THE THRESHOLDS ARE FIXED. ADDING CONTENT DOES NOT MOVE THEM (v0.39,
+ * SEÀN'S DECISION). New content only lets a learner climb faster.
  *
- * ⚠️⚠️ AND THEN RE-SPACED AGAIN, IN THE SAME RELEASE, WHEN THREE DUPLICATE
- * EXERCISES WERE CUT. That is not churn; it is the liability at the bottom of
- * this block firing immediately, in the SHRINK direction nobody thinks about.
- * Removing 65 points of content pushed Dame (then 800) ABOVE the learning
- * ceiling (then 780) — quietly making the top rank unreachable without games,
- * which is the one property this table is not allowed to lose. **Cutting
- * content moves these numbers exactly as adding it does.**
+ * Until v0.38 the five piece thresholds were re-spaced against `ceilingOf()`
+ * every time content grew or shrank (three times in one year), and each
+ * raise demoted somebody. That rule is GONE. These thirty numbers are part
+ * of what a grade MEANS; a change to them is a decision about the ladder,
+ * made by a person, with the CHANGELOG saying who moves — never a side
+ * effect of publishing an exercise.
+ * ═════════════════════════════════════════════════════════════════════════
  *
- * ⚠️⚠️ AND A THIRD TIME FOR CONTENT BATCH 6 — sixteen `avance` exercises, the
- * first of that level. They add 675 points (16 × 40, plus the +5 mate bonus on
- * the seven that end in mate), which is 75% more than everything that existed
- * before them. Left alone, Dame (740) would have sat at 51% of the learning
- * ceiling: the top rank, reachable without touching the advanced tier at all.
+ * FANTASSIN IS TODAY'S LADDER, UNCHANGED — 0 / 75 / 200 / 790 / 1380 — so
+ * nobody moves backwards on launch day. What each of those five is FOR is
+ * unchanged too (docs/reference/progression.md → "What each rank is for").
  *
- * ⚠️ MEASURED, NOT ESTIMATED. Read off the built catalogue, not counted by
- * hand:
+ * ÉCUYER STARTS AT 1600, which is the one number the launch forces: full
+ * marks on today's site is 1575 (1455 to learn + 120 from games), so with no
+ * attendance nobody can leave Fantassin on launch day, and a learner on
+ * Fantassin, Dame keeps it. Fantassin therefore costs 1600.
  *
- *   13 tutorial steps      × 5   =   65
- *   18 lessons with boards × 10  =  180
- *   24 débutant/intermédiaire    =  535   (incl. the +5 mate bonuses)
- *   16 avancé exercises          =  675   (16 × 40 + 7 × 5)
+ * EVERY LATER GRADE COSTS 2000, in five equal pieces of 400. 400 is sixteen
+ * sessions at 25: eight weeks for a learner at both weekly sessions, sixteen
+ * for a learner at one.
  *
- * (The previous breakdown read "19 lessons = 190" and "24 exercises = 525".
- * Its TOTAL, 780, was right and its parts were not — the catalogue measured
- * 180 and 535. Which is the argument for reading it off the build.)
- *   ──────────────────────────────────
- *   everything there is to learn   1455
- *   games, both wins at all three   120   (2×5 + 2×15 + 2×40)
- *   ──────────────────────────────────
- *   FULL MARKS TODAY               1575
+ * ⚠️ WHY 2000 AND NOT 1400. The first cut (1400 / 280) assumed ONE session a
+ * week. The club meets TWICE — Wednesday and Saturday — and Seàn's rule was:
+ * keep the table unless a learner at both sessions reaches Général in under
+ * three years. At 1400 they did, in 2.7. At 2000 the fastest realistic case
+ * is 3.9 years, and it stays above three even if new content doubles.
  *
- * | Rank     | Points | % of 1575 | What it actually takes |
- * |----------|--------|-----------|------------------------|
- * | Pion     |      0 |        0% | arriving |
- * | Cavalier |     75 |        5% | the whole tutorial, or most of it plus an exercise |
- * | Fou      |    200 |       13% | the basics, a full course, and a handful of exercises |
- * | Tour     |    790 |       50% | half of everything — about all the teaching below the advanced tier |
- * | Dame     |   1380 |       88% | very nearly all the teaching, the advanced tier included |
+ *   Grade        Pion  Cavalier   Fou  Tour  Dame
+ *   Fantassin       0        75   200   790  1380
+ *   Écuyer       1600      2000  2400  2800  3200
+ *   Capitaine    3600      4000  4400  4800  5200
+ *   Commandant   5600      6000  6400  6800  7200
+ *   Stratège     7600      8000  8400  8800  9200
+ *   Général      9600     10000 10400 10800 11200
  *
- * ⚠️ WHY CAVALIER AND FOU DID NOT MOVE IN BATCH 6, when "every threshold gets
- * cheaper" is the reason this block exists. Their % fell, but their definition
- * is a SPECIFIC BODY OF WORK — the tutorial; the tutorial plus one course plus
- * a few exercises — and none of that work changed. The cost of reaching them is
- * exactly what it was. Tour and Dame are defined against EVERYTHING ("half",
- * "very nearly all"), so they are the two that must follow the ceiling. If a
- * proportional Fou is wanted instead, 22% of 1575 is 350.
+ * ⚠️ HOW LONG GÉNÉRAL TAKES, so the next person can argue with the inputs
+ * rather than the outcome. A learner who does all of today's content (1575)
+ * needs 8025 more. September–June is about 36 club weeks, two sessions each:
  *
- * ⚠️ WHAT EACH RANK IS *FOR* — the part a number cannot say, and the reason the
- * next person to re-tune these has something to argue with:
+ *   both sessions, all 72   1800/yr + ~250 new content  →  3.9 years
+ *   both sessions, ~64      1600/yr + ~250              →  4.3 years
+ *   both, no new content    1600–1800/yr                →  4.5–5.0 years
+ *   one session, all 36      900/yr + ~250              →  7.0 years
+ *   one session, ~32         800/yr + ~250              →  7.6 years
+ *   one, no new content      800–900/yr                 →  8.9–10 years
  *
- * - **Pion — you turned up.** It exists so nobody is rankless. It is not
- *   earned and must never require anything.
+ * (Even at 500 new points a year, both sessions every time is 3.5 years.)
  *
- * - **Cavalier — you have the rules.** The "achievable in one sitting" rank,
- *   aimed at a child who had never played before today. 75 is the finished
- *   tutorial (65) plus a little, so it lands *just after* the basics rather
- *   than during them: finishing should feel like completing something and then
- *   being given something, in that order. ⚠️ **Unmoved by the cuts**, because
- *   the tutorial did not change — a threshold pinned to a specific body of work
- *   should not drift when unrelated content moves.
+ * ⚠️ ATTENDANCE WILL CARRY MOST OF IT, AND THAT IS WHAT THESE NUMBERS SAY.
+ * Past Fantassin, about three points in four come from being there. Grades
+ * measure perseverance at the club; the pieces of Fantassin still measure
+ * the work on the site.
  *
- * - **Fou — you have started properly.** The basics plus a whole course plus a
- *   few exercises. The first rank that cannot be reached in one sitting, which
- *   is the point: it marks the difference between having seen the site and
- *   having used it.
- *
- * - **Tour — you are a serious student.** Half of everything. Since batch 6
- *   that is roughly the whole of the débutant and intermédiaire teaching (780)
- *   with a little to spare — or less of it plus the first advanced exercises,
- *   or plus games. By here hints have usually cost some points, so Tour is
- *   where PLAY starts carrying part of the load — never required, but the
- *   natural way to cover the gap.
- *
- * - **Dame — you have done very nearly all of it.** 1380 against a learning
- *   ceiling of 1455 — the same 95% of the teaching that 740/780 was. This is
- *   the direction doc's non-negotiable — *un rang gagné en cliquant ne dure pas
- *   deux minutes face à un ado*. ⚠️ **Dame still does NOT require games**:
- *   1455 > 1380, so a student who only ever studies reaches it. The 75-point
- *   gap is the slack for about four or five hinted advanced exercises (a hint
- *   costs 16–18 there), and games can cover it instead.
- *
- * ⚠️⚠️ RAISING THESE DEMOTES EXISTING READERS, AND THAT IS A KNOWN, ACCEPTED
- * COST — SEÀN'S CALL, NOT AN OVERSIGHT.
- *
- * The rule that stood here said thresholds "may only ever move in the direction
- * that does NOT demote a reader who already holds a rank... in practice raising
- * them only alongside a `v2` progress key, or not at all." That rule was right
- * about the harm and wrong about the remedy: bumping the key to `v2` would
- * DELETE every reader's records to protect their rank badge, trading a visible
- * demotion for actual data loss. Demotion is the lesser harm and it is the one
- * taken.
- *
- * Concretely: a reader on 250 points was Tour and is now Fou. Nothing they did
- * is lost — points are DERIVED (Critical Feature 33), every record is intact,
- * and the same work now measures against a site three times the size.
- *
- * ⚠️ THE NEXT PERSON TO CHANGE THE CONTENT INHERITS THIS AGAIN, IN EITHER
- * DIRECTION. These are absolute numbers against a moving ceiling. **Recompute
- * against `ceilingOf()` and check Dame is still below the LEARNING ceiling** —
- * that single comparison is what the second re-spacing above existed to
- * restore. The durable fix is to express thresholds as a FRACTION of the
- * ceiling, deliberately not done here: it changes what a rank means from "this
- * much work" to "this much of what exists", and a reader whose rank falls
- * because somebody else published an exercise is a worse surprise than this
- * one.
+ * ⚠️ TESTED AS DATA: the `ladder` scenario of `check-sync.mjs` asserts the
+ * table above is exactly this array, ascending, and that the Fantassin row
+ * is today's.
  */
-export const RANKS: readonly Rank[] = [
-  { id: 'pion', min: 0 },
-  { id: 'cavalier', min: 75 },
-  { id: 'fou', min: 200 },
-  { id: 'tour', min: 790 },
-  { id: 'dame', min: 1380 },
+export const LADDER: readonly Step[] = [
+  { grade: 'fantassin', id: 'pion', min: 0 },
+  { grade: 'fantassin', id: 'cavalier', min: 75 },
+  { grade: 'fantassin', id: 'fou', min: 200 },
+  { grade: 'fantassin', id: 'tour', min: 790 },
+  { grade: 'fantassin', id: 'dame', min: 1380 },
+  ...(['ecuyer', 'capitaine', 'commandant', 'stratege', 'general'] as const).flatMap((grade, g) =>
+    PIECES.map((id, p) => ({ grade, id, min: 1600 + g * 2000 + p * 400 })),
+  ),
 ];
 
-/** The rank held at a given total, and how far the next one is. */
-export function rankAt(points: number): {
-  readonly rank: Rank;
-  readonly next: Rank | null;
-  /** 0–1 through the current band. 1 when there is no next rank. */
+/** Fantassin's five — today's ladder, kept addressable by name. */
+export const RANKS: readonly Step[] = LADDER.slice(0, 5);
+
+/** The step held at a given total, and how far the next one is. */
+export function stepAt(points: number): {
+  readonly step: Step;
+  readonly index: number;
+  readonly next: Step | null;
+  /** 0–1 through the current band. 1 at Général, Dame. */
   readonly progress: number;
 } {
   let index = 0;
-  for (let i = 0; i < RANKS.length; i += 1) {
-    if (points >= RANKS[i]!.min) index = i;
+  for (let i = 0; i < LADDER.length; i += 1) {
+    if (points >= LADDER[i]!.min) index = i;
   }
-  const rank = RANKS[index]!;
-  const next = RANKS[index + 1] ?? null;
-  if (!next) return { rank, next: null, progress: 1 };
-  const span = next.min - rank.min;
+  const step = LADDER[index]!;
+  const next = LADDER[index + 1] ?? null;
+  if (!next) return { step, index, next: null, progress: 1 };
+  const span = next.min - step.min;
   return {
-    rank,
+    step,
+    index,
     next,
-    progress: span > 0 ? Math.min(1, Math.max(0, (points - rank.min) / span)) : 1,
+    progress: span > 0 ? Math.min(1, Math.max(0, (points - step.min) / span)) : 1,
   };
 }
+
+/** @deprecated — `stepAt`. Kept so a caller reading `.rank` still compiles. */
+export function rankAt(points: number): {
+  readonly rank: Step;
+  readonly next: Step | null;
+  readonly progress: number;
+} {
+  const { step, next, progress } = stepAt(points);
+  return { rank: step, next, progress };
+}
+
 
 /* ────────────────────────── the achievements ─────────────────────────── */
 

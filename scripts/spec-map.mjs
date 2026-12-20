@@ -131,7 +131,13 @@ export const SPEC_MAP = [
   /* E3 — the ledger, the ranks, the streak and the achievements. The policy
      and the catalogue builder are one feature with one spec; the surfaces that
      display them are mapped alongside their own specs below. */
-  [/^src\/lib\/(points|scoreboard|score)\./, ['progression.spec.ts']],
+  [/^src\/lib\/(points|scoreboard|score)\./, ['progression.spec.ts', 'grades.spec.ts']],
+  /* v0.39 — grades and attendance points: the notice, the step labels, the
+     "promus cette semaine" computation. */
+  [
+    /^(src\/lib\/(grade-notice-ui|step-labels|promotions)\.|src\/components\/grades\/)/,
+    ['grades.spec.ts', 'progression.spec.ts', 'admin.spec.ts', 'themes.spec.ts'],
+  ],
   [/^src\/components\/progress\/ScoreResolver\./, ['progression.spec.ts', 'resume.spec.ts']],
   [/^src\/styles\/score\./, ['progression.spec.ts', 'themes.spec.ts']],
   [/^src\/components\/progress\//, ['resume.spec.ts', 'main-menu.spec.ts', 'mobile-app.spec.ts']],
@@ -244,6 +250,8 @@ export const SPEC_MAP = [
       'shop-ui.spec.ts',
       /* 0017 — the award read cursor and the two functions over it. */
       'award-notice.spec.ts',
+      /* 0018 — the grade read cursor, and the register a family cannot write. */
+      'grades.spec.ts',
     ],
   ],
   /* The recurrence expansion is pure and its spec runs with no credentials and
@@ -255,7 +263,7 @@ export const SPEC_MAP = [
      the student's own total and `admin.spec.ts` pins the two implementations
      equal. A change to the summation that only ran one of them would prove
      nothing about the thing the split exists to protect. */
-  [/^src\/lib\/ledger\./, ['admin.spec.ts', 'progression.spec.ts', 'shop-ui.spec.ts']],
+  [/^src\/lib\/ledger\./, ['admin.spec.ts', 'progression.spec.ts', 'shop-ui.spec.ts', 'grades.spec.ts']],
   /* v0.34.0 points audit — the readers a PROF and a PARENT see. The row-cap
      pager, the admin list readers, and the surfaces printing a total or an
      "exercices résolus" count all reach the spec that seeds past the cap.
@@ -265,7 +273,7 @@ export const SPEC_MAP = [
     /^src\/(lib\/(ledger|paged|admin)\.|components\/(account\/FamilySection|pages\/admin\/Admin(Student|Students|Dashboard)Page)\.)/,
     ['points-integrity.spec.ts'],
   ],
-  [/^src\/lib\/progress\./, ['progress-sync.spec.ts']],
+  [/^src\/lib\/progress(-sync)?\./, ['progress-sync.spec.ts', 'grades.spec.ts']],
   [/^src\/components\/pages\/AccountPage\./, ['progress-sync.spec.ts']],
   /* The offline sync check proves the logic; this spec proves it in a browser
      against real PostgREST and RLS. Both, whenever either half moves. */
@@ -335,7 +343,7 @@ export const SPEC_MAP = [
   [/^src\/components\/(Header|SettingsLink|AccountButton)\./, ['mobile-app.spec.ts', 'main-menu.spec.ts', 'smoke.spec.ts', 'auth.spec.ts', 'resume.spec.ts']],
   [/^src\/components\/(CardGrid|NumberedCard|ProgressStates|LevelBadge)\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/home\//, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'progression.spec.ts']],
-  [/^src\/components\/pages\/HomePage\./, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'award-notice.spec.ts']],
+  [/^src\/components\/pages\/HomePage\./, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'award-notice.spec.ts', 'grades.spec.ts']],
   [/^src\/components\/pages\/(Trap|Exercice)Page\./, ['mobile-fit.spec.ts']],
   /* Both mount the facade — the two placements the one rule produces. */
   [/^src\/components\/pages\/(Trap|CourseDetail)Page\./, ['video.spec.ts']],
@@ -362,7 +370,7 @@ export const SPEC_MAP = [
     /^(src\/config\/fixtures\.|src\/content\/traps\/fixture-)/,
     ['video.spec.ts', 'index-cards.spec.ts', 'lessons.spec.ts', 'smoke.spec.ts'],
   ],
-  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'progress-sync.spec.ts', 'play-takeback.spec.ts']],
+  [/^src\/components\/pages\/ProgressPage\./, ['mobile-app.spec.ts', 'resume.spec.ts', 'progression.spec.ts', 'progress-sync.spec.ts', 'play-takeback.spec.ts', 'grades.spec.ts']],
   [/^src\/components\/pages\/(Cours|Exercices|Pieges|TutorialIndex)Page\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'resume.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/pages\/ExercicesPage\./, ['exercise-filters.spec.ts']],
   /* Both consume the fixture predicates — the index draws the cards and the hub

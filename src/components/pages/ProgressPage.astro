@@ -54,6 +54,7 @@ import { localizePath } from '@i18n/paths';
 import ResumeResolver from '@components/progress/ResumeResolver.astro';
 import ResumeCard from '@components/progress/ResumeCard.astro';
 import ScoreResolver from '@components/progress/ScoreResolver.astro';
+import GradeNotice from '@components/grades/GradeNotice.astro';
 import { scoreCatalogue } from '@lib/scoreboard';
 
 interface Props {
@@ -157,14 +158,21 @@ const nextSeed = everything.slice(0, NEXT_COUNT);
 const catalogue = await scoreCatalogue(locale);
 const achievements = catalogue.achievements;
 
-/** The server's honest starting point: nobody has any points, so Pion. */
-const rankSeed = t('score.rank.pion');
+/** The server's honest starting point: nobody has any points, so the
+    first step — "Fantassin, Pion" (v0.39: grade, then piece). */
+const step = (grade: string, piece: string) =>
+  t('score.step').replace('%s', grade).replace('%s', piece);
+const rankSeed = step(t('score.grade.fantassin'), t('score.rank.pion'));
+const nextSeed1 = step(t('score.grade.fantassin'), t('score.rank.cavalier'));
 
-const SOURCES = [
-  { id: 'basics', key: 'score.source.basics' },
-  { id: 'lessons', key: 'score.source.lessons' },
-  { id: 'exercises', key: 'score.source.exercises' },
-  { id: 'games', key: 'score.source.games' },
+/* ⚠️ THREE PLAIN LINES (v0.39): what was learned on the site, what was won,
+   and what being at the club earned. The four content buckets used to be
+   listed apart; a learner and a parent asked "where do the points come
+   from", and three answers is that question's size. */
+const LINES = [
+  { id: 'learning', key: 'score.line.learning' },
+  { id: 'games', key: 'score.line.games' },
+  { id: 'attendance', key: 'score.line.attendance' },
 ] as const;
 
 /**
@@ -305,6 +313,9 @@ function achievementLabel(id: string): string {
         award values were worked out at build time. Every figure here is
         derived from records that exist; none of it is stored as a balance.
         See `src/lib/points.ts` → derived, never banked. */}
+    {/* v0.39 — a new grade, announced once, right above the rank it names. */}
+    <GradeNotice locale={locale} />
+
     <section class="progress-block" aria-labelledby="progress-rank">
       <h2 class="progress-block-title" id="progress-rank">{t('progress.rank')}</h2>
       {/* ── v2-S3 — the sync state, and nothing more ────────────────────────
@@ -315,7 +326,7 @@ function achievementLabel(id: string): string {
       <p class="progress-sync" data-testid="progress-sync-state" hidden></p>
 
       <div class="score-head">
-        <p class="score-rank" data-score-rank>{rankSeed}</p>
+        <p class="score-rank" data-score-rank data-testid="score-step">{rankSeed}</p>
         <p class="score-points">
           <b data-score-points>0</b> {t('score.points')}
         </p>
@@ -339,7 +350,7 @@ function achievementLabel(id: string): string {
       >
         {t('score.next')
           .replace('%s', String(catalogue.ranks[1]?.min ?? 0))
-          .replace('%s', t('score.rank.cavalier'))}
+          .replace('%s', nextSeed1)}
       </p>
 
       {/* A run of one is not a run: hidden below two, and never shown as a
@@ -359,16 +370,17 @@ function achievementLabel(id: string): string {
       <h2 class="progress-block-title" id="progress-breakdown">{t('score.breakdown')}</h2>
       <ul class="progress-rows">
         {
-          SOURCES.map((source) => (
-            <li class="progress-row">
-              <span class="progress-row-label">{t(source.key)}</span>
+          LINES.map((line) => (
+            <li class="progress-row" data-testid={`score-line-${line.id}`}>
+              <span class="progress-row-label">{t(line.key)}</span>
               <span class="progress-row-count">
-                <b data-score-source={source.id}>0</b> {t('score.points')}
+                <b data-score-line={line.id}>0</b> {t('score.points')}
               </span>
             </li>
           ))
         }
       </ul>
+      <p class="progress-note">{t('score.line.attendanceNote')}</p>
     </section>
 
     {/* ── Jetons given by a prof ──────────────────────────────────────────

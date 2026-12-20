@@ -16,9 +16,19 @@
 
 export interface ScoreState {
   readonly points: number;
-  readonly sources: Readonly<Record<'basics' | 'lessons' | 'exercises' | 'games', number>>;
+  readonly sources: Readonly<Record<'basics' | 'lessons' | 'exercises' | 'games' | 'attendance', number>>;
+  /** The piece id. */
   readonly rank: string;
+  /** The whole step, "Capitaine, Fou" (v0.39). */
   readonly rankLabel: string;
+  readonly grade: string;
+  readonly gradeLabel: string;
+  /** 0 Fantassin … 5 Général. */
+  readonly gradeIndex: number;
+  /** 0–29 on the ladder. */
+  readonly step: number;
+  readonly sessions: number;
+  readonly lines: Readonly<{ learning: number; games: number; attendance: number }>;
   readonly next: string | null;
   readonly nextLabel: string | null;
   readonly remaining: number;

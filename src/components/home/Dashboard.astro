@@ -165,11 +165,41 @@ const sessionVenue = session ? (session.venue ?? site.venue.name) : null;
         placeholder ever was.
         The server seeds Pion and 0, which is exactly true of a first visit. */}
     <span class="dash-stat dash-stat-rank" data-testid="dash-rank">
-      <b data-score-rank>{t('score.rank.pion')}</b>
+      <b data-score-rank>{t('score.step').replace('%s', t('score.grade.fantassin')).replace('%s', t('score.rank.pion'))}</b>
       <span aria-hidden="true"> · </span>
       <b data-score-points>0</b> {t('score.points')}
     </span>
   </p>
+
+  {/* ── 3b. The next step, and where the points came from (v0.39) ──────────
+      Filled by `ScoreResolver` in the first paint, like the line above. The
+      server seeds the truth for a first visit: Fantassin, Cavalier is 75
+      away, and every line is 0. Three plain lines, the same three as
+      /progres/ — a parent glancing at a phone reads the same answer. */}
+  <p
+    class="dash-step-next"
+    data-score-next-wrap
+    data-score-next-pattern={t('score.next')}
+    data-testid="dash-next-step"
+  >
+    {t('score.next')
+      .replace('%s', '75')
+      .replace('%s', t('score.step').replace('%s', t('score.grade.fantassin')).replace('%s', t('score.rank.cavalier')))}
+  </p>
+  <ul class="dash-lines" data-testid="dash-lines">
+    {
+      ([
+        ['learning', 'score.line.learning'],
+        ['games', 'score.line.games'],
+        ['attendance', 'score.line.attendance'],
+      ] as const).map(([id, key]) => (
+        <li class="dash-line">
+          <span>{t(key)}</span>
+          <b data-score-line={id}>0</b>
+        </li>
+      ))
+    }
+  </ul>
 
   {/* ── 4. Prochaine séance ───────────────────────────────────────────── */}
   {
@@ -425,6 +455,38 @@ const sessionVenue = session ? (session.venue ?? site.venue.name) : null;
      the accent that the numbers beside it do not. */
   .dash-stat-rank b:first-child {
     color: var(--mcc-accent-text);
+  }
+
+  /* ── 3b. Next step and the three lines ────────────────────────────── */
+  .dash-step-next {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--mcc-text-secondary);
+  }
+
+  .dash-step-next[hidden] {
+    display: none;
+  }
+
+  .dash-lines {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    color: var(--mcc-text-secondary);
+  }
+
+  .dash-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .dash-line b {
+    color: var(--mcc-text-primary);
+    font-variant-numeric: tabular-nums;
   }
 
   /* ── 4. Next session ────────────────────────────────────────────────── */

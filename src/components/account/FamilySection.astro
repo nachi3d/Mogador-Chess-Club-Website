@@ -65,6 +65,7 @@
  */
 import type { Locale } from '@config/site';
 import { useTranslations } from '@i18n/ui';
+import { stepLabels } from '@lib/step-labels';
 import { scoreCatalogue } from '@lib/scoreboard';
 /* ⚠️ A REAL STYLESHEET, NOT A SCOPED `<style>`. Every card below is built at
    runtime and would not carry Astro's build-time scoping attribute. See the
@@ -90,15 +91,11 @@ const catalogue = {
   wins: full.wins,
   winCap: full.winCap,
   ranks: full.ranks,
+  attendance: full.attendance,
 };
 
-const rankLabels: Record<string, string> = {
-  pion: t('score.rank.pion'),
-  cavalier: t('score.rank.cavalier'),
-  fou: t('score.rank.fou'),
-  tour: t('score.rank.tour'),
-  dame: t('score.rank.dame'),
-};
+/* v0.39 — "Capitaine, Fou", keyed `<grade>:<piece>`. */
+const rankLabels = stepLabels(t);
 ---
 
 <section
@@ -197,6 +194,7 @@ const rankLabels: Record<string, string> = {
   import { effectiveShape, type EffectiveShape } from '@lib/account-shape';
   import { computeLedger, type LedgerCatalogue } from '@lib/ledger';
   import { selectAll } from '@lib/paged';
+  import { stepLabel } from '@lib/step-labels';
 
   const root = document.querySelector('[data-testid="family"]') as HTMLElement | null;
   const heading = document.querySelector('[data-testid="profiles-heading"]') as HTMLElement | null;
@@ -232,7 +230,9 @@ const rankLabels: Record<string, string> = {
     readonly points: number;
     readonly solved: number;
     readonly rank: string;
+    readonly grade: string;
     readonly next: string | null;
+    readonly nextGrade: string | null;
     readonly remaining: number;
     readonly progress: number;
   }
@@ -354,7 +354,7 @@ const rankLabels: Record<string, string> = {
     const rank = document.createElement('span');
     rank.className = 'child-rank';
     rank.dataset['testid'] = 'child-rank';
-    rank.textContent = rankLabels[standing.rank] ?? standing.rank;
+    rank.textContent = stepLabel(rankLabels, standing.grade, standing.rank);
 
     const points = document.createElement('span');
     points.className = 'child-metric';
@@ -380,7 +380,7 @@ const rankLabels: Record<string, string> = {
     next.textContent = standing.next
       ? msg('msgNext')
           .replace('%s', String(standing.remaining))
-          .replace('%s', rankLabels[standing.next] ?? standing.next)
+          .replace('%s', stepLabel(rankLabels, standing.nextGrade, standing.next))
       : msg('msgTop');
 
     wrap.append(rank, points, solved, bar, next);
@@ -678,7 +678,9 @@ const rankLabels: Record<string, string> = {
     /* ⚠️ NO `point_awards` SINCE 0016 — a prof's award is a jeton, spent at
        the shop, and never part of the points a card ranks by. */
     /* ⚠️ PAGED — a bare select stops at the project's row cap. See `paged.ts`. */
-    const [progress, games] = await Promise.all([
+    /* ⚠️ v0.39: the register too — PRESENT rows only, read under RLS
+       (`attendance_select_own`): this account's own children, nobody else's. */
+    const [progress, games, register] = await Promise.all([
       selectAll<Record<string, unknown>>((from, to) =>
         supabase
           .from('exercise_progress')
@@ -695,7 +697,21 @@ const rankLabels: Record<string, string> = {
           .order('id')
           .range(from, to),
       ),
+      selectAll<Record<string, unknown>>((from, to) =>
+        supabase
+          .from('attendance')
+          .select('child_id,session_id')
+          .eq('status', 'present')
+          .order('child_id')
+          .order('session_id')
+          .range(from, to),
+      ),
     ]);
+    const present = new Map<string, number>();
+    for (const row of register.data ?? []) {
+      const id = String(row['child_id']);
+      present.set(id, (present.get(id) ?? 0) + 1);
+    }
 
     const buckets = new Map<
       string,
@@ -732,13 +748,16 @@ const rankLabels: Record<string, string> = {
       const ledger = computeLedger(catalogue, {
         exercises: value?.exercises ?? {},
         games: value?.games ?? {},
+        attendance: present.get(id) ?? 0,
       });
       next.set(id, {
         points: ledger.points,
         /* ⚠️ CATALOGUE EXERCISES ONLY — not solved rows. See `solvedExercises`. */
         solved: ledger.solvedExercises,
         rank: ledger.rank,
+        grade: ledger.grade,
         next: ledger.next,
+        nextGrade: ledger.nextGrade,
         remaining: ledger.remaining,
         progress: ledger.progress,
       });

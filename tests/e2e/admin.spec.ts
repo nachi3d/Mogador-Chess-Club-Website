@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { AUTH_ENABLED, AUTH_OFF_REASON } from './helpers/auth-mode';
-import { computeLedger, type LedgerCatalogue } from '../../src/lib/ledger';
+import { computeLedger, pointLines, type LedgerCatalogue } from '../../src/lib/ledger';
 import { isSupabaseConfigured } from './env';
 import {
   adminClient,
@@ -244,6 +244,13 @@ test.describe('v2-S4 — the admin surfaces', () => {
         { points: 10, reason: 'A aidé un camarade', awardedAt: '2026-02-01T10:00:00.000Z' },
         { points: 5, reason: 'Beau sacrifice', awardedAt: '2026-02-02T10:00:00.000Z' },
       ],
+      /* v0.39 — the register mirror. Three rows, TWO sessions: `s-1` twice
+         must count once on both sides (the primary key is (session, child)). */
+      attendance: [
+        { sessionId: 's-1', at: '2026-03-01T15:00:00.000Z' },
+        { sessionId: 's-2', at: '2026-03-08T15:00:00.000Z' },
+        { sessionId: 's-1', at: '2026-03-01T15:00:00.000Z' },
+      ],
     };
 
     await page.addInitScript((seed) => {
@@ -253,8 +260,10 @@ test.describe('v2-S4 — the admin surfaces', () => {
     await page.goto('/progres/');
 
     const fromResolver = await page.evaluate(() => {
-      const score = (window as unknown as { MCC_SCORE?: { points: number; sources: Record<string, number>; rank: string } }).MCC_SCORE;
-      return score ? { points: score.points, sources: score.sources, rank: score.rank } : null;
+      const score = (window as unknown as { MCC_SCORE?: { points: number; sources: Record<string, number>; rank: string; grade: string; step: number; sessions: number; lines: Record<string, number> } }).MCC_SCORE;
+      return score
+        ? { points: score.points, sources: score.sources, rank: score.rank, grade: score.grade, step: score.step, sessions: score.sessions, lines: score.lines }
+        : null;
     });
     expect(fromResolver, 'no resolver on /progres/').not.toBeNull();
 
@@ -264,14 +273,22 @@ test.describe('v2-S4 — the admin surfaces', () => {
     });
     expect(catalogue, 'no catalogue on the page').not.toBeNull();
 
+    const sessions = new Set(store.attendance.map((a) => a.sessionId)).size;
     const fromLedger = computeLedger(catalogue as LedgerCatalogue, {
       exercises: store.exercises,
       games: store.games,
+      attendance: sessions,
     });
 
     expect(fromLedger.points, 'the two ledgers disagree on the total').toBe(fromResolver!.points);
     expect(fromLedger.rank, 'the two ledgers disagree on the rank').toBe(fromResolver!.rank);
-    for (const key of ['basics', 'lessons', 'exercises', 'games'] as const) {
+    expect(fromLedger.grade, 'the two ledgers disagree on the grade').toBe(fromResolver!.grade);
+    expect(fromLedger.step, 'the two ledgers disagree on the step').toBe(fromResolver!.step);
+    expect(fromResolver!.sessions, 'a duplicated session was counted twice').toBe(2);
+    expect(fromLedger.sessions).toBe(2);
+    expect(fromLedger.sources.attendance, 'attendance is 25 a session').toBe(50);
+    expect(fromResolver!.lines, 'the three lines disagree').toEqual(pointLines(fromLedger.sources));
+    for (const key of ['basics', 'lessons', 'exercises', 'games', 'attendance'] as const) {
       expect(fromLedger.sources[key], `the two ledgers disagree on "${key}"`).toBe(
         fromResolver!.sources[key],
       );
@@ -286,6 +303,7 @@ test.describe('v2-S4 — the admin surfaces', () => {
     const withoutAwards = computeLedger(catalogue as LedgerCatalogue, {
       exercises: store.exercises,
       games: store.games,
+      attendance: sessions,
     });
     expect(fromResolver!.points, 'the resolver still adds awards to points').toBe(withoutAwards.points);
     const jetons = await page.evaluate(
