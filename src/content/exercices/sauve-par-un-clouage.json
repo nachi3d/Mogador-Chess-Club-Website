@@ -1,0 +1,26 @@
+{
+  "title_fr": "Le seul coup qui tient — un clouage",
+  "title_en": "The only move that holds — a pin",
+  "slug": "sauve-par-un-clouage",
+  "fen": "5R2/5K2/8/4q3/4k3/8/8/8 w - - 0 1",
+  "solution": [
+    "f8e8"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Une tour contre une dame : sans un coup précis, c'est perdu. Cherche la ligne qui relie la dame noire à son roi.",
+  "hint_en": "A rook against a queen: without one precise move, it is lost. Look for the line joining the black queen to her king.",
+  "level": "intermediaire",
+  "themes": [
+    "finale",
+    "clouage",
+    "defense",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Re8 is the ONLY move that holds the draw: it pins the queen to the king, and ...Qxe8+ Kxe8 leaves bare kings. Every other move loses."
+    }
+  ]
+}

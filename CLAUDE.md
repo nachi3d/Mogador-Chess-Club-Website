@@ -711,6 +711,10 @@ the build now refuses an exercise whose side NOT to move is in check (it found a
 live one). ⚠️ **A verdict the build cannot prove is a `manual` claim naming its
 source** — tablebase, exhaustive search or engine ([`content.md`](./docs/reference/content.md)).
 
+⚠️ **A LESSON exercise board is ONE move.** `check-content.mjs` replays its
+`solution` without interleaving `opponentReplies`, so a two-move lesson
+exercise is unverified until that loop is fixed (content.md → "Batch 7").
+
 `level` is `debutant | intermediaire | avance` everywhere. Every collection has `draft: boolean` (default false) so an entry can be parked without deleting it.
 
 ---

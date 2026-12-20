@@ -1,0 +1,43 @@
+{
+  "title_fr": "Échec, puis fourchette",
+  "title_en": "Check, then fork",
+  "slug": "echec-puis-fourchette-cavalier",
+  "fen": "3k4/2q4R/5N2/8/8/8/5K2/8 w - - 0 1",
+  "solution": [
+    "h7h8",
+    "f6d5"
+  ],
+  "opponentReplies": [
+    "d8e7"
+  ],
+  "onlyMove": true,
+  "hint_fr": "Un échec peut servir à envoyer le roi sur la case que tu veux : celle où ton cavalier pourra l'attaquer en même temps que la dame.",
+  "hint_en": "A check can send the king to the square you want — the one where your knight can attack it and the queen at the same time.",
+  "level": "intermediaire",
+  "themes": [
+    "fourchette",
+    "echec",
+    "cavalier",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "fork",
+      "after": [
+        "h7h8",
+        "d8e7",
+        "f6d5"
+      ],
+      "from": "d5",
+      "targets": [
+        "e7",
+        "c7"
+      ]
+    },
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Rh8+ is the ONLY winning first move; ...Ke7 is the only legal reply, and Nd5+ is then the only win (it collects the queen)."
+    }
+  ],
+  "forcedReplies": true
+}

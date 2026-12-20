@@ -1,0 +1,38 @@
+{
+  "title_fr": "L'enfilade du fou",
+  "title_en": "The bishop skewer",
+  "slug": "enfilade-du-fou",
+  "fen": "5B2/8/8/4k3/8/3P3K/8/r7 w - - 0 1",
+  "solution": [
+    "f8g7",
+    "g7a1"
+  ],
+  "opponentReplies": [
+    "e5d5"
+  ],
+  "onlyMove": true,
+  "hint_fr": "Le roi noir et sa tour sont sur la même diagonale. Donne l'échec par devant : quand le roi s'écarte, regarde ce qui reste derrière lui.",
+  "hint_en": "The black king and its rook are on the same diagonal. Check from the front — when the king steps aside, look at what is left behind it.",
+  "level": "intermediaire",
+  "themes": [
+    "enfilade",
+    "echec",
+    "fou"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "f8g7",
+        "e5d5",
+        "g7a1"
+      ],
+      "ends": "quiet",
+      "captures": "r"
+    },
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Bg7+ is the ONLY winning move and, after any king move, Bxa1 is the only win. The d3 pawn is there on purpose: without it, bishop and wrong-coloured rook pawn would not win."
+    }
+  ]
+}

@@ -11,6 +11,35 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Added — content batch 7: 30 exercises and course 4, « Les finales »
+
+**In short:** sixteen débutant exercises (six mates in one, four ways to win a
+piece, three ways out of check, three threats to spot), fourteen intermédiaire
+(five forcing mates in two, four two-move tactics, three « only move that
+holds » defences, two simple endgames), and a fourth course of six endgame
+lessons — the active king, key squares, the opposition, the rule of the
+square, cutting the king off with the rook, and the basic mates in the fewest
+moves. Every position was built and verified by machine: exhaustive search
+for the mates and threats, the Syzygy tablebase for every endgame, the
+vendored Stockfish (MultiPV, depth 16) for the material puzzles. Each verdict
+is a claim the build re-proves or a `manual` claim naming its source.
+
+- **All thirty are `onlyMove: true`** — every stored move is the only one that
+  does what the task says. One position was REBUILT to get there: the « get out
+  of check by moving the king » exercise first had two equal king moves; it now
+  has a back-rank trap on the wrong square (Kh1? Rd1+ Re1 Rxe1#).
+- **Duplicate audit:** no new board shares a position with any exercise,
+  lesson board, replay or trap already on the site (0 of 289). Mechanism
+  neighbours are listed in `docs/reference/content.md` → « Batch 7 ».
+- **Learning ceiling 1455 → 2160** (+705: 16 × 15 + 6 mate bonuses, 14 × 25 +
+  5 mate bonuses, 6 lessons × 10), **full marks 1575 → 2280**, measured off
+  `dist/progres/`. ⚠️ **The thresholds did NOT move** (fixed since v0.39):
+  content alone now reaches **Écuyer, Cavalier** (2000). A learner at both
+  weekly sessions reaches Général in **3.6 years** instead of 3.9 — still
+  above Seàn's three-year floor.
+- Hints use « tu », like the lessons; the forty older exercises still say
+  « vous ». Left as is — a register change on published content is Seàn's call.
+
 ## [0.39.0] — 2026-12-20
 
 **In short:** six grades above the pieces. A learner now reads « Capitaine,

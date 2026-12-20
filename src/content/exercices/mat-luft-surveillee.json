@@ -1,0 +1,29 @@
+{
+  "title_fr": "Mat du couloir — le trou est surveillé",
+  "title_en": "Back-rank mate — the hole is covered",
+  "slug": "mat-luft-surveillee",
+  "fen": "6k1/5pp1/7p/8/8/3B4/6PP/4R1K1 w - - 0 1",
+  "solution": [
+    "e1e8"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Le roi noir s'est fait une sortie en h7. Avant de croire qu'il est à l'abri, regarde qui surveille cette case depuis l'autre bout de l'échiquier.",
+  "hint_en": "Black has made an escape square on h7. Before you decide the king is safe, check who is watching that square from the other side of the board.",
+  "level": "debutant",
+  "themes": [
+    "mat",
+    "couloir",
+    "tour",
+    "fou"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "e1e8"
+      ],
+      "ends": "mate"
+    }
+  ]
+}

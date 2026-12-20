@@ -1,0 +1,36 @@
+{
+  "title_fr": "La tour attaque deux pièces",
+  "title_en": "The rook hits two pieces",
+  "slug": "fourchette-de-tour",
+  "fen": "8/5ppk/7p/8/1n4b1/8/5PPP/3R2K1 w - - 0 1",
+  "solution": [
+    "d1d4"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Une tour attaque dans quatre directions à la fois. Cherche une case d'où elle vise deux pièces noires que personne ne défend.",
+  "hint_en": "A rook attacks in four directions at once. Look for a square where it hits two black pieces that nobody defends.",
+  "level": "debutant",
+  "themes": [
+    "fourchette",
+    "tactique",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "fork",
+      "after": [
+        "d1d4"
+      ],
+      "from": "d4",
+      "targets": [
+        "b4",
+        "g4"
+      ]
+    },
+    {
+      "kind": "manual",
+      "note": "Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: Rd4 is the only move that wins a piece (+2.5); the next best is −1.1."
+    }
+  ]
+}

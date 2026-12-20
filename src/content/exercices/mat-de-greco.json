@@ -1,0 +1,40 @@
+{
+  "title_fr": "Mat en 2 — le fou tient g8",
+  "title_en": "Mate in 2 — the bishop holds g8",
+  "slug": "mat-de-greco",
+  "fen": "5r1k/6pp/8/8/2B5/7R/5PPP/3Q2K1 w - - 0 1",
+  "solution": [
+    "h3h7",
+    "d1h5"
+  ],
+  "opponentReplies": [
+    "h8h7"
+  ],
+  "onlyMove": true,
+  "hint_fr": "Ton fou surveille g8 depuis très loin. Si le roi noir se retrouve sur la colonne h sans pouvoir revenir, ta dame a un chemin tout tracé.",
+  "hint_en": "Your bishop watches g8 from far away. If the black king ends up on the h-file with no way back, your queen has a clear road to it.",
+  "level": "intermediaire",
+  "themes": [
+    "mat",
+    "sacrifice",
+    "colonne-h",
+    "fou",
+    "dame"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "h3h7",
+        "h8h7",
+        "d1h5"
+      ],
+      "ends": "mate"
+    },
+    {
+      "kind": "manual",
+      "note": "Exhaustive search, checked 2026-12-20: Rxh7+ is the ONLY mate in 2 and there is no mate in 1; ...Kxh7 is the only legal reply, then Qh5# is the only mate."
+    }
+  ],
+  "forcedReplies": true
+}

@@ -1,0 +1,25 @@
+{
+  "title_fr": "Repérer la menace — un défenseur de plus",
+  "title_en": "Spot the threat — one more defender",
+  "slug": "menace-un-defenseur-de-plus",
+  "fen": "6k1/pp3ppp/B7/8/8/5pPq/PP3P1P/RN4K1 w - - 0 1",
+  "solution": [
+    "a6f1"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "La dame noire veut se poser à côté de ton roi, soutenue par son pion. Il te faut un défenseur de plus sur cette case.",
+  "hint_en": "The black queen wants to land next to your king, backed by her pawn. You need one more defender on that square.",
+  "level": "debutant",
+  "themes": [
+    "defense",
+    "menace",
+    "fou"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Exhaustive search, checked 2026-12-20: Bf1 is the ONLY move after which Black has no mate in one (...Qg2#). Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: after Bf1 White is better (+1.6)."
+    }
+  ]
+}

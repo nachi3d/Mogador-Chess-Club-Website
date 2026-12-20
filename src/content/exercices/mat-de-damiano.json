@@ -1,0 +1,39 @@
+{
+  "title_fr": "Mat en 2 — le pion fait échelle",
+  "title_en": "Mate in 2 — the pawn as a ladder",
+  "slug": "mat-de-damiano",
+  "fen": "r5k1/pp3p2/6P1/8/8/8/5PP1/6KQ w - - 0 1",
+  "solution": [
+    "h1h7",
+    "h7f7"
+  ],
+  "opponentReplies": [
+    "g8f8"
+  ],
+  "onlyMove": true,
+  "hint_fr": "Ton pion avancé protège une case juste à côté du roi noir : ta dame peut s'y poser. Ensuite, compte les cases qui restent au roi.",
+  "hint_en": "Your advanced pawn protects a square right next to the black king, so your queen can land there. Then count the squares the king has left.",
+  "level": "intermediaire",
+  "themes": [
+    "mat",
+    "dame",
+    "pion",
+    "colonne-h"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "h1h7",
+        "g8f8",
+        "h7f7"
+      ],
+      "ends": "mate"
+    },
+    {
+      "kind": "manual",
+      "note": "Exhaustive search, checked 2026-12-20: Qh7+ is the ONLY mate in 2 and there is no mate in 1; ...Kf8 is the only legal reply, then Qxf7# is the only mate."
+    }
+  ],
+  "forcedReplies": true
+}

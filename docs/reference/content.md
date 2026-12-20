@@ -329,3 +329,60 @@ not route around it.**
 - **Saavedra** was the first underpromotion candidate and was dropped: the
   tablebase found king moves that also win. The knight fork that replaced it is
   the only win.
+
+## Batch 7 — débutant/intermédiaire, and course 4 « Les finales »
+
+**Read when:** adding exercises or a lesson, or arguing that a batch-7 position
+duplicates something.
+
+### How each verdict was proved
+
+- **Mates in one and two:** the build's own exhaustive search (`onlyMove:
+  true` + `line … ends: mate`), plus a manual note per mate in two that the
+  first move is the only one and the reply the only legal one
+  (`forcedReplies: true`, which the build also proves).
+- **« Spot the threat »:** exhaustive — the stored move is the ONLY move after
+  which Black has no mate in one; Stockfish then checked the position holds.
+- **Material puzzles (win a piece, out of check):** Stockfish MultiPV, depth
+  16, the gap to the second move stated in the note.
+- **Every endgame (exercises and the six lesson closers):** Syzygy tablebase —
+  the stored move is the only win, or the only draw. Each lesson replay was
+  generated from tablebase-optimal play or checked move by move against it.
+
+### ⚠️ Lesson exercises are ONE move
+
+`check-content.mjs` replays a lesson exercise's solution WITHOUT interleaving
+`opponentReplies`, and no lesson exercise has ever used replies. The six
+closers are therefore single-move « find the only move » boards. A two-move
+lesson exercise needs that loop fixed first.
+
+### The duplicate audit
+
+No new board shares a position (start, or any position along a solution or
+replay) with the forty older exercises, any lesson board, any replay or any
+trap — 0 of 289. Mechanism neighbours, kept on purpose because the brief asked
+for the motif:
+
+| New | Nearest existing | Difference |
+|---|---|---|
+| mat-luft-surveillee, mat-deux-tours-contre-une, mat-defenseur-cloue | mat-du-couloir, mat-du-couloir-tour | back rank, each with a twist: the luft is covered / two against one / the defender is pinned |
+| mat-etouffe-dans-le-coin | attraction-puis-mat, the smothered-mate lesson | the plain one-move pattern, no sacrifice |
+| mat-de-damiano, mat-dame-et-cavalier | echec-le-roi-fuit-mat | same family: check, one flight square, mate there |
+| echec-puis-fourchette-cavalier | attraction-avec-sacrifice, fourchette-royale | the check drives the king, it does not sacrifice to attract it |
+| enfilade-du-fou | enfilade-roi-puis-dame | bishop and rook, not rook and queen |
+| echec-et-decouverte | decouverte-simple | the MOVING piece checks and the rook wins the queen — the reverse roles |
+| l-opposition closer | opposition-diagonale | direct opposition, not diagonal |
+| la-regle-du-carre closer | course-de-pions | the king catches one pawn; no race |
+
+### What did not fit cleanly
+
+- **The discovered-check mate in two** (a planned mate) could not be made
+  unique — every knight move mated — so the discovered-attack slot is a
+  material win (Bxh7+ then Rxd8).
+- **Two rooks:** the « escalier » is already taught, so the two-rook mate in
+  one is doubled rooks against a back rank held once.
+- **Simple fork:** a knight fork is everywhere in the older set; this one is a
+  rook fork of two loose minor pieces.
+- **Lesson replays** follow tablebase-optimal play, which is not always the
+  move a coach would show (the rook ending wanders before the pawn runs); the
+  comments point at the idea, not at every move.

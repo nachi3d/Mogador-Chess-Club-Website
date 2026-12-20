@@ -1,0 +1,26 @@
+{
+  "title_fr": "Défendre avec l'opposition",
+  "title_en": "Defend with the opposition",
+  "slug": "defendre-par-l-opposition",
+  "fen": "8/8/8/2p1k3/8/5K2/8/8 w - - 0 1",
+  "solution": [
+    "f3e3"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Ton roi doit empêcher le roi noir de passer devant son pion. Face à face, avec une case entre les deux : c'est celui qui doit jouer qui recule.",
+  "hint_en": "Your king must stop the black king from getting in front of its pawn. Face to face, one square apart: whoever has to move gives way.",
+  "level": "intermediaire",
+  "themes": [
+    "finale",
+    "opposition",
+    "defense",
+    "roi"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Ke3 is the ONLY move that holds the draw; the five other king moves lose."
+    }
+  ]
+}

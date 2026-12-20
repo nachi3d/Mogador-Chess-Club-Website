@@ -570,6 +570,26 @@ After flipping it, on the real site:
 - [ ] `/exercices/mat-dame-soutenue/` still solves with Qb8# — the queen now
       starts on **b1** (it used to start on b3, an impossible position)
 
+### ⚠️ Content batch 7 — thirty exercises and « Les finales »
+
+- [ ] `/exercices/niveau/debutant/` and `/exercices/niveau/intermediaire/` list
+      the new exercises (16 and 14 more). Same in EN
+- [ ] Open five at random, FR then EN: the hint names an IDEA, never a move,
+      and reads like something said to a teenager (« tu »)
+- [ ] `/exercices/echec-la-bonne-case/`: play **Kh1** → refused; **Kf1** solves
+- [ ] `/exercices/mat-d-anastasia/` by POINTER on a phone: Qxh7+, the king
+      takes, Rh3# → solved; the moves print in French (« Dxh7+ », « Th3# »)
+- [ ] `/apprendre/` and `/cours/` show a fourth course, « Les finales »
+      (« Endgames » in EN), six lessons in order
+- [ ] Step through every replay in the course: the comment appears on the move
+      it describes (ply 0 = the first half-move). On « L'opposition », the
+      second replay ends in **stalemate** and says so
+- [ ] Solve each lesson's closing exercise; a wrong but legal king move is
+      refused and counted. The last lesson of the course ends with a way onward
+- [ ] `/progres/` for a learner who has done everything: the ceiling is now
+      2160 (2280 with games). **No threshold moved** — check a stored total
+      still shows the same grade and piece as before the release
+
 ### ⚠️ Ranks moved — a student may see their rank DROP
 
 *Thresholds were re-spaced against today's content: full marks is **1575**

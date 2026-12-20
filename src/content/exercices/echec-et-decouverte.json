@@ -1,0 +1,45 @@
+{
+  "title_fr": "Échec à la découverte",
+  "title_en": "Discovered attack with check",
+  "slug": "echec-et-decouverte",
+  "fen": "3q2k1/5p1p/8/8/8/3B4/8/3R2K1 w - - 0 1",
+  "solution": [
+    "d3h7",
+    "d1d8"
+  ],
+  "opponentReplies": [
+    "g8h7"
+  ],
+  "onlyMove": true,
+  "hint_fr": "Ton fou cache ta tour. S'il part en donnant échec, la tour attaque ce qu'il y a au bout de la colonne — et le noir n'a pas le temps de le sauver.",
+  "hint_en": "Your bishop is hiding your rook. If it leaves with check, the rook attacks what sits at the end of the file — and Black has no time to save it.",
+  "level": "intermediaire",
+  "themes": [
+    "decouverte",
+    "echec",
+    "fou",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "discovery",
+      "screen": "d3",
+      "by": "d1",
+      "target": "d8"
+    },
+    {
+      "kind": "line",
+      "moves": [
+        "d3h7",
+        "g8h7",
+        "d1d8"
+      ],
+      "ends": "quiet",
+      "captures": "q"
+    },
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Bxh7+ is the ONLY winning first move, and Rxd8 the only win after ...Kxh7. The f7 pawn is there on purpose: without it Bc4+ wins just as well."
+    }
+  ]
+}

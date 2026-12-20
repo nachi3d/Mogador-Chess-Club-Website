@@ -1,0 +1,26 @@
+{
+  "title_fr": "Sortir d'un échec — la bonne case",
+  "title_en": "Out of check — the right square",
+  "slug": "echec-la-bonne-case",
+  "fen": "3r2k1/b7/8/8/8/8/4R1PP/6K1 w - - 0 1",
+  "solution": [
+    "g1f1"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Ton roi doit bouger, et il a deux cases. Avant de choisir, regarde si l'une d'elles le laisse coincé sur sa dernière rangée.",
+  "hint_en": "Your king has to move, and it has two squares. Before you choose, check whether one of them leaves it trapped on its back rank.",
+  "level": "debutant",
+  "themes": [
+    "echec",
+    "defense",
+    "roi",
+    "couloir"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Kf1 is the ONLY move that does not lose — it draws. Kh1 loses to ...Rd1+ Re1 Rxe1# (the back rank), and both blocks, Rf2 and Re3, give the rook away to the bishop."
+    }
+  ]
+}

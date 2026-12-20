@@ -1,0 +1,25 @@
+{
+  "title_fr": "Finale — la tour arrête le pion",
+  "title_en": "Endgame — the rook stops the pawn",
+  "slug": "la-tour-arrete-le-pion",
+  "fen": "8/8/R1K5/8/8/4p3/8/1k6 w - - 0 1",
+  "solution": [
+    "a6a3"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Ton roi est trop loin : ta tour doit freiner le pion toute seule, tout de suite. Attaque-le sur sa propre rangée.",
+  "hint_en": "Your king is too far away, so your rook must slow the pawn down on its own, right now. Attack it along its own rank.",
+  "level": "intermediaire",
+  "themes": [
+    "finale",
+    "tour",
+    "pion"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Ra3 is the ONLY winning move; eleven moves draw and four lose."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "title_fr": "Sortir d'un échec — s'interposer",
+  "title_en": "Out of check — block",
+  "slug": "echec-interposer",
+  "fen": "6k1/5ppp/8/8/8/8/4B3/r3K2Q w - - 0 1",
+  "solution": [
+    "e2d1"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Si ton roi s'écarte, la tour noire prend ce qui se trouve derrière lui sur la même rangée. Il faut couper la ligne.",
+  "hint_en": "If your king steps aside, the black rook takes whatever is behind it on the same rank. You need to cut the line.",
+  "level": "debutant",
+  "themes": [
+    "echec",
+    "defense",
+    "fou"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: Bd1 (+8.9) is the only answer that keeps the queen; both king moves let ...Rxh1 (−7.2 or worse)."
+    }
+  ]
+}

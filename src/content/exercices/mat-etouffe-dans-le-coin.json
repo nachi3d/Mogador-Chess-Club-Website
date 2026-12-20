@@ -1,0 +1,28 @@
+{
+  "title_fr": "Mat étouffé dans le coin",
+  "title_en": "Smothered in the corner",
+  "slug": "mat-etouffe-dans-le-coin",
+  "fen": "kr6/pp6/8/3N4/8/8/8/6K1 w - - 0 1",
+  "solution": [
+    "d5c7"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Le roi noir est entouré par ses propres pièces : il ne peut aller nulle part. Il suffit d'un échec qu'aucune pièce ne peut bloquer ni prendre.",
+  "hint_en": "The black king is boxed in by its own pieces and cannot move. All you need is a check that nothing can block or capture.",
+  "level": "debutant",
+  "themes": [
+    "mat",
+    "etouffe",
+    "cavalier"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "d5c7"
+      ],
+      "ends": "mate"
+    }
+  ]
+}

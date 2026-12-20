@@ -1,0 +1,26 @@
+{
+  "title_fr": "Finale — le roi ouvre la voie",
+  "title_en": "Endgame — the king leads the way",
+  "slug": "le-roi-ouvre-la-voie",
+  "fen": "8/8/5k2/3K4/4P3/8/8/8 w - - 0 1",
+  "solution": [
+    "d5d6"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Un pion seul ne passe pas : il lui faut son roi devant lui. Vise une des cases clés, deux rangées devant le pion.",
+  "hint_en": "A lone pawn will not get through — it needs its king in front. Aim for one of the key squares, two ranks ahead of the pawn.",
+  "level": "intermediaire",
+  "themes": [
+    "finale",
+    "pion",
+    "roi",
+    "opposition"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Kd6 is the ONLY winning move; the five other king moves draw."
+    }
+  ]
+}
