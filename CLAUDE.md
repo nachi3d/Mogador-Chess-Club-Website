@@ -444,6 +444,12 @@ bytes: [`docs/reference/dev-environment.md`](./docs/reference/dev-environment.md
     unplayable or finished → discarded silently. A take-back game
     (Débutant only) is `recordGame(…, { takenBack: true })`: log row only,
     never a counter, queue or guest batch. See engine.md → "Resume and take-back".
+101. **Attendance points come from rows a learner cannot write, through the ONE
+    ledger.** `computeLedger({ attendance })` and the inline resolver count
+    sessions marked `present`, 25 each; the learner's mirror is replaced from the
+    register, never merged, and dropped at sign-out. The 30 thresholds are
+    fixed (`LADDER`). check-sync `ladder`, `attendance-*`, `promotions`;
+    `grades.spec.ts`; admin.spec parity. See progression.md → "Grades and attendance".
 
 ---
 
@@ -763,16 +769,29 @@ Detail routes take their URL from the content's **`slug` field, not the filename
 
 ## Progression — ranks, points, streaks, achievements (E3)
 
-Everything is LOCAL: `localStorage`, guest-first. Ranks are **Pion → Cavalier →
-Fou → Tour → Dame**.
+Everything is LOCAL: `localStorage`, guest-first. Since v0.39 a learner holds a
+**grade and a piece** — "Capitaine, Fou": six grades (Fantassin → Écuyer →
+Capitaine → Commandant → Stratège → Général), each walked **Pion → Cavalier →
+Fou → Tour → Dame**. 30 steps, `LADDER` in `points.ts`.
 
 - ⚠️ **POINTS ARE DERIVED, NEVER BANKED** (Critical Feature 33) — no `points`
   number in `localStorage`, ever. **No policy lives in the inline script**: every
   value arrives as data from `scoreboard.ts` / `points.ts`.
 - ⚠️ **NO DAILY STREAK, EVER** (CF34); **a loss costs nothing** (CF35).
-- ⚠️ **Thresholds are absolute against a MOVING ceiling: RECOMPUTE AGAINST
-  `ceilingOf()` WHENEVER CONTENT CHANGES.** Raising one demotes and that is the
-  accepted cost — **say so in the CHANGELOG**. Never a `v2` key to avoid it.
+- ⚠️ **THE 30 THRESHOLDS ARE FIXED (v0.39, Seàn's call). Adding content does NOT
+  recompute them** — it only lets learners climb faster. Fantassin is the
+  pre-v0.39 ladder unchanged (0/75/200/790/1380); Écuyer starts at 1600, above
+  full marks today (1575), so nobody moved on launch day by content alone. A
+  change to `LADDER` is a decision for Seàn, never a re-tune; the `ladder`
+  scenario of check-sync pins the table.
+- ⚠️ **ATTENDANCE EARNS 25 PER SESSION MARKED "présent"** — read from the
+  `attendance` table (which a family can only SELECT) inside the one ledger, so
+  learner, parent and prof read one total. Excusé/absent earn nothing. **Points follow the
+  register: a mark corrected from « présent » removes its 25 points.** The mirror in
+  the store (`attendance`) is replaced, never merged, and dropped at sign-out.
+- ⚠️ **A NEW GRADE IS ANNOUNCED ONCE**, per child: `child_profiles.grade_seen`
+  (0018, `mark_grade_seen`, forward only); a guest uses `announced`
+  `grade:<id>`. Promotion is automatic; there is no leaderboard.
 - ⚠️ **A hint on a board already solved costs nothing; "N exercices résolus"
   counts CATALOGUE exercises.**
 - ⚠️ **A balance with an account is computed SERVER-SIDE**, and anything that buys

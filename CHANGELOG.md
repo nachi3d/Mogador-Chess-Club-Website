@@ -11,6 +11,37 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.39.0] — 2026-12-20
+
+**In short:** six grades above the pieces. A learner now reads « Capitaine,
+Fou »: Fantassin → Écuyer → Capitaine → Commandant → Stratège → Général, each
+walked Pion → Dame. Being at the club counts: **25 points per session marked
+« présent »** by a prof. A new grade is announced once.
+
+### Added
+- **Grades** (`LADDER`, 30 fixed steps). Fantassin is the old ladder,
+  unchanged (0 / 75 / 200 / 790 / 1380): **nobody moves backwards**. Écuyer
+  starts at 1600, above full marks today (1575). Each later grade is 2000
+  points in five steps of 400. Général, Pion = 9600: about 4 years at both
+  weekly sessions (Wednesday and Saturday), about 7 at one.
+- **Attendance points**: 25 per session marked « présent », from the register
+  (a family can only read it), in the one ledger: learner, parent and prof
+  read one total. Excusé and absent earn nothing. Sessions already marked
+  count. **Points follow the register**: a mark corrected from « présent »
+  removes its 25 points. ⚠️ **On launch day some learners move UP** (never down) by their
+  past attendance.
+- /progres/ and the home dashboard: grade and piece, the next step, and three
+  plain lines — Apprentissage, Parties gagnées, Présence au club.
+- « Nouveau grade » notice, once per child (home and /progres/); guests too.
+- Prof dashboard: « Promus cette semaine », read-only.
+- Migration **0018_grade_seen** — `child_profiles.grade_seen` and
+  `mark_grade_seen()`. ✅ **Applied and verified on production before this
+  release**; without it the notice stays silent and everything else works.
+
+### Changed
+- **Thresholds are fixed.** Adding content no longer recomputes them; it only
+  lets learners climb faster (CLAUDE.md → Progression).
+
 ## [0.38.0] — 2026-12-19
 
 **In short:** a game on `/jouer/` survives a reload, a closed tab or a locked
@@ -8503,7 +8534,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...v0.37.0
 [0.36.2]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.1...v0.36.2

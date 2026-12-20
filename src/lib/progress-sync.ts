@@ -23,7 +23,7 @@
 import { hasAuthFlag } from '@lib/auth-flag';
 import { CHILD_EVENT, activeChild, fetchChildren, knownChildren, resolveChild } from '@lib/child';
 import { selectAll } from '@lib/paged';
-import type { AwardRecord, ExerciseProgress, GameOutcome, GameRecord, Progress } from '@lib/progress';
+import type { AttendanceRecord, AwardRecord, ExerciseProgress, GameOutcome, GameRecord, Progress } from '@lib/progress';
 
 /**
  * ⚠️ THE STORE IS REACHED THROUGH THESE, NEVER BY KEY. `progress.ts` binds
@@ -410,6 +410,31 @@ async function readAwards(supabase: Client, childId: string): Promise<AwardRecor
 }
 
 /**
+ * Every session `childId` was marked PRESENT at — or NULL when the read failed
+ * (v0.39). Same posture as `readAwards()`: null is not "none", and a failed
+ * read must not wipe the attendance line a learner was shown.
+ *
+ * ⚠️ READ UNDER RLS, BY THE LEARNER'S OWN TOKEN. `attendance_select_own`
+ * (0005) lets a family read its own children's register and write none of it.
+ * `excuse` and `absent` rows are not fetched: they pay nothing.
+ */
+async function readAttendance(supabase: Client, childId: string): Promise<AttendanceRecord[] | null> {
+  const { data, error } = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase.from('attendance').select('session_id,status,sessions(starts_at)')
+      .eq('child_id', childId)
+      .eq('status', 'present')
+      .order('session_id')
+      .range(from, to),
+  );
+  if (error) return null;
+  return data.map((row) => {
+    const session = (row['sessions'] ?? {}) as Record<string, unknown>;
+    const at = typeof session['starts_at'] === 'string' ? session['starts_at'] : null;
+    return { sessionId: String(row['session_id']), at: canonicalTime(at) };
+  });
+}
+
+/**
  * Refresh the award mirror for the child whose store this is — the jetons on
  * `/progres/` used to update only when `/compte/` ran the full merge.
  *
@@ -433,21 +458,31 @@ export async function refreshAwards(): Promise<boolean> {
        adopts correctly (holding anybody else's work), and it mirrors the
        awards as it goes; nothing is written here around it. */
     if (access.read().owner !== child.id) {
-      const before = JSON.stringify(access.read().awards ?? []);
+      const before = JSON.stringify([access.read().awards ?? [], access.read().attendance ?? []]);
       const report = await importGuestProgress();
       const after = access.read();
       if (!report.ok || after.owner !== child.id) return false;
-      if (JSON.stringify(after.awards ?? []) === before) return false;
+      if (JSON.stringify([after.awards ?? [], after.attendance ?? []]) === before) return false;
       announceAwards();
       return true;
     }
-    const awards = await readAwards(await getSupabase(), child.id);
-    if (!awards) return false;
+    const supabase = await getSupabase();
+    const [fetched, present] = await Promise.all([
+      readAwards(supabase, child.id),
+      readAttendance(supabase, child.id),
+    ]);
+    if (!fetched && !present) return false;
     const current = access.read();
     /* Re-checked after the await: a switch may have landed meanwhile. */
     if (current.owner !== child.id) return false;
-    if (JSON.stringify(current.awards ?? []) === JSON.stringify(awards)) return false;
-    access.write({ ...current, awards });
+    /* ⚠️ Each half keeps its mirror when ITS read failed. */
+    const awards = fetched ?? current.awards ?? [];
+    const attendance = present ?? current.attendance ?? [];
+    if (
+      JSON.stringify(current.awards ?? []) === JSON.stringify(awards) &&
+      JSON.stringify(current.attendance ?? []) === JSON.stringify(attendance)
+    ) return false;
+    access.write({ ...current, awards, attendance });
     announceAwards();
     return true;
   } catch {
@@ -738,7 +773,7 @@ async function runImport(): Promise<ImportReport> {
 
     /* ⚠️ PAGED (Critical Feature 90): the game counters are rebuilt from
        these rows, and a capped read would rebuild them short. */
-    const [cloudProgress, cloudGamesRes, cloudAwards] = await Promise.all([
+    const [cloudProgress, cloudGamesRes, cloudAwards, cloudAttendance] = await Promise.all([
       selectAll<Record<string, unknown>>((from, to) =>
         supabase.from('exercise_progress').select('*').eq('child_id', child.id)
           .order('exercise_slug').range(from, to),
@@ -748,6 +783,7 @@ async function runImport(): Promise<ImportReport> {
           .order('id').range(from, to),
       ),
       readAwards(supabase, child.id),
+      readAttendance(supabase, child.id),
     ]);
     /* ⚠️ A FAILED READ IS NOT AN EMPTY CLOUD. Merging against "nothing" would
        still be safe for exercises, but would rebuild the game counters from
@@ -831,12 +867,17 @@ async function runImport(): Promise<ImportReport> {
        THE MIRROR: it used to replace it with nothing, so one dropped request
        showed a student every jeton they had been given vanish. */
     const mirrored = cloudAwards ?? local.awards ?? [];
+    /* ⚠️ The register is replaced the same way, and a failed read keeps it.
+       `local` is THIS child's own store (or empty): a foreign store's
+       attendance never reaches here — see the hold above. */
+    const register = cloudAttendance ?? local.attendance ?? [];
 
     access.write({
       ...local,
       exercises: merged,
       games,
       awards: mirrored,
+      attendance: register,
       owner: child.id,
       guest: { batch: '', games: {} },
     });
@@ -871,7 +912,7 @@ async function runImport(): Promise<ImportReport> {
 }
 
 function emptyStore(): Progress {
-  return { exercises: {}, games: {}, announced: [], awards: [], log: [], owner: null, guest: { batch: '', games: {} } };
+  return { exercises: {}, games: {}, announced: [], awards: [], attendance: [], log: [], owner: null, guest: { batch: '', games: {} } };
 }
 
 /** Two stores of the SAME learner — the exercise rules, games and logs summed. */

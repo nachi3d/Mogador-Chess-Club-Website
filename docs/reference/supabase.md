@@ -3088,6 +3088,43 @@ marking read leaves `jeton_balances()` untouched, and a prof's undo empties the
 notice; then the page at 360px and 1280px, `/boutique/`, EN, axe, the guest
 zero-request check, and the OFF build carrying no notice at all.
 
+## Grades — the grade cursor, and attendance points from the register (0018, v0.39)
+
+`child_profiles.grade_seen smallint not null default 0`, check 0–5: the highest
+grade (0 Fantassin … 5 Général) this child has been TOLD about. Never the
+grade — that is derived (CF33) from the ledger, attendance included.
+`mark_grade_seen(child, grade)` is `security definer`, owner account only,
+`greatest()` so a stale tab cannot re-open a newer announcement; `revoke all`
+from public and anon, execute to authenticated and service_role.
+
+⚠️ **No new table and no new policy for attendance.** Points are read from
+`attendance` under the policies it has had since 0001/0005: a family SELECTs
+its own children's rows (`attendance_select_own`), staff do everything
+(`attendance_staff_all`). Only `status = 'present'` counts, 25 each.
+
+⚠️ **Accepted posture, unchanged from 0017:** `child_profiles` keeps its
+table-wide update grant under `child_profiles_own`, so an owner could set its
+own cursor directly. That hides or repeats an announcement on its own screen,
+nothing else — the cursor is not an input to any total.
+
+### The live RLS and grant audit, 2026-12-20 (TEST project, after `db-push`)
+
+`grades.spec.ts` → "against the real database", each account with its own token:
+
+| Caller | Action | Result |
+|---|---|---|
+| family | insert a `present` row for its own child | refused |
+| family | update its `excuse` row to `present` | 0 rows changed |
+| family / other family | read the register of one session | own child only |
+| prof | read the same session | both children |
+| anon | read the register | nothing |
+| anon | `mark_grade_seen` | refused (no execute) |
+| other family, prof | `mark_grade_seen` on the child | `forbidden` |
+| service_role | `mark_grade_seen` | `forbidden` (owns no child) |
+| owner | grade 9 | `bad_grade` |
+| owner | 2, then 1 | 2, then still 2 |
+| owner | direct update to 7 | refused by the range check |
+
 ## Held stores are released only once read back (v0.34.0)
 
 **Read when:** touching `releaseSiblings()`, `cloudHolds()` or anything that

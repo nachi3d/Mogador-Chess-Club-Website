@@ -48,8 +48,11 @@
  *   [data-score-source="<id>"]     ← that bucket's subtotal
  *   [data-score-jetons]            ← jetons RECEIVED from a prof (not points)
  *   [data-score-jetons-wrap]       ← un-hidden only once a prof has given some
- *   [data-score-rank]              ← the current rank's label
- *   [data-score-next]              ← the next rank's label
+ *   [data-score-rank]              ← the step: "Capitaine, Fou" (v0.39)
+ *   [data-score-grade]             ← the grade alone
+ *   [data-score-piece]             ← the piece alone
+ *   [data-score-line="<id>"]       ← learning | games | attendance (v0.39)
+ *   [data-score-next]              ← the next step's label
  *   [data-score-remaining]         ← points still needed for it
  *   [data-score-rank-fill]         ← `inline-size` through the current band
  *   [data-score-streak]            ← the run, shown only from 2 upward
@@ -107,6 +110,17 @@ const achievementLabels: Record<string, string> = {
   'first-win-avance': t('score.ach.winAvance'),
 };
 
+/* v0.39 — the six grades, and how a step reads: "Capitaine, Fou". The
+   pattern is a whole phrase for the same reason `score.next` is. */
+const gradeLabels: Record<string, string> = {
+  fantassin: t('score.grade.fantassin'),
+  ecuyer: t('score.grade.ecuyer'),
+  capitaine: t('score.grade.capitaine'),
+  commandant: t('score.grade.commandant'),
+  stratege: t('score.grade.stratege'),
+  general: t('score.grade.general'),
+};
+const stepPattern = t('score.step');
 const rankLabels: Record<string, string> = {
   pion: t('score.rank.pion'),
   cavalier: t('score.rank.cavalier'),
@@ -122,7 +136,7 @@ const rankLabels: Record<string, string> = {
 <script
   type="application/json"
   data-score-catalogue
-  set:html={JSON.stringify({ ...catalogue, labels: achievementLabels, rankLabels })}
+  set:html={JSON.stringify({ ...catalogue, labels: achievementLabels, rankLabels, gradeLabels, stepPattern })}
 />
 
 {/* The toast. Always in the DOM, `hidden` until something is earned — a
@@ -184,6 +198,14 @@ const rankLabels: Record<string, string> = {
       }
     }
 
+    function grade(r) {
+      var g = r.g || 'fantassin';
+      return (cat.gradeLabels && cat.gradeLabels[g]) || g;
+    }
+    function label(r) {
+      var piece = cat.rankLabels[r.id] || r.id;
+      return (cat.stepPattern || '%s, %s').replace('%s', grade(r)).replace('%s', piece);
+    }
     function compute() {
       var s = store();
       var ex = s.exercises || {};
@@ -200,7 +222,7 @@ const rankLabels: Record<string, string> = {
       }
 
       /* Sums values the build computed. No award rule lives here. */
-      var sources = { basics: 0, lessons: 0, exercises: 0, games: 0 };
+      var sources = { basics: 0, lessons: 0, exercises: 0, games: 0, attendance: 0 };
       var done = {};
       var count = 0;
       var bySource = { basics: 0, lessons: 0, exercises: 0, games: 0 };
@@ -238,7 +260,20 @@ const rankLabels: Record<string, string> = {
         if (pts > 0) jetons += pts;
       }
 
-      var points = sources.basics + sources.lessons + sources.exercises + sources.games;
+      /* Sessions marked present, mirrored from the register — once each. */
+      var seen = {};
+      var sessions = 0;
+      var att = Array.isArray(s.attendance) ? s.attendance : [];
+      for (var q = 0; q < att.length; q++) {
+        var sid = att[q] && typeof att[q].sessionId === 'string' ? att[q].sessionId : '';
+        if (sid && !seen[sid]) {
+          seen[sid] = 1;
+          sessions++;
+        }
+      }
+      sources.attendance = sessions * (cat.attendance || 0);
+      var points =
+        sources.basics + sources.lessons + sources.exercises + sources.games + sources.attendance;
 
       var idx = 0;
       for (var r = 0; r < cat.ranks.length; r++) {
@@ -274,9 +309,21 @@ const rankLabels: Record<string, string> = {
         solvedExercises: bySource.exercises,
         jetons: jetons,
         rank: rank.id,
-        rankLabel: cat.rankLabels[rank.id] || rank.id,
+        rankLabel: label(rank),
+        pieceLabel: cat.rankLabels[rank.id] || rank.id,
+        grade: rank.g || 'fantassin',
+        gradeLabel: grade(rank),
+        step: idx,
+        gradeIndex: Math.floor(idx / 5),
+        nextGrade: next ? next.g || 'fantassin' : null,
+        sessions: sessions,
+        lines: {
+          learning: sources.basics + sources.lessons + sources.exercises,
+          games: sources.games,
+          attendance: sources.attendance,
+        },
         next: next ? next.id : null,
-        nextLabel: next ? cat.rankLabels[next.id] || next.id : null,
+        nextLabel: next ? label(next) : null,
         remaining: next ? Math.max(0, next.min - points) : 0,
         progress: next && span > 0 ? Math.min(1, (points - rank.min) / span) : 1,
         streak: run,
@@ -293,11 +340,16 @@ const rankLabels: Record<string, string> = {
     function bind(s) {
       text('[data-score-points]', s.points);
       text('[data-score-rank]', s.rankLabel);
+      text('[data-score-grade]', s.gradeLabel);
+      text('[data-score-piece]', s.pieceLabel);
+      text('[data-score-line="learning"]', s.lines.learning);
+      text('[data-score-line="games"]', s.lines.games);
+      text('[data-score-line="attendance"]', s.lines.attendance);
       text('[data-score-next]', s.nextLabel === null ? '' : s.nextLabel);
       text('[data-score-remaining]', s.remaining);
       text('[data-score-earned]', s.earned.length);
 
-      var keys = ['basics', 'lessons', 'exercises', 'games'];
+      var keys = ['basics', 'lessons', 'exercises', 'games', 'attendance'];
       for (var i = 0; i < keys.length; i++) {
         text('[data-score-source="' + keys[i] + '"]', s.sources[keys[i]]);
       }

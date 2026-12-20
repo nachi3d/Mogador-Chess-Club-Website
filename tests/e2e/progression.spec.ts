@@ -37,10 +37,25 @@ interface Catalogue {
   entries: Entry[];
   wins: Record<string, number>;
   winCap: number;
-  ranks: { id: string; min: number }[];
+  ranks: { id: string; g: string; min: number }[];
+  attendance: number;
   achievements: { id: string; condition: Record<string, unknown> }[];
   rankLabels: Record<string, string>;
+  gradeLabels: Record<string, string>;
+  stepPattern: string;
   labels: Record<string, string>;
+}
+
+/** "Capitaine, Fou" — the step as the page must print it (v0.39). */
+function stepText(catalogue: Catalogue, step: { id: string; g: string }): string {
+  return catalogue.stepPattern
+    .replace('%s', catalogue.gradeLabels[step.g]!)
+    .replace('%s', catalogue.rankLabels[step.id]!);
+}
+
+/** `n` sessions marked present, as the sync layer mirrors them. */
+function sessions(n: number) {
+  return Array.from({ length: n }, (_, i) => ({ sessionId: `s-${i}`, at: '2026-10-01T15:00:00.000Z' }));
 }
 
 async function catalogueOf(page: Page, path = '/progres/'): Promise<Catalogue> {
@@ -52,7 +67,12 @@ async function catalogueOf(page: Page, path = '/progres/'): Promise<Catalogue> {
 /** Seed a whole store — exercises, games and the announced list together. */
 async function seed(
   page: Page,
-  store: { exercises?: Record<string, unknown>; games?: unknown; announced?: string[] },
+  store: {
+    exercises?: Record<string, unknown>;
+    games?: unknown;
+    announced?: string[];
+    attendance?: { sessionId: string; at: string | null }[];
+  },
 ) {
   await page.addInitScript(
     ([key, value]) => {
@@ -114,14 +134,38 @@ function solveUntil(catalogue: Catalogue, target: number) {
 }
 
 test.describe('E3 — points and rank', () => {
-  test('a reader with nothing is Pion with zero points', async ({ page }) => {
+  test('a reader with nothing is Fantassin, Pion with zero points', async ({ page }) => {
     const catalogue = await catalogueOf(page);
     const bottom = catalogue.ranks[0]!;
 
     await expect(page.locator('[data-score-points]').first()).toHaveText('0');
-    await expect(page.locator('[data-score-rank]').first()).toHaveText(
-      catalogue.rankLabels[bottom.id]!,
-    );
+    await expect(page.locator('[data-score-rank]').first()).toHaveText(stepText(catalogue, bottom));
+    await expect(page.locator('[data-score-rank]').first()).toHaveText('Fantassin, Pion');
+  });
+
+  /**
+   * ⚠️ v0.39 — THE LADDER IS FIXED, SO THE PAGE SHIPS THE DECIDED TABLE.
+   * Thirty steps; Fantassin is the pre-v0.39 ladder unchanged (nobody moves
+   * backwards); Écuyer starts above everything today's content can award.
+   */
+  test('the page ships the thirty-step ladder, Fantassin unchanged', async ({ page }) => {
+    const catalogue = await catalogueOf(page);
+    expect(catalogue.ranks).toHaveLength(30);
+    expect(catalogue.ranks.slice(0, 5).map((r) => [r.g, r.id, r.min])).toEqual([
+      ['fantassin', 'pion', 0],
+      ['fantassin', 'cavalier', 75],
+      ['fantassin', 'fou', 200],
+      ['fantassin', 'tour', 790],
+      ['fantassin', 'dame', 1380],
+    ]);
+    expect(catalogue.ranks[5]).toEqual({ id: 'pion', g: 'ecuyer', min: 1600 });
+    expect(catalogue.ranks[29]).toEqual({ id: 'dame', g: 'general', min: 11200 });
+    expect(catalogue.attendance).toBe(25);
+    /* Full marks from content and games alone stay inside Fantassin. */
+    const ceiling =
+      catalogue.entries.reduce((sum, e) => sum + e.p, 0) +
+      catalogue.winCap * Object.values(catalogue.wins).reduce((a, b) => a + b, 0);
+    expect(ceiling, 'content alone now reaches Écuyer — the launch promise is broken').toBeLessThan(1600);
   });
 
   /**
@@ -131,45 +175,90 @@ test.describe('E3 — points and rank', () => {
    * `points.ts` and this still asserts the same thing — that at `min` points
    * the reader holds that rank and not the one below it.
    */
-  test('each rank threshold is exactly where the table says', async ({ page }) => {
+  /**
+   * v0.39: past Fantassin a step is reached with ATTENDANCE — content alone
+   * stops below Écuyer by design. So each step is seeded with content up to
+   * its threshold and, where content runs out, the sessions that cover the
+   * gap. Every step is checked at its own minimum.
+   */
+  test('each step threshold is exactly where the table says', async ({ page }) => {
+    test.setTimeout(180_000);
     const catalogue = await catalogueOf(page);
 
-    for (const rank of catalogue.ranks) {
-      const { exercises, points } = solveUntil(catalogue, rank.min);
-      /* Content must actually be able to reach the threshold. If it cannot,
-         the rank is unreachable and that is a real defect, not a skip. */
-      expect(
-        points,
-        `no combination of content reaches ${rank.id} (${rank.min} points)`,
-      ).toBeGreaterThanOrEqual(rank.min);
+    for (const step of catalogue.ranks) {
+      const { exercises, points: learned } = solveUntil(catalogue, step.min);
+      const gap = Math.max(0, step.min - learned);
+      const count = Math.ceil(gap / catalogue.attendance);
+      const points = learned + count * catalogue.attendance;
+      expect(points, `${step.g} ${step.id} unreachable`).toBeGreaterThanOrEqual(step.min);
 
       const fresh = await page.context().newPage();
-      await seed(fresh, { exercises });
+      await seed(fresh, { exercises, attendance: sessions(count) });
       await fresh.goto('/progres/');
 
       await expect(fresh.locator('[data-score-points]').first()).toHaveText(String(points));
       await expect(
         fresh.locator('[data-score-rank]').first(),
-        `${points} points should be ${rank.id}`,
-      ).toHaveText(catalogue.rankLabels[rank.id]!);
+        `${points} points should be ${step.g}, ${step.id}`,
+      ).toHaveText(stepText(catalogue, step));
       await fresh.close();
     }
   });
 
-  test('the breakdown adds up to the total', async ({ page }) => {
+  test('25 points short of Écuyer is still Fantassin, Dame, and the next step says so', async ({ page }) => {
+    /* 63 sessions = 1575, 25 short of 1600. */
+    await seed(page, { attendance: sessions(63) });
+    await page.goto('/progres/');
+    await expect(page.locator('[data-score-points]').first()).toHaveText('1575');
+    await expect(page.locator('[data-score-rank]').first()).toHaveText('Fantassin, Dame');
+    await expect(page.locator('[data-score-next-wrap]').first()).toHaveText(
+      'encore 25 points avant Écuyer, Pion',
+    );
+  });
+
+  test('three plain lines — learning, games, attendance — add up to the total', async ({ page }) => {
     const catalogue = await catalogueOf(page);
     const { exercises, points } = solveUntil(catalogue, Number.MAX_SAFE_INTEGER);
+    const wins = catalogue.winCap * catalogue.wins.debutant!;
 
-    await seed(page, { exercises });
+    await seed(page, {
+      exercises,
+      games: { debutant: { wins: catalogue.winCap, draws: 0, losses: 0 } },
+      attendance: sessions(4),
+    });
     await page.goto('/progres/');
 
-    const parts = await Promise.all(
-      (['basics', 'lessons', 'exercises', 'games'] as const).map(async (source) =>
-        Number(await page.locator(`[data-score-source="${source}"]`).first().textContent()),
-      ),
+    const line = async (id: string) =>
+      Number(await page.locator(`[data-score-line="${id}"]`).first().textContent());
+    expect(await line('learning')).toBe(points);
+    expect(await line('games')).toBe(wins);
+    expect(await line('attendance')).toBe(4 * catalogue.attendance);
+    await expect(page.locator('[data-score-points]').first()).toHaveText(
+      String(points + wins + 4 * catalogue.attendance),
     );
-    expect(parts.reduce((a, b) => a + b, 0)).toBe(points);
-    await expect(page.locator('[data-score-points]').first()).toHaveText(String(points));
+    /* Exactly three lines, labelled in words. */
+    await expect(page.locator('[data-testid^="score-line-"]')).toHaveCount(3);
+    await expect(page.getByTestId('score-line-attendance')).toContainText('Présence au club');
+  });
+
+  test('a session listed twice counts once, and a guest with no register has none', async ({ page, browser }) => {
+    await seed(page, { attendance: [...sessions(2), ...sessions(2)] });
+    await page.goto('/progres/');
+    await expect(page.locator('[data-score-line="attendance"]').first()).toHaveText('50');
+
+    /* A NEW CONTEXT: a page in the same context shares its localStorage. */
+    const empty = await browser.newContext();
+    const guest = await empty.newPage();
+    await guest.goto('/progres/');
+    await expect(guest.locator('[data-score-line="attendance"]').first()).toHaveText('0');
+    await empty.close();
+  });
+
+  test('the English page reads "Squire, Pawn"', async ({ page }) => {
+    await seed(page, { attendance: sessions(64) });
+    await page.goto('/en/progres/');
+    await expect(page.locator('[data-score-rank]').first()).toHaveText('Squire, Pawn');
+    await expect(page.getByTestId('score-line-attendance')).toContainText('Club attendance');
   });
 });
 
@@ -189,7 +278,7 @@ test.describe('E3 — games', () => {
     });
     await page.goto('/progres/');
 
-    await expect(page.locator('[data-score-source="games"]').first()).toHaveText('0');
+    await expect(page.locator('[data-score-line="games"]').first()).toHaveText('0');
     await expect(page.locator('[data-score-points]').first()).toHaveText('0');
   });
 
@@ -202,7 +291,7 @@ test.describe('E3 — games', () => {
       const fresh = await page.context().newPage();
       await seed(fresh, { games: { [level]: { wins: 1, draws: 0, losses: 0 } } });
       await fresh.goto('/progres/');
-      await expect(fresh.locator('[data-score-source="games"]').first()).toHaveText(
+      await expect(fresh.locator('[data-score-line="games"]').first()).toHaveText(
         String(catalogue.wins[level]),
       );
       await fresh.close();
@@ -216,7 +305,7 @@ test.describe('E3 — games', () => {
 
     await seed(page, { games: { debutant: { wins: catalogue.winCap + 25, draws: 0, losses: 0 } } });
     await page.goto('/progres/');
-    await expect(page.locator('[data-score-source="games"]').first()).toHaveText(String(capped));
+    await expect(page.locator('[data-score-line="games"]').first()).toHaveText(String(capped));
   });
 });
 
@@ -530,7 +619,7 @@ test.describe('E3 renders on desktop in every theme', () => {
         const implied = [...catalogue.ranks].reverse().find((r) => total >= r.min)!;
         const rank = page.locator('[data-score-rank]').first();
         await expect(rank).toBeVisible();
-        await expect(rank).toHaveText(catalogue.rankLabels[implied.id]!);
+        await expect(rank).toHaveText(stepText(catalogue, implied));
 
         /* 3. Streak — shown, and showing the run that was seeded. */
         const streak = page.locator('[data-score-streak-wrap]');

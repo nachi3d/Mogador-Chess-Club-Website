@@ -1,0 +1,73 @@
+---
+/**
+ * "Nouveau grade" — a promotion to a new grade, announced once (v0.39).
+ *
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️ IT ANNOUNCES WHAT THE LEDGER SAYS AND STORES NOTHING THAT COULD DISAGREE.
+ * The grade is `window.MCC_SCORE` — the inline resolver's answer, the same
+ * computation every surface reads. What is stored is only how far the
+ * announcements have got:
+ *
+ *   • SIGNED IN — `child_profiles.grade_seen`, a per-child read cursor moved
+ *     forward by `mark_grade_seen()` (0018). "Compris" on the tablet clears it
+ *     on the parent's phone too, exactly like the jeton notice (0017).
+ *   • GUEST — `grade:<id>` in the store's `announced` bookmark, like an
+ *     achievement toast. A guest has no profile to hold a cursor.
+ *
+ * ⚠️ FOR THE CHILD WHO IS PLAYING ON THIS DEVICE. A parent with two children
+ * sees each one's promotion when that child is the active learner — the
+ * news is the child's, and computing every sibling's ledger on the home page
+ * would cost three paged reads per child on every visit.
+ *
+ * ⚠️ SERVER-RENDERED `hidden`, and it stays so for anyone with nothing new, a
+ * failed read, a database without 0018, and a no-JavaScript visit.
+ * ═════════════════════════════════════════════════════════════════════════
+ */
+import type { Locale } from '@config/site';
+import { useTranslations } from '@i18n/ui';
+import '@styles/award-notice.css';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+const KEYS = [
+  'grade.body',
+  'grade.body.guest',
+  'grade.read',
+  'grade.read.aria',
+  'grade.saving',
+  'grade.failed',
+] as const;
+const data = { strings: Object.fromEntries(KEYS.map((k) => [k, t(k)])) };
+---
+
+<section
+  class="mcc-card mcc-column award-notice award-notice-standalone grade-notice"
+  data-grade-notice
+  data-testid="grade-notice"
+  aria-labelledby="grade-notice-title"
+  hidden
+>
+  <h2 id="grade-notice-title" class="award-notice-title" data-grade-title tabindex="-1">
+    <span>{t('grade.title')}</span>
+  </h2>
+  <p class="grade-notice-body" data-grade-body data-testid="grade-notice-body"></p>
+  <p>
+    <button type="button" class="btn-ghost award-notice-read" data-grade-read data-testid="grade-notice-read">
+      {t('grade.read')}
+    </button>
+  </p>
+  <p class="award-notice-message" data-grade-message role="status" aria-live="polite"></p>
+</section>
+
+<script is:inline type="application/json" data-grade-notice-data set:html={JSON.stringify(data)} />
+
+<script>
+  import { renderGradeNotice } from '@lib/grade-notice-ui';
+
+  renderGradeNotice();
+</script>
