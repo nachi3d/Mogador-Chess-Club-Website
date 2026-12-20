@@ -225,24 +225,36 @@ export type Rank = Step;
  * attendance nobody can leave Fantassin on launch day, and a learner on
  * Fantassin, Dame keeps it. Fantassin therefore costs 1600.
  *
- * EVERY LATER GRADE COSTS 1400 — what reaching Fantassin, Dame costs (1380) —
- * in five equal pieces of 280. 280 is about eleven sessions at 25, roughly a
- * term of regular attendance: a piece a term, a grade a year and a half.
+ * EVERY LATER GRADE COSTS 2000, in five equal pieces of 400. 400 is sixteen
+ * sessions at 25: eight weeks for a learner at both weekly sessions, sixteen
+ * for a learner at one.
+ *
+ * ⚠️ WHY 2000 AND NOT 1400. The first cut (1400 / 280) assumed ONE session a
+ * week. The club meets TWICE — Wednesday and Saturday — and Seàn's rule was:
+ * keep the table unless a learner at both sessions reaches Général in under
+ * three years. At 1400 they did, in 2.7. At 2000 the fastest realistic case
+ * is 3.9 years, and it stays above three even if new content doubles.
  *
  *   Grade        Pion  Cavalier   Fou  Tour  Dame
  *   Fantassin       0        75   200   790  1380
- *   Écuyer       1600      1880  2160  2440  2720
- *   Capitaine    3000      3280  3560  3840  4120
- *   Commandant   4400      4680  4960  5240  5520
- *   Stratège     5800      6080  6360  6640  6920
- *   Général      7200      7480  7760  8040  8320
+ *   Écuyer       1600      2000  2400  2800  3200
+ *   Capitaine    3600      4000  4400  4800  5200
+ *   Commandant   5600      6000  6400  6800  7200
+ *   Stratège     7600      8000  8400  8800  9200
+ *   Général      9600     10000 10400 10800 11200
  *
  * ⚠️ HOW LONG GÉNÉRAL TAKES, so the next person can argue with the inputs
  * rather than the outcome. A learner who does all of today's content (1575)
- * needs 5625 more. Weekly sessions September–June are about 36 a year: at 32
- * present that is 800 a year, at 36 it is 900. Content has to add the rest —
- * about 250 new points a year (one batch the size of batch 3) gives 4.9 to
- * 5.4 years. With no new content at all it is 6.3 to 7 years.
+ * needs 8025 more. September–June is about 36 club weeks, two sessions each:
+ *
+ *   both sessions, all 72   1800/yr + ~250 new content  →  3.9 years
+ *   both sessions, ~64      1600/yr + ~250              →  4.3 years
+ *   both, no new content    1600–1800/yr                →  4.5–5.0 years
+ *   one session, all 36      900/yr + ~250              →  7.0 years
+ *   one session, ~32         800/yr + ~250              →  7.6 years
+ *   one, no new content      800–900/yr                 →  8.9–10 years
+ *
+ * (Even at 500 new points a year, both sessions every time is 3.5 years.)
  *
  * ⚠️ ATTENDANCE WILL CARRY MOST OF IT, AND THAT IS WHAT THESE NUMBERS SAY.
  * Past Fantassin, about three points in four come from being there. Grades
@@ -260,7 +272,7 @@ export const LADDER: readonly Step[] = [
   { grade: 'fantassin', id: 'tour', min: 790 },
   { grade: 'fantassin', id: 'dame', min: 1380 },
   ...(['ecuyer', 'capitaine', 'commandant', 'stratege', 'general'] as const).flatMap((grade, g) =>
-    PIECES.map((id, p) => ({ grade, id, min: 1600 + g * 1400 + p * 280 })),
+    PIECES.map((id, p) => ({ grade, id, min: 1600 + g * 2000 + p * 400 })),
   ),
 ];
 

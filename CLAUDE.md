@@ -786,8 +786,8 @@ Fou → Tour → Dame**. 30 steps, `LADDER` in `points.ts`.
   scenario of check-sync pins the table.
 - ⚠️ **ATTENDANCE EARNS 25 PER SESSION MARKED "présent"** — read from the
   `attendance` table (which a family can only SELECT) inside the one ledger, so
-  learner, parent and prof read one total. Excusé/absent earn nothing. It
-  follows the register: a prof's correction corrects the total. The mirror in
+  learner, parent and prof read one total. Excusé/absent earn nothing. **Points follow the
+  register: a mark corrected from « présent » removes its 25 points.** The mirror in
   the store (`attendance`) is replaced, never merged, and dropped at sign-out.
 - ⚠️ **A NEW GRADE IS ANNOUNCED ONCE**, per child: `child_profiles.grade_seen`
   (0018, `mark_grade_seen`, forward only); a guest uses `announced`

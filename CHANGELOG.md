@@ -19,13 +19,14 @@ walked Pion → Dame. Being at the club counts: **25 points per session marked
 ### Added
 - **Grades** (`LADDER`, 30 fixed steps). Fantassin is the old ladder,
   unchanged (0 / 75 / 200 / 790 / 1380): **nobody moves backwards**. Écuyer
-  starts at 1600, above full marks today (1575). Each later grade is 1400
-  points in five steps of 280. Général, Pion = 7200 ≈ 5 years of regular
-  attendance plus new content.
+  starts at 1600, above full marks today (1575). Each later grade is 2000
+  points in five steps of 400. Général, Pion = 9600: about 4 years at both
+  weekly sessions (Wednesday and Saturday), about 7 at one.
 - **Attendance points**: 25 per session marked « présent », from the register
   (a family can only read it), in the one ledger: learner, parent and prof
   read one total. Excusé and absent earn nothing. Sessions already marked
-  count. ⚠️ **On launch day some learners move UP** (never down) by their
+  count. **Points follow the register**: a mark corrected from « présent »
+  removes its 25 points. ⚠️ **On launch day some learners move UP** (never down) by their
   past attendance.
 - /progres/ and the home dashboard: grade and piece, the next step, and three
   plain lines — Apprentissage, Parties gagnées, Présence au club.

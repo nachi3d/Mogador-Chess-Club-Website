@@ -109,12 +109,18 @@ if (env.testRef === env.productionRef) {
  */
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes('--dry-run');
-const unknown = args.filter((a) => a !== '--dry-run');
+/* ⚠️ `--yes` IS THE SUPABASE CLI'S CONSENT, PASSED THROUGH — NOTHING MORE.
+   Since CLI v2.9x an agent-run `db push` refuses to apply without it
+   ("HostedMutationConsentRequiredError") and cannot prompt. It reaches the
+   APPLY step only, it changes no target (this script still knows one project,
+   TEST), and it is given only after a person has said yes to that push. */
+const CONSENT = args.includes('--yes');
+const unknown = args.filter((a) => a !== '--dry-run' && a !== '--yes');
 if (unknown.length > 0) {
   console.error(red(`\ndb:push — refusing: unrecognised argument(s) ${unknown.join(' ')}.`));
   console.error(
     dim(
-      '\n  The only accepted flag is --dry-run. An argument this script does not\n' +
+      '\n  The only accepted flags are --dry-run and --yes. An argument this script does not\n' +
         '  understand is not ignored, because ignoring one is how --dry-run came\n' +
         '  to apply migrations while reporting that it had not.\n',
     ),
@@ -181,7 +187,7 @@ if (DRY_RUN) {
 }
 
 console.log(yellow('  applying…\n'));
-const push = run(host, ['--include-all']);
+const push = run(host, ['--include-all', ...(CONSENT ? ['--yes'] : [])]);
 console.log(push.output);
 if (push.status !== 0) {
   console.error(red('\n  ✗ push failed.\n'));

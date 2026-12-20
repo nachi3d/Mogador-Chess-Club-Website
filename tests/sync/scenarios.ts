@@ -446,23 +446,23 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
     const { computeLedger, pointLines } = await import('@lib/ledger');
     const table = [
       [0, 75, 200, 790, 1380],
-      [1600, 1880, 2160, 2440, 2720],
-      [3000, 3280, 3560, 3840, 4120],
-      [4400, 4680, 4960, 5240, 5520],
-      [5800, 6080, 6360, 6640, 6920],
-      [7200, 7480, 7760, 8040, 8320],
+      [1600, 2000, 2400, 2800, 3200],
+      [3600, 4000, 4400, 4800, 5200],
+      [5600, 6000, 6400, 6800, 7200],
+      [7600, 8000, 8400, 8800, 9200],
+      [9600, 10000, 10400, 10800, 11200],
     ].flat();
     check('thirty steps, exactly the decided table', JSON.stringify(LADDER.map((x) => x.min)) === JSON.stringify(table), JSON.stringify(LADDER.map((x) => x.min)));
     check('Fantassin is today\'s ladder, unchanged', JSON.stringify(RANKS.map((r) => [r.grade, r.id, r.min])) === JSON.stringify([['fantassin', 'pion', 0], ['fantassin', 'cavalier', 75], ['fantassin', 'fou', 200], ['fantassin', 'tour', 790], ['fantassin', 'dame', 1380]]));
     check('grades in order, five pieces each', LADDER.map((x) => x.grade).join(',') === ['fantassin', 'ecuyer', 'capitaine', 'commandant', 'stratege', 'general'].flatMap((g) => Array(5).fill(g)).join(',') && LADDER.every((x, i) => x.id === ['pion', 'cavalier', 'fou', 'tour', 'dame'][i % 5]));
     check('everything on today\'s site (1575) is still Fantassin, Dame', stepAt(1575).step.grade === 'fantassin' && stepAt(1575).step.id === 'dame');
-    check('Écuyer, Pion at 1600; Général, Dame at 8320 and beyond', stepAt(1600).step.grade === 'ecuyer' && stepAt(1599).step.grade === 'fantassin' && stepAt(99999).step.id === 'dame' && stepAt(99999).next === null);
+    check('Écuyer, Pion at 1600; Général, Dame at 11200 and beyond', stepAt(1600).step.grade === 'ecuyer' && stepAt(1599).step.grade === 'fantassin' && stepAt(99999).step.id === 'dame' && stepAt(99999).next === null);
     check('25 points a session', AWARD_ATTENDANCE === 25);
 
     const catalogue = { entries: [{ k: ['x'], p: 40, h: 24, s: 'exercises' as const }], wins: { debutant: 5 }, winCap: 2, ranks: LADDER.map((x) => ({ id: x.id, g: x.grade, min: x.min })), attendance: AWARD_ATTENDANCE };
     const l = computeLedger(catalogue, { exercises: { x: { solved: true } }, games: { debutant: { wins: 3 } }, attendance: 64 });
     check('the ledger adds attendance to the one total', l.points === 40 + 10 + 64 * 25 && l.sources.attendance === 1600, JSON.stringify(l.sources));
-    check('and answers grade and piece', l.grade === 'ecuyer' && l.rank === 'pion' && l.next === 'cavalier' && l.nextGrade === 'ecuyer' && l.remaining === 1880 - l.points, JSON.stringify(l));
+    check('and answers grade and piece', l.grade === 'ecuyer' && l.rank === 'pion' && l.next === 'cavalier' && l.nextGrade === 'ecuyer' && l.remaining === 2000 - l.points, JSON.stringify(l));
     check('three plain lines', JSON.stringify(pointLines(l.sources)) === JSON.stringify({ learning: 40, games: 10, attendance: 1600 }));
     const none = computeLedger(catalogue, { exercises: {}, games: {} });
     check('no attendance given is none, never NaN', none.points === 0 && none.sources.attendance === 0 && none.grade === 'fantassin');

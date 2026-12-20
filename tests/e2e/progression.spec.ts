@@ -159,7 +159,7 @@ test.describe('E3 — points and rank', () => {
       ['fantassin', 'dame', 1380],
     ]);
     expect(catalogue.ranks[5]).toEqual({ id: 'pion', g: 'ecuyer', min: 1600 });
-    expect(catalogue.ranks[29]).toEqual({ id: 'dame', g: 'general', min: 8320 });
+    expect(catalogue.ranks[29]).toEqual({ id: 'dame', g: 'general', min: 11200 });
     expect(catalogue.attendance).toBe(25);
     /* Full marks from content and games alone stay inside Fantassin. */
     const ceiling =

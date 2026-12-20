@@ -237,6 +237,14 @@ test.describe('attendance points and the grade cursor against the real database'
     expect(theirs.data!.map((r) => r['child_id'])).toEqual([other.child]);
     const staff = await prof.client.from('attendance').select('child_id').eq('session_id', s);
     expect(staff.data!.map((r) => r['child_id']).sort()).toEqual([family.child, other.child].sort());
+
+    /* A signed-out caller reads none of it. */
+    const { createClient } = await import('@supabase/supabase-js');
+    const { loadE2EEnv } = await import('./env');
+    const env = loadE2EEnv()!;
+    const anon = createClient(env.supabaseUrl, env.anonKey, { auth: { persistSession: false } });
+    const { data: anonRows } = await anon.from('attendance').select('child_id').eq('session_id', s);
+    expect(anonRows ?? [], 'anon read the register').toEqual([]);
   });
 
   test('the grade cursor: the owner moves it forward only; nobody else at all', async () => {
@@ -250,6 +258,9 @@ test.describe('attendance points and the grade cursor against the real database'
     expect((await markSeen(other.client, family.child, 2)).code).toBe('forbidden');
     expect((await markSeen(prof.client, family.child, 2)).code).toBe('forbidden');
     expect((await markSeen(family.client, family.child, 9)).code).toBe('bad_grade');
+    /* The service role may CALL it (granted) but owns no child: the cursor is
+       a family's acknowledgement, never set on a family's behalf. */
+    expect((await markSeen(adminClient(), family.child, 2)).code).toBe('forbidden');
     expect(await seenOf(family.child)).toBe(0);
 
     expect(await markSeen(family.client, family.child, 2)).toEqual({ ok: true, code: 'ok' });

@@ -105,11 +105,11 @@ thresholds are fixed; promotion is automatic; no leaderboard.
 | Grade | Pion | Cavalier | Fou | Tour | Dame |
 |---|---|---|---|---|---|
 | Fantassin | 0 | 75 | 200 | 790 | 1380 |
-| Écuyer | 1600 | 1880 | 2160 | 2440 | 2720 |
-| Capitaine | 3000 | 3280 | 3560 | 3840 | 4120 |
-| Commandant | 4400 | 4680 | 4960 | 5240 | 5520 |
-| Stratège | 5800 | 6080 | 6360 | 6640 | 6920 |
-| Général | 7200 | 7480 | 7760 | 8040 | 8320 |
+| Écuyer | 1600 | 2000 | 2400 | 2800 | 3200 |
+| Capitaine | 3600 | 4000 | 4400 | 4800 | 5200 |
+| Commandant | 5600 | 6000 | 6400 | 6800 | 7200 |
+| Stratège | 7600 | 8000 | 8400 | 8800 | 9200 |
+| Général | 9600 | 10000 | 10400 | 10800 | 11200 |
 
 **The arithmetic.**
 - Fantassin is the pre-v0.39 ladder unchanged, so every learner keeps the piece
@@ -117,21 +117,36 @@ thresholds are fixed; promotion is automatic; no leaderboard.
 - **Écuyer, Pion = 1600**, just above full marks today (**1575** = 1455 learning
   + 120 games). A learner with all current content and no attendance stays
   **Fantassin, Dame**, 25 points (one session) short of Écuyer.
-- Each later grade costs **1400**, in five steps of **280** (≈ 11 sessions, a
-  term). That is "roughly what Fantassin costs" net of its free first steps.
-- Attendance: 25 × ~36 sessions (weekly, September–June) = **900 a year** for
-  a learner who never misses; ~800 at a realistic rate.
-- Général, Pion = 7200. From full current content (1575), 5625 more:
-  at 800–900 a year from attendance plus ~250 a year of new content, **4.9–5.4
-  years**; with no new content at all, 6.3–7 years. About three points in four
-  above Fantassin come from being there.
+- Each later grade costs **2000**, in five steps of **400** (16 sessions:
+  eight weeks at both weekly sessions, sixteen at one).
+- The club meets **twice a week** (Wednesday and Saturday), about 36 weeks
+  September–June: 72 sessions, **1800 a year** at both every time, ~1600 at a
+  realistic rate; one session a week is 900 / ~800.
+- Général, Pion = 9600. From full current content (1575), 8025 more:
+
+  | Learner | Per year | Général in |
+  |---|---|---|
+  | both sessions, all 72, + ~250 new content | 2050 | **3.9 years** |
+  | both sessions, ~64, + ~250 | 1850 | **4.3 years** |
+  | both sessions, no new content | 1600–1800 | 4.5–5.0 years |
+  | one session, all 36, + ~250 | 1150 | **7.0 years** |
+  | one session, ~32, + ~250 | 1050 | **7.6 years** |
+  | one session, no new content | 800–900 | 8.9–10 years |
+
+- ⚠️ **Why 2000, not the first cut's 1400 / 280.** That cut assumed one session
+  a week. Seàn's rule: keep it unless a learner at both sessions reaches
+  Général in under three years. At 1400 they did (2.7 years); at 2000 the
+  fastest case is 3.9, and 3.5 even if new content doubles to 500 a year.
+- About three points in four above Fantassin come from being there.
 
 **Attendance** comes from the `attendance` table, which a family can only
 SELECT (RLS `attendance_select_own`); staff write it. It is read in the same
 ledger every surface uses (`computeLedger()`'s `attendance` count; the inline
 resolver counts unique `sessionId`s of the mirror). Only `present` counts.
-A prof who corrects a mark corrects the total — it is derived (CF33), so
-"nothing is ever removed" holds for every mark that stands.
+⚠️ **Points follow the register.** A mark corrected from « présent » to
+« absent » or « excusé » removes its 25 points; a mark corrected the other way
+adds them. There is no "points already paid" record that could disagree —
+the total is derived (CF33).
 
 **The announcement** — `GradeNotice.astro` on home and /progres/, for the
 active child: `child_profiles.grade_seen` (0018), moved forward only by
