@@ -241,15 +241,17 @@ test.describe('E3 — points and rank', () => {
     await expect(page.getByTestId('score-line-attendance')).toContainText('Présence au club');
   });
 
-  test('a session listed twice counts once, and a guest with no register has none', async ({ page }) => {
+  test('a session listed twice counts once, and a guest with no register has none', async ({ page, browser }) => {
     await seed(page, { attendance: [...sessions(2), ...sessions(2)] });
     await page.goto('/progres/');
     await expect(page.locator('[data-score-line="attendance"]').first()).toHaveText('50');
 
-    const guest = await page.context().newPage();
+    /* A NEW CONTEXT: a page in the same context shares its localStorage. */
+    const empty = await browser.newContext();
+    const guest = await empty.newPage();
     await guest.goto('/progres/');
     await expect(guest.locator('[data-score-line="attendance"]').first()).toHaveText('0');
-    await guest.close();
+    await empty.close();
   });
 
   test('the English page reads "Squire, Pawn"', async ({ page }) => {
@@ -276,7 +278,7 @@ test.describe('E3 — games', () => {
     });
     await page.goto('/progres/');
 
-    await expect(page.locator('[data-score-source="games"]').first()).toHaveText('0');
+    await expect(page.locator('[data-score-line="games"]').first()).toHaveText('0');
     await expect(page.locator('[data-score-points]').first()).toHaveText('0');
   });
 
@@ -289,7 +291,7 @@ test.describe('E3 — games', () => {
       const fresh = await page.context().newPage();
       await seed(fresh, { games: { [level]: { wins: 1, draws: 0, losses: 0 } } });
       await fresh.goto('/progres/');
-      await expect(fresh.locator('[data-score-source="games"]').first()).toHaveText(
+      await expect(fresh.locator('[data-score-line="games"]').first()).toHaveText(
         String(catalogue.wins[level]),
       );
       await fresh.close();
@@ -303,7 +305,7 @@ test.describe('E3 — games', () => {
 
     await seed(page, { games: { debutant: { wins: catalogue.winCap + 25, draws: 0, losses: 0 } } });
     await page.goto('/progres/');
-    await expect(page.locator('[data-score-source="games"]').first()).toHaveText(String(capped));
+    await expect(page.locator('[data-score-line="games"]').first()).toHaveText(String(capped));
   });
 });
 
