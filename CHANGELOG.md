@@ -37,6 +37,11 @@ is a claim the build re-proves or a `manual` claim naming its source.
   content alone now reaches **Écuyer, Cavalier** (2000). A learner at both
   weekly sessions reaches Général in **3.6 years** instead of 3.9 — still
   above Seàn's three-year floor.
+- ⚠️ **`progression.spec.ts` pinned full marks below 1600** — a launch-day
+  fact written as an invariant, which the fixed ladder and this batch
+  contradict. It now asserts content alone still reaches Fantassin, Dame.
+  Content changes now select `progression.spec.ts` in `test:branch`; before,
+  the gate was the first place this could fail.
 - Hints use « tu », like the lessons; the forty older exercises still say
   « vous ». Left as is — a register change on published content is Seàn's call.
 
