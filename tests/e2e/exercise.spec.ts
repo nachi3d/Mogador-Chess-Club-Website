@@ -150,6 +150,31 @@ test.describe('exercise — feedback', () => {
     await expect(page.getByTestId('exercise-attempts')).toHaveText('1');
   });
 
+  /**
+   * `alsoAccepted`: a verified alternative SOLVES the exercise and stays on the
+   * board as played. A move that is not listed keeps the neutral wording.
+   */
+  test('a verified alternative counts as solved, and an unlisted move does not', async ({ page }) => {
+    await openExercise(page, '/exercices/chasser-l-attaquant/');
+
+    await playMove(page, 'd2', 'b2');
+    await expect(page.getByTestId('exercise')).toHaveAttribute('data-state', 'off-line');
+    await expect(page.getByTestId('exercise-attempts')).toHaveText('1');
+
+    await playMove(page, 'd2', 'e3');
+    await expect(page.getByTestId('exercise')).toHaveAttribute('data-state', 'solved', {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('exercise-points')).toContainText('15');
+    await expect(page.getByTestId('exercise-attempts')).toHaveText('1');
+    // The board keeps the reader's move: our line is listed, not imposed.
+    const model = page.getByTestId('exercise-solution').locator('.mcc-move');
+    await expect(model).toHaveText(['dxe4']);
+    await expect(model).toHaveAttribute('data-current', 'false');
+    await model.click();
+    await expect(model).toHaveAttribute('data-current', 'true');
+  });
+
   test('an illegal move is not even counted', async ({ page }) => {
     await openExercise(page, MATE_IN_1.fr);
     // A rook cannot go diagonally; Chessground holds the legal-move map and

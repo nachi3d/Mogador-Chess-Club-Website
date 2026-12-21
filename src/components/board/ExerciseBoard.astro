@@ -33,6 +33,8 @@ interface Props {
   opponentReplies: readonly string[];
   /** See CLAUDE.md → Exercise validation rule. Decides the WORDING, not the acceptance. */
   onlyMove: boolean;
+  /** Verified alternatives that also count as solved. UCI. */
+  alsoAccepted?: readonly string[];
   /** Already resolved to `locale` by the caller. */
   hint: string;
   orientation?: 'white' | 'black';
@@ -45,6 +47,7 @@ const {
   solution,
   opponentReplies,
   onlyMove,
+  alsoAccepted = [],
   hint,
   orientation,
 } = Astro.props;
@@ -114,7 +117,7 @@ const labels = {
     mode="exercise"
     slug={slug}
     locale={locale}
-    definition={{ fen, solution, opponentReplies, onlyMove }}
+    definition={{ fen, solution, opponentReplies, onlyMove, alsoAccepted }}
     hint={hint}
     coordinates={true}
     labels={labels}
