@@ -1,0 +1,33 @@
+{
+  "title_fr": "Sortir d'un échec — prendre",
+  "title_en": "Out of check — capture",
+  "slug": "echec-prendre-la-piece",
+  "fen": "6k1/5ppp/8/8/8/5n2/3Q1PPP/6K1 w - - 0 1",
+  "solution": [
+    "g2f3"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Le cavalier te met en échec et attaque ta dame en même temps. Une seule réponse règle les deux problèmes d'un coup.",
+  "hint_en": "The knight checks your king and attacks your queen at the same time. Only one answer solves both problems at once.",
+  "level": "debutant",
+  "themes": [
+    "echec",
+    "defense",
+    "pion"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "g2f3"
+      ],
+      "ends": "quiet",
+      "captures": "n"
+    },
+    {
+      "kind": "manual",
+      "note": "Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: gxf3 (+14.3) is the only answer that keeps the queen; the two king moves lose her (−3.8 or worse)."
+    }
+  ]
+}

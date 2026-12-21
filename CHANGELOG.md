@@ -11,6 +11,50 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.40.0] — 2026-12-21
+
+**In short:** 30 new exercises (16 débutant, 14 intermédiaire) and course 4,
+« Les finales ». Learning ceiling 1455 → 2160.
+
+### Added — content batch 7: 30 exercises and course 4, « Les finales »
+
+**In short:** sixteen débutant exercises (six mates in one, four ways to win a
+piece, three ways out of check, three threats to spot), fourteen intermédiaire
+(five forcing mates in two, four two-move tactics, three « only move that
+holds » defences, two simple endgames), and a fourth course of six endgame
+lessons — the active king, key squares, the opposition, the rule of the
+square, cutting the king off with the rook, and the basic mates in the fewest
+moves. Every position was built and verified by machine: exhaustive search
+for the mates and threats, the Syzygy tablebase for every endgame, the
+vendored Stockfish (MultiPV, depth 16) for the material puzzles. Each verdict
+is a claim the build re-proves or a `manual` claim naming its source.
+
+- **Twenty-nine are `onlyMove: true`** — the stored move is the only one that
+  does what the task says. **`chasser-l-attaquant` is `false`** and also accepts
+  Qe1, Qe3 and Qe2, which keep both attacked pieces and win too: new optional
+  field `alsoAccepted`, a verified list checked by the build, never a heuristic.
+- **`prendre-la-plus-grosse` was rebuilt**: material is level before the
+  capture and White is a rook ahead after it (Nxd7 +7.7, Nxc6 bxc6 0.0).
+- One position was REBUILT to get there: the « get out
+  of check by moving the king » exercise first had two equal king moves; it now
+  has a back-rank trap on the wrong square (Kh1? Rd1+ Re1 Rxe1#).
+- **Duplicate audit:** no new board shares a position with any exercise,
+  lesson board, replay or trap already on the site (0 of 289). Mechanism
+  neighbours are listed in `docs/reference/content.md` → « Batch 7 ».
+- **Learning ceiling 1455 → 2160** (+705: 16 × 15 + 6 mate bonuses, 14 × 25 +
+  5 mate bonuses, 6 lessons × 10), **full marks 1575 → 2280**, measured off
+  `dist/progres/`. ⚠️ **The thresholds did NOT move** (fixed since v0.39):
+  content alone now reaches **Écuyer, Cavalier** (2000). A learner at both
+  weekly sessions reaches Général in **3.6 years** instead of 3.9 — still
+  above Seàn's three-year floor.
+- ⚠️ **`progression.spec.ts` pinned full marks below 1600** — a launch-day
+  fact written as an invariant, which the fixed ladder and this batch
+  contradict. It now asserts content alone still reaches Fantassin, Dame.
+  Content changes now select `progression.spec.ts` in `test:branch`; before,
+  the gate was the first place this could fail.
+- Hints use « tu », like the lessons; the forty older exercises still say
+  « vous ». Left as is — a register change on published content is Seàn's call.
+
 ## [0.39.0] — 2026-12-20
 
 **In short:** six grades above the pieces. A learner now reads « Capitaine,
@@ -8534,7 +8578,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.36.2...v0.37.0

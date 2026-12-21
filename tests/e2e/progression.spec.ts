@@ -146,7 +146,12 @@ test.describe('E3 — points and rank', () => {
   /**
    * ⚠️ v0.39 — THE LADDER IS FIXED, SO THE PAGE SHIPS THE DECIDED TABLE.
    * Thirty steps; Fantassin is the pre-v0.39 ladder unchanged (nobody moves
-   * backwards); Écuyer starts above everything today's content can award.
+   * backwards); Écuyer started above everything the v0.39 content could award.
+   *
+   * ⚠️ That last fact was a LAUNCH-DAY property, not an invariant: the
+   * thresholds are fixed and new content only lets a learner climb faster
+   * (Seàn's v0.39 decision). Batch 7 took full marks to 2280, past Écuyer.
+   * What must stay true is that content alone still reaches Fantassin, Dame.
    */
   test('the page ships the thirty-step ladder, Fantassin unchanged', async ({ page }) => {
     const catalogue = await catalogueOf(page);
@@ -161,11 +166,11 @@ test.describe('E3 — points and rank', () => {
     expect(catalogue.ranks[5]).toEqual({ id: 'pion', g: 'ecuyer', min: 1600 });
     expect(catalogue.ranks[29]).toEqual({ id: 'dame', g: 'general', min: 11200 });
     expect(catalogue.attendance).toBe(25);
-    /* Full marks from content and games alone stay inside Fantassin. */
+    /* Content and games alone always reach the top of Fantassin. */
     const ceiling =
       catalogue.entries.reduce((sum, e) => sum + e.p, 0) +
       catalogue.winCap * Object.values(catalogue.wins).reduce((a, b) => a + b, 0);
-    expect(ceiling, 'content alone now reaches Écuyer — the launch promise is broken').toBeLessThan(1600);
+    expect(ceiling, 'content alone no longer reaches Fantassin, Dame').toBeGreaterThanOrEqual(1380);
   });
 
   /**
@@ -176,8 +181,8 @@ test.describe('E3 — points and rank', () => {
    * the reader holds that rank and not the one below it.
    */
   /**
-   * v0.39: past Fantassin a step is reached with ATTENDANCE — content alone
-   * stops below Écuyer by design. So each step is seeded with content up to
+   * v0.39: past Fantassin a step is reached with ATTENDANCE once content runs
+   * out (since batch 7, content alone reaches Écuyer, Cavalier). So each step is seeded with content up to
    * its threshold and, where content runs out, the sessions that cover the
    * gap. Every step is checked at its own minimum.
    */

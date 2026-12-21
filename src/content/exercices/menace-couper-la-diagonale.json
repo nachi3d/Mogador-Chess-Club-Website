@@ -1,0 +1,25 @@
+{
+  "title_fr": "Repérer la menace — une diagonale",
+  "title_en": "Spot the threat — a diagonal",
+  "slug": "menace-couper-la-diagonale",
+  "fen": "6k1/pp3ppp/2q5/8/8/6Pp/PP3P1P/R4RK1 w - - 0 1",
+  "solution": [
+    "f2f3"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Avant de jouer ton coup, demande-toi ce que la dame noire veut faire au prochain. Puis empêche-la d'arriver.",
+  "hint_en": "Before you play, ask yourself what the black queen wants to do next move. Then stop her from getting there.",
+  "level": "debutant",
+  "themes": [
+    "defense",
+    "menace",
+    "pion"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Exhaustive search, checked 2026-12-20: f3 is the ONLY move after which Black has no mate in one (...Qg2#). Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: after f3 the position holds (−1.8)."
+    }
+  ]
+}

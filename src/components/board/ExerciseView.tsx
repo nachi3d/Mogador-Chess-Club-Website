@@ -472,7 +472,11 @@ export default function ExerciseView(props: ExerciseViewProps) {
           return;
         }
         setSolved(true);
-        setReviewIndex(engine.line.length - 1);
+        /* A verified alternative stays on the board AS PLAYED. Jumping to the
+           model line would take back the move just called correct; the
+           solution list below still shows ours on demand. */
+        if (verdict.move.uci === step.expected.uci) setReviewIndex(engine.line.length - 1);
+        else setShown(verdict.move);
         /* ⚠️ The solve voice REPLACES the move voice here rather than stacking
            on it: the last correct move already sounded, and a second sound
            50ms later reads as a stutter. `playSound` is a no-op when sound is

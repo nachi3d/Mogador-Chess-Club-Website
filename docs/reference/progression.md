@@ -321,6 +321,7 @@ export function rankAt(points: number): {
 | v0.23.0 | 845 | 965 | 0 / 75 / 220 / 480 / 800 |
 | v0.23.0, three duplicates cut | 780 | 900 | 0 / 75 / 200 / 450 / 740 |
 | **content batch 6** | **1455** | **1575** | **0 / 75 / 200 / 790 / 1380** |
+| content batch 7 (v0.39 ladder, FIXED) | 2160 | 2280 | unchanged — thresholds no longer follow the ceiling |
 
 They had been set at E3 against a ceiling of 350, so by v0.23.0 Dame sat at
 **23% of the site**: the top rank was reachable without two thirds of the
@@ -356,6 +357,30 @@ off the build.
   is 22% of 1575 = 350 — a one-line change, deliberately not taken here.
 - ⚠️ **Demotion.** A reader between 450 and 789 drops from Tour to Fou; one
   between 740 and 1379 from Dame to Tour or Fou. Every record is intact.
+
+### Batch 7 — the ceiling moves, the ladder does not
+
+Measured off `dist/progres/` (FR and EN identical, 107 keys):
+
+    13 tutorial steps × 5            =   65
+    24 lessons with boards × 10      =  240
+    70 exercises                     = 1855   (incl. +5 mate bonuses)
+    ─────────────────────────────────────────
+    learning                           2160   (+705)
+    games (2 × (5 + 15 + 40))           120
+    full marks                         2280
+
+- ⚠️ **No threshold moved** (v0.39 rule). Content alone now reaches **Écuyer,
+  Cavalier** (2000); full marks, still Écuyer, Cavalier. Before this batch,
+  content alone stopped at Fantassin, Dame.
+- **Général, Pion (9600) from full marks: 7320 more.** At both sessions every
+  time + ~250 new content a year (2050/yr) → **3.6 years** (was 3.9); ~64
+  sessions + 250 → 4.0; both, no new content → 4.1–4.6; one session + 250 →
+  6.4–7.0; one, no new content → 8.1–9.2. Seàn's floor (no faster than three
+  years at both sessions) still holds.
+- The timing table in `points.ts`'s comment was computed at 1575 and is left
+  as the v0.39 record; these are the current figures.
+- The same learning ceiling with every hint taken: **1296** (was 873).
 
 ### The points audit (v0.34.0, 2026-12-07)
 

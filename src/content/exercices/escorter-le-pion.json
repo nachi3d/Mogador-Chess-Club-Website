@@ -1,0 +1,26 @@
+{
+  "title_fr": "Le seul coup qui tient — escorter le pion",
+  "title_en": "The only move that holds — escort the pawn",
+  "slug": "escorter-le-pion",
+  "fen": "8/P7/1K6/8/6k1/q7/8/8 w - - 0 1",
+  "solution": [
+    "b6b7"
+  ],
+  "opponentReplies": [],
+  "onlyMove": true,
+  "hint_fr": "Une dame contre un pion, c'est perdu… sauf si le pion devient dame. Pour ça, la case de promotion doit être protégée, et une seule de tes pièces peut le faire.",
+  "hint_en": "A queen against a pawn is lost — unless the pawn becomes a queen too. For that the promotion square must be protected, and only one of your pieces can do it.",
+  "level": "intermediaire",
+  "themes": [
+    "finale",
+    "pion",
+    "defense",
+    "roi"
+  ],
+  "claims": [
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Kb7 is the ONLY move that holds the draw; every other move loses, promoting at once included."
+    }
+  ]
+}

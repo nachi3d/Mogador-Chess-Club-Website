@@ -1,0 +1,40 @@
+{
+  "title_fr": "Mat en 2 — le mat d'Anastasia",
+  "title_en": "Mate in 2 — Anastasia's mate",
+  "slug": "mat-d-anastasia",
+  "fen": "5r1k/4N1pp/8/7Q/8/3R4/5PPP/6K1 w - - 0 1",
+  "solution": [
+    "h5h7",
+    "d3h3"
+  ],
+  "opponentReplies": [
+    "h8h7"
+  ],
+  "onlyMove": true,
+  "hint_fr": "Ton cavalier tient déjà g8 et g6. Si la colonne h s'ouvrait d'un coup, quelle pièce pourrait y donner le dernier échec ?",
+  "hint_en": "Your knight already covers g8 and g6. If the h-file suddenly opened, which piece could deliver the last check along it?",
+  "level": "intermediaire",
+  "themes": [
+    "mat",
+    "sacrifice",
+    "colonne-h",
+    "cavalier",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "h5h7",
+        "h8h7",
+        "d3h3"
+      ],
+      "ends": "mate"
+    },
+    {
+      "kind": "manual",
+      "note": "Exhaustive search, checked 2026-12-20: Qxh7+ is the ONLY mate in 2 and there is no mate in 1; ...Kxh7 is the only legal reply, then Rh3# is the only mate."
+    }
+  ],
+  "forcedReplies": true
+}

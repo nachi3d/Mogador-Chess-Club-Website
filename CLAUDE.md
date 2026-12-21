@@ -626,7 +626,9 @@ do not know the reader was wrong, so we must not paint them as wrong either.
 ⚠️ **Winning-alternative acceptance is DEFERRED, not faked.** No heuristic, no
 "close enough", no material count pretending to be judgement — a validator that is
 wrong 5% of the time is worse than one that admits it does not know. Only
-Stockfish will change this.
+Stockfish will change this. ⚠️ **The one exception is DECLARED, not judged:
+`alsoAccepted`** lists moves verified by engine or tablebase that also solve a
+one-move exercise; a move not listed stays "off-line" (content.md → "Batch 7").
 
 ⚠️ **`scripts/check-content.mjs` polices `onlyMove: true`** by brute force, and
 **fails the build** when a second first move mates just as fast.
@@ -711,6 +713,10 @@ the build now refuses an exercise whose side NOT to move is in check (it found a
 live one). ⚠️ **A verdict the build cannot prove is a `manual` claim naming its
 source** — tablebase, exhaustive search or engine ([`content.md`](./docs/reference/content.md)).
 
+⚠️ **A LESSON exercise board is ONE move.** `check-content.mjs` replays its
+`solution` without interleaving `opponentReplies`, so a two-move lesson
+exercise is unverified until that loop is fixed (content.md → "Batch 7").
+
 `level` is `debutant | intermediaire | avance` everywhere. Every collection has `draft: boolean` (default false) so an entry can be parked without deleting it.
 
 ---
@@ -780,8 +786,9 @@ Fou → Tour → Dame**. 30 steps, `LADDER` in `points.ts`.
 - ⚠️ **NO DAILY STREAK, EVER** (CF34); **a loss costs nothing** (CF35).
 - ⚠️ **THE 30 THRESHOLDS ARE FIXED (v0.39, Seàn's call). Adding content does NOT
   recompute them** — it only lets learners climb faster. Fantassin is the
-  pre-v0.39 ladder unchanged (0/75/200/790/1380); Écuyer starts at 1600, above
-  full marks today (1575), so nobody moved on launch day by content alone. A
+  pre-v0.39 ladder unchanged (0/75/200/790/1380); Écuyer starts at 1600, which
+  was above full marks at launch (1575) and no longer is: since batch 7 content
+  alone reaches Écuyer, Cavalier (2160), and that is INTENDED (Seàn). A
   change to `LADDER` is a decision for Seàn, never a re-tune; the `ladder`
   scenario of check-sync pins the table.
 - ⚠️ **ATTENDANCE EARNS 25 PER SESSION MARKED "présent"** — read from the

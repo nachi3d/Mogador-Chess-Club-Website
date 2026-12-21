@@ -1,0 +1,38 @@
+{
+  "title_fr": "Clouer la dame",
+  "title_en": "Pin the queen",
+  "slug": "clouer-la-dame-sur-la-colonne",
+  "fen": "4k3/8/8/4q3/8/8/5KPP/R7 w - - 0 1",
+  "solution": [
+    "a1e1",
+    "f2e1"
+  ],
+  "opponentReplies": [
+    "e5e1"
+  ],
+  "onlyMove": true,
+  "hint_fr": "Regarde la ligne qui relie la dame noire à son roi. Si tu t'y installes avec une pièce protégée, la dame ne peut plus s'enfuir.",
+  "hint_en": "Look at the line joining the black queen to her king. If you step onto it with a protected piece, the queen can no longer run.",
+  "level": "intermediaire",
+  "themes": [
+    "clouage",
+    "tactique",
+    "tour"
+  ],
+  "claims": [
+    {
+      "kind": "line",
+      "moves": [
+        "a1e1",
+        "e5e1",
+        "f2e1"
+      ],
+      "ends": "quiet",
+      "captures": "q"
+    },
+    {
+      "kind": "manual",
+      "note": "Syzygy tablebase (tablebase.lichess.ovh), checked 2026-12-20: Re1 is the ONLY winning move: the queen is pinned to the king on the e-file and can only take the rook, which the king takes back. The stored ...Qxe1+ is her best try."
+    }
+  ]
+}
