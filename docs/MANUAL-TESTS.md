@@ -570,6 +570,17 @@ After flipping it, on the real site:
 - [ ] `/exercices/mat-dame-soutenue/` still solves with Qb8# — the queen now
       starts on **b1** (it used to start on b3, an impossible position)
 
+### ⚠️ Content batch 8 — openings and famous games
+
+- [ ] `/apprendre/` and `/cours/` show « Les ouvertures » then « Parties
+      célèbres », six and five lessons in order. Same in EN
+- [ ] Step through each famous game to the mate: every comment sits on the move
+      it describes, moves print in the page's language, nothing overflows on a phone
+- [ ] « L'Immortelle » at 20.Re2 and « Réti – Tartakower » at 10.Fg5+ say that
+      the record is disputed
+- [ ] Each trap link opens the right trap, in the page's language
+- [ ] « La partie italienne » closer: the board faces Black, **d5** solves
+
 ### ⚠️ Content batch 7 — thirty exercises and « Les finales »
 
 - [ ] `/exercices/niveau/debutant/` and `/exercices/niveau/intermediaire/` list
@@ -592,7 +603,7 @@ After flipping it, on the real site:
 - [ ] Solve each lesson's closing exercise; a wrong but legal king move is
       refused and counted. The last lesson of the course ends with a way onward
 - [ ] `/progres/` for a learner who has done everything: the ceiling is now
-      2160 (2280 with games). **No threshold moved** — check a stored total
+      2270 (2390 with games, since batch 8). **No threshold moved** — check a stored total
       still shows the same grade and piece as before the release
 
 ### ⚠️ Ranks moved — a student may see their rank DROP

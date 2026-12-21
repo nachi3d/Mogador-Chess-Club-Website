@@ -403,3 +403,36 @@ for the motif:
 - **Lesson replays** follow tablebase-optimal play, which is not always the
   move a coach would show (the rook ending wanders before the pawn runs); the
   comments point at the idea, not at every move.
+
+## Batch 8 — « Les ouvertures » and « Parties célèbres »
+
+**Read when:** touching either course, or adding a historical game.
+
+### Openings
+
+Names were checked against the lichess-org/chess-openings list, every move
+against the vendored Stockfish (depth 14; closers at 18). The seven published
+traps are LINKED, never replayed: Fegatello and Blackburne-Shilling from the
+Italian, Noah's Ark from the Spanish, the Elephant from the Queen's Gambit.
+⚠️ Scholar's Mate, Légal and the Caro-Kann mate belong to openings this course
+does not teach, so they are linked from lesson 6 (the unknown opening).
+
+### Famous games — the sources
+
+Scores were fetched, compared ply by ply by script, and replayed. No annotation
+was copied. chessgames.com refuses automated access and is not a source.
+
+| Game | Sources that agree | Differences |
+|---|---|---|
+| Opera, 1858 | Löwenthal 1860; Ed. Lasker 1915; Winter; Wikipedia | none in the moves. The exact day and the opera are disputed, so the lesson names neither |
+| Immortal, 1851 | La Régence, July 1851; Wikipedia | move ORDER at plies 5-8, 15/17, 18-21 and 35-38 in The Chess Player 1851, Lasker and Chess Sparks 1895 — all transpose. Horæ 1852 has 20.Kg2, an error. **La Régence stops after 20.Ke2**; The Chess Player adds 20...Na6 and « mate in three ». The mate may never have been played: a comment says so |
+| Evergreen, 1852 | Steinitz in The Field, 1879; Wikipedia; Chess Sparks 1895 to ply 39 | Lasker's Common Sense: 10.Ba3/11.Re1 transposed, 12.Bxb5, and 22...Kc6 23.Bd7#. Some books give 23...Kd8 |
+| Réti – Tartakower, 1910 | Ed. Lasker 1915; Winter; Tartakower 1929 (to ply 19 — it misprints 11.Bd8 as « Lc8 ») | the earliest printings, per Winter, end at 10.Bg5+ resigns: a comment says so |
+| Ed. Lasker – Thomas, 1912 | Lasker's 1912 score card; Deutsches Wochenschach, 8 Dec 1912 | Lasker's 1922 version opens 1...f5 2...e6 and plays Bd3 before Ne5: same position by move 10. Some books give 18.O-O-O# |
+
+⚠️ The two 1912 Lasker – Thomas records are contemporary but both probably come
+from Lasker himself, so they are the least independent pair here.
+
+Each closer is the only move that forces mate (depth 18), and its whole line is
+a `line … ends: mate` claim the build replays. In the Opera game Qb7 also wins,
+slowly: the task says « mat en deux », which only Qb8+ does.
