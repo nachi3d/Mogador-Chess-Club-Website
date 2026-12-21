@@ -35,6 +35,8 @@ export interface ExerciseDefinition {
   readonly opponentReplies: readonly Uci[];
   /** See the `onlyMove` rule — it decides the WORDING, not the acceptance. */
   readonly onlyMove: boolean;
+  /** Verified alternatives that also solve a one-move exercise. See CLAUDE.md. */
+  readonly alsoAccepted?: readonly Uci[];
 }
 
 /** One half-move of the solution, resolved for display. */
@@ -62,6 +64,8 @@ export interface ExerciseStep {
   readonly dests: ReadonlyMap<string, readonly string[]>;
   /** The expected player move at this step. */
   readonly expected: ExerciseMove;
+  /** Other moves the author verified as solving this step. Usually empty. */
+  readonly alsoAccepted: readonly Uci[];
   /** The scripted reply that follows it, if the line continues. */
   readonly reply: ExerciseMove | undefined;
 }
@@ -142,7 +146,7 @@ export interface ResolvedExercise {
 }
 
 export function resolveExercise(definition: ExerciseDefinition): ResolvedExercise {
-  const { fen, solution, opponentReplies, onlyMove } = definition;
+  const { fen, solution, opponentReplies, onlyMove, alsoAccepted = [] } = definition;
 
   const game = new Chess(fen);
   const steps: ExerciseStep[] = [];
@@ -162,7 +166,7 @@ export function resolveExercise(definition: ExerciseDefinition): ResolvedExercis
     const reply = replyUci === undefined ? undefined : describe(game, replyUci, 'opponent');
     if (reply) line.push(reply);
 
-    steps.push({ index, fen: stepFen, turn, dests, expected, reply });
+    steps.push({ index, fen: stepFen, turn, dests, expected, alsoAccepted, reply });
   }
 
   return { steps, line, onlyMove, endsInMate: game.isCheckmate() };
@@ -217,6 +221,12 @@ export function judgeMove(
       : `${from}${to}`;
 
   if (played === expected.uci) return { kind: 'correct', move: expected };
+
+  /* A DECLARED alternative, never a guess: the author listed it, an engine or
+     tablebase verified it, and check-content.mjs proved it legal. */
+  if (step.alsoAccepted.includes(played)) {
+    return { kind: 'correct', move: describe(new Chess(step.fen), played, 'player') };
+  }
 
   // Legality on a throwaway board: judging must never mutate the caller's state,
   // and an illegal move must not leave a half-applied position behind.

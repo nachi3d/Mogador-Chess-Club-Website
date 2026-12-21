@@ -24,8 +24,13 @@ for the mates and threats, the Syzygy tablebase for every endgame, the
 vendored Stockfish (MultiPV, depth 16) for the material puzzles. Each verdict
 is a claim the build re-proves or a `manual` claim naming its source.
 
-- **All thirty are `onlyMove: true`** — every stored move is the only one that
-  does what the task says. One position was REBUILT to get there: the « get out
+- **Twenty-nine are `onlyMove: true`** — the stored move is the only one that
+  does what the task says. **`chasser-l-attaquant` is `false`** and also accepts
+  Qe1, Qe3 and Qe2, which keep both attacked pieces and win too: new optional
+  field `alsoAccepted`, a verified list checked by the build, never a heuristic.
+- **`prendre-la-plus-grosse` was rebuilt**: material is level before the
+  capture and White is a rook ahead after it (Nxd7 +7.7, Nxc6 bxc6 0.0).
+- One position was REBUILT to get there: the « get out
   of check by moving the king » exercise first had two equal king moves; it now
   has a back-rank trap on the wrong square (Kh1? Rd1+ Re1 Rxe1#).
 - **Duplicate audit:** no new board shares a position with any exercise,

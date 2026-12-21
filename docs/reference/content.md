@@ -349,6 +349,23 @@ duplicates something.
   the stored move is the only win, or the only draw. Each lesson replay was
   generated from tablebase-optimal play or checked move by move against it.
 
+### `alsoAccepted` — a second move that really solves it (v0.40.0)
+
+`chasser-l-attaquant` first shipped to `dev` as `onlyMove: true`, though Qe1,
+Qe3 and Qe2 keep both attacked pieces and win at about +9.9. It is now `false`
+with those three in `alsoAccepted`: each counts as solved, earns the points, and
+stays on the board as played. Moves that give up material (Qb2, Rc8…) still win
+on the engine's count (+7.7 or less) but miss the point, so they are not listed
+and get the neutral « pas la ligne que nous avions en tête ».
+
+It is a DECLARED list, not judgement. The build requires a one-move, non-mate,
+`onlyMove: false` exercise, legal distinct moves, and a `manual` claim naming
+the source.
+
+`prendre-la-plus-grosse` was rebuilt at the same time: White used to start a
+rook down and Nxd7 only levelled. Material is now level before the capture
+(R+N+4 each); Nxd7 wins a clean rook (+7.7), Nxc6 bxc6 only trades (0.0).
+
 ### ⚠️ Lesson exercises are ONE move
 
 `check-content.mjs` replays a lesson exercise's solution WITHOUT interleaving

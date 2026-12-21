@@ -570,6 +570,31 @@ for (const { file, data } of readCollection('exercices')) {
   }
 
   /**
+   * `alsoAccepted` tells a reader a move SOLVES the exercise, so it is held to
+   * the same standard as the solution: legal, distinct, sourced. One-move,
+   * non-mate exercises only — a second line would need its own replies.
+   */
+  const accepted = data.alsoAccepted ?? [];
+  if (accepted.length > 0) {
+    if (data.onlyMove === true) fail(file, 'alsoAccepted contradicts onlyMove: true');
+    if (solution.length !== 1) fail(file, 'alsoAccepted is only defined for a one-move solution');
+    if (mates) fail(file, 'alsoAccepted is not for mates — the solved panel would announce a mate');
+    if (new Set([solution[0], ...accepted]).size !== accepted.length + 1) {
+      fail(file, 'alsoAccepted repeats a move, or repeats the solution');
+    }
+    if (!(data.claims ?? []).some((c) => c.kind === 'manual')) {
+      fail(file, 'alsoAccepted needs a manual claim naming what verified those moves');
+    }
+    for (const m of accepted) {
+      try {
+        new Chess(startFen).move(uci(m));
+      } catch {
+        fail(file, `alsoAccepted "${m}" is not legal in ${startFen}`);
+      }
+    }
+  }
+
+  /**
    * ⚠️ THE CLAIMS — the same union, the same assertions and the same reason as
    * the lesson boards. `assertClaim` is given the exercise's OWN starting
    * position; a claim's `after` replays into the position it is about, which

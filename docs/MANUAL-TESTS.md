@@ -577,6 +577,11 @@ After flipping it, on the real site:
 - [ ] Open five at random, FR then EN: the hint names an IDEA, never a move,
       and reads like something said to a teenager (« tu »)
 - [ ] `/exercices/echec-la-bonne-case/`: play **Kh1** → refused; **Kf1** solves
+- [ ] `/exercices/chasser-l-attaquant/`: **De3**, **De1** or **De2** solves it, scores,
+      and the queen STAYS where you put her; the solution list still offers dxe4.
+      **Db2** says « pas la ligne que nous avions en tête », never « faux »
+- [ ] `/exercices/prendre-la-plus-grosse/`: Cxd7 solves; Cxc6 is refused (a
+      defended knight, so only a trade)
 - [ ] `/exercices/mat-d-anastasia/` by POINTER on a phone: Qxh7+, the king
       takes, Rh3# → solved; the moves print in French (« Dxh7+ », « Th3# »)
 - [ ] `/apprendre/` and `/cours/` show a fourth course, « Les finales »

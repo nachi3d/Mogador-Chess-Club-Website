@@ -2,14 +2,14 @@
   "title_fr": "Prendre la plus grosse",
   "title_en": "Take the bigger one",
   "slug": "prendre-la-plus-grosse",
-  "fen": "6k1/3r1ppp/2n5/4N3/8/7P/5PP1/6K1 w - - 0 1",
+  "fen": "6k1/1p1r1pp1/2n4p/4N3/8/7P/1P3PP1/5RK1 w - - 0 1",
   "solution": [
     "e5d7"
   ],
   "opponentReplies": [],
   "onlyMove": true,
-  "hint_fr": "Ton cavalier peut prendre deux pièces différentes. Avant de choisir, compte ce que vaut chacune.",
-  "hint_en": "Your knight can capture two different pieces. Before you choose, count what each one is worth.",
+  "hint_fr": "Ton cavalier peut prendre deux pièces différentes. Avant de choisir, compte ce que vaut chacune, et regarde si l'une d'elles est défendue.",
+  "hint_en": "Your knight can capture two different pieces. Before you choose, count what each one is worth, and check whether either is defended.",
   "level": "debutant",
   "themes": [
     "tactique",
@@ -26,7 +26,7 @@
     },
     {
       "kind": "manual",
-      "note": "Stockfish (the vendored engine), MultiPV, depth 16, checked 2026-12-20: Nxd7 (0.0) wins the rook back and levels the game; Nxc6 takes the smaller piece (−3.0)."
+      "note": "Stockfish (the vendored engine), MultiPV, depth 16, all legal moves, checked 2026-12-21: material is level before the capture (rook, knight and four pawns each). Nxd7 wins a clean rook (+7.7); Nxc6 bxc6 only trades knights (0.0), and no other move is better than 0.0."
     }
   ]
 }

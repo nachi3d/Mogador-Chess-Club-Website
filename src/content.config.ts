@@ -327,6 +327,14 @@ const exercices = defineCollection({
       opponentReplies: z.array(uciMove).default([]),
       /** RULE 2 — see the header. Defaults to the permissive reading. */
       onlyMove: z.boolean().default(false),
+      /**
+       * Other moves that also solve it, UCI — each VERIFIED by engine or
+       * tablebase and named in a `manual` claim. A declared list, never a
+       * heuristic: a move that is not here stays "off-line". One-move,
+       * `onlyMove: false`, non-mate exercises only; check-content.mjs
+       * enforces all of it.
+       */
+      alsoAccepted: z.array(uciMove).default([]),
       hint_fr: z.string(),
       hint_en: z.string(),
       level,
