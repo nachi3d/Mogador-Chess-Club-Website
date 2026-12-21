@@ -11,6 +11,21 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Added — content batch 8: « Les ouvertures » and « Parties célèbres »
+
+**In short:** course 5, six lessons on what each side WANTS in the Italian, the
+Ruy Lopez, the Sicilian, the French and the Queen's Gambit, and what to do when
+you know nothing. Course 6, five complete annotated games: the Opera game, the
+Immortal, the Evergreen, Réti – Tartakower and Edward Lasker – Thomas (London,
+1912). Every lesson ends on one exercise.
+
+- The seven published traps are linked from the lessons, not repeated.
+- **Game scores come from fetched published sources**, at least two per game,
+  compared ply by ply. The differences are in `docs/reference/content.md` →
+  « Batch 8 ». Where the finish may never have been played (Immortal, Réti), a
+  comment on the board says so.
+- **Learning ceiling 2160 → 2270**, full marks 2280 → 2390. No threshold moved.
+
 ## [0.40.0] — 2026-12-21
 
 **In short:** 30 new exercises (16 débutant, 14 intermédiaire) and course 4,

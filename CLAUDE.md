@@ -713,6 +713,10 @@ the build now refuses an exercise whose side NOT to move is in check (it found a
 live one). ⚠️ **A verdict the build cannot prove is a `manual` claim naming its
 source** — tablebase, exhaustive search or engine ([`content.md`](./docs/reference/content.md)).
 
+⚠️ **A HISTORICAL GAME SCORE IS SOURCED, NEVER RECALLED** — two independent
+published sources, differences recorded, and a comment on the board wherever the
+ending is disputed (content.md → "Batch 8").
+
 ⚠️ **A LESSON exercise board is ONE move.** `check-content.mjs` replays its
 `solution` without interleaving `opponentReplies`, so a two-move lesson
 exercise is unverified until that loop is fixed (content.md → "Batch 7").
@@ -788,7 +792,7 @@ Fou → Tour → Dame**. 30 steps, `LADDER` in `points.ts`.
   recompute them** — it only lets learners climb faster. Fantassin is the
   pre-v0.39 ladder unchanged (0/75/200/790/1380); Écuyer starts at 1600, which
   was above full marks at launch (1575) and no longer is: since batch 7 content
-  alone reaches Écuyer, Cavalier (2160), and that is INTENDED (Seàn). A
+  alone reaches Écuyer, Cavalier (2270), and that is INTENDED (Seàn). A
   change to `LADDER` is a decision for Seàn, never a re-tune; the `ladder`
   scenario of check-sync pins the table.
 - ⚠️ **ATTENDANCE EARNS 25 PER SESSION MARKED "présent"** — read from the
