@@ -11,6 +11,16 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Fixed — two release-tooling gaps
+
+- **`check-captures` keeps its hang guard but budgets it by place**: 120 s in CI,
+  600 s locally, where the run takes 26-90 s depending on load and 120 s could
+  fail a build that had found nothing. The games and assertions are unchanged.
+- **`package-lock.json` said 0.2.0 since v0.2.0**; it now says 0.41.0. The
+  release routine bumps with `npm version X.Y.Z --no-git-tag-version`, which
+  writes both files, and `scripts/check-version.mjs`, a new build step, fails
+  the build when they disagree.
+
 ## [0.41.0] — 2026-12-22
 
 **In short:** course 5, « Les ouvertures » (six lessons), and course 6, « Parties

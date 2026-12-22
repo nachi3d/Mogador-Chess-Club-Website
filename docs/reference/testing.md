@@ -64,7 +64,8 @@ desktop apps, 3.2 GB free). A serial re-run passed 22/22, and so did the next fu
 **Read when:** a build prints "↷ … skipped", or you add an input to
 `check-captures` or `astro check`.
 
-`npm run build` is `scripts/build.mjs`, the same ten steps in the same order.
+`npm run build` is `scripts/build.mjs`: the old chain in the same order, plus
+`check-version` after the size guard (eleven steps).
 Two of them, the slowest, are skipped LOCALLY when the sha256 of every input
 they read equals the hash recorded at their last local pass in `.build-cache/`
 (gitignored, disposable). A failed run records nothing.
