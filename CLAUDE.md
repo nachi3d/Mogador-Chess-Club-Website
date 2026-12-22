@@ -731,6 +731,10 @@ exercise is unverified until that loop is fixed (content.md → "Batch 7").
 schema proves an entry is well-*shaped*; it cannot prove it is legal chess —
 `"e2e5"` is a valid UCI string and an illegal move.
 
+⚠️ **It is the second step of `npm run build` and a preflight step of the CI
+gate** (since v0.41.0), so a failing line stops both. Before that it ran only in
+`npm run quick`: "fails the build" was written here and was not true.
+
 #### ⚠️ A LEGAL POSITION IS NOT A CORRECT ONE — verify the CLAIM, not the chess
 
 It cannot read the sentence next to the board, and that is where content
