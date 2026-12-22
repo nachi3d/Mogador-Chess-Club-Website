@@ -11,6 +11,53 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.41.0] — 2026-12-22
+
+**In short:** course 5, « Les ouvertures » (six lessons), and course 6, « Parties
+célèbres » (five historical games, each score checked against two published
+sources). The content check is now enforced by the build and by the CI gate.
+Learning ceiling 2160 → 2270.
+
+### Changed — two slow checks are skipped locally when nothing they read changed
+
+- `npm run build` is now `scripts/build.mjs`: the same ten steps, in the same
+  order. Locally, `check-captures` (26-90 s) and `astro check` (21-55 s) are
+  skipped when every input hashes to their last local pass. **CI always runs
+  everything** and records nothing. `npm run build -- --no-cache` runs all.
+  A lesson-only branch builds in ~76 s instead of ~200 s. No check was removed.
+
+### Fixed — the content check is enforced
+
+- `scripts/check-content.mjs` is now the second step of `npm run build` and a
+  preflight step of the CI gate. **It had never been in either**: only
+  `npm run quick` ran it, so CLAUDE.md's "fails the build" was not true. Proved on a
+  throwaway branch with an illegal move: the build stops at step 2 and the gate
+  fails in preflight (run 51100745423) before a browser starts.
+
+### Fixed — `test:branch` timed out before running a spec
+
+- Playwright's web-server budget covers the whole `npm run build`, which now
+  takes 161-180 s on the dev machine. 180 s → **420 s**. Measurements in
+  `docs/reference/testing.md` → "The build inside the web server". No check
+  was removed or moved.
+
+### Added — content batch 8: « Les ouvertures » and « Parties célèbres »
+
+**In short:** course 5, six lessons on what each side WANTS in the Italian, the
+Ruy Lopez, the Sicilian, the French and the Queen's Gambit, and what to do when
+you know nothing. Course 6, five complete annotated games: the Opera game, the
+Immortal, the Evergreen, Réti – Tartakower and Edward Lasker – Thomas (London,
+1912). Every lesson ends on one exercise.
+
+- The seven published traps are linked from the lessons, not repeated.
+- **Game scores come from fetched published sources**, at least two per game,
+  compared ply by ply. The differences are in `docs/reference/content.md` →
+  « Batch 8 ». Where the finish may never have been played (Immortal, Réti), a
+  comment on the board says so.
+- « Edward Lasker – Thomas » says the score is Lasker's own account, and ends
+  18.Kd2# as both 1912 records give it, with no castling remark.
+- **Learning ceiling 2160 → 2270**, full marks 2280 → 2390. No threshold moved.
+
 ## [0.40.0] — 2026-12-21
 
 **In short:** 30 new exercises (16 débutant, 14 intermédiaire) and course 4,
@@ -8578,7 +8625,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...v0.38.0

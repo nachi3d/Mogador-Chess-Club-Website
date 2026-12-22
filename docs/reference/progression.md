@@ -322,6 +322,7 @@ export function rankAt(points: number): {
 | v0.23.0, three duplicates cut | 780 | 900 | 0 / 75 / 200 / 450 / 740 |
 | **content batch 6** | **1455** | **1575** | **0 / 75 / 200 / 790 / 1380** |
 | content batch 7 (v0.39 ladder, FIXED) | 2160 | 2280 | unchanged — thresholds no longer follow the ceiling |
+| content batch 8 | 2270 | 2390 | unchanged |
 
 They had been set at E3 against a ceiling of 350, so by v0.23.0 Dame sat at
 **23% of the site**: the top rank was reachable without two thirds of the
@@ -381,6 +382,15 @@ Measured off `dist/progres/` (FR and EN identical, 107 keys):
 - The timing table in `points.ts`'s comment was computed at 1575 and is left
   as the v0.39 record; these are the current figures.
 - The same learning ceiling with every hint taken: **1296** (was 873).
+
+### Batch 8 — eleven lessons, +110
+
+35 lessons × 10 = 350, so learning is **2270** and full marks **2390**, measured
+off `dist/progres/`. Content alone is still **Écuyer, Cavalier** (2000). ⚠️ Full
+marks stop **ten points short of Écuyer, Fou (2400)**: one attended session, or
+the next lesson published, crosses it. Général, Pion is 7210 from full marks:
+**3.5 years** at both sessions with ~250 new points a year. With every hint
+taken, 1362.
 
 ### The points audit (v0.34.0, 2026-12-07)
 

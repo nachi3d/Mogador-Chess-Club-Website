@@ -162,6 +162,13 @@ jobs:
       - name: Lane membership names specs that exist
         run: node scripts/check-lanes.mjs
 
+      # ⚠️ THE CONTENT CHECK GATES HERE, AND ONLY FAILS HERE FIRST. It is also
+      # a step of `npm run build`, which every matrix job runs, but a broken
+      # line should stop the gate in seconds, before six runners boot browsers.
+      # Until v0.41.0 it ran only in `npm run quick`, so nothing enforced it.
+      - name: Content is legal chess, and every declared claim holds
+        run: node scripts/check-content.mjs
+
   # ──────────────────────────────────────────────────────────────────────────
   # THE MATRIX — accounts ON, because that is what production serves.
   # ──────────────────────────────────────────────────────────────────────────
