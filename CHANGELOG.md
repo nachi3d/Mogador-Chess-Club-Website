@@ -11,6 +11,14 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Changed — two slow checks are skipped locally when nothing they read changed
+
+- `npm run build` is now `scripts/build.mjs`: the same ten steps, in the same
+  order. Locally, `check-captures` (26-90 s) and `astro check` (21-55 s) are
+  skipped when every input hashes to their last local pass. **CI always runs
+  everything** and records nothing. `npm run build -- --no-cache` runs all.
+  A lesson-only branch builds in ~76 s instead of ~200 s. No check was removed.
+
 ### Fixed — the content check is enforced
 
 - `scripts/check-content.mjs` is now the second step of `npm run build` and a

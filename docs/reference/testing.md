@@ -59,6 +59,35 @@ bare 30 s timeouts on the first page load, naming no value (CPU 31 % busy with
 desktop apps, 3.2 GB free). A serial re-run passed 22/22, and so did the next full
 `test:branch` (220 s). Environment, by the signature above; watch for a repeat.
 
+### The two local skips — `scripts/build-cache.mjs`
+
+**Read when:** a build prints "↷ … skipped", or you add an input to
+`check-captures` or `astro check`.
+
+`npm run build` is `scripts/build.mjs`, the same ten steps in the same order.
+Two of them, the slowest, are skipped LOCALLY when the sha256 of every input
+they read equals the hash recorded at their last local pass in `.build-cache/`
+(gitignored, disposable). A failed run records nothing.
+
+| Check | Inputs |
+|---|---|
+| check-captures | `src/lib/**`, `tests/captures/**`, its own script |
+| astro check | every `.ts .tsx .mts .cts .astro .mjs .cjs .js .json` file outside `src/content/`, `public/engine/`, `public/sw.js`; the `.env*` files; `PUBLIC_AUTH_ENABLED` and `PUBLIC_FIXTURES` as the site reads them (`=== 'true'`) |
+| both | `package.json`, `package-lock.json`, `scripts/build.mjs`, `scripts/build-cache.mjs`, the Node version |
+
+- ⚠️ **CI never skips and never records.** Nor does a Cloudflare build, which
+  starts from a fresh clone.
+- ⚠️ **No git, an unreadable file, a bad record → the check RUNS.**
+- Content entries are not an input to `astro check`: their shape is checked by
+  Zod in `astro build` and their chess by `check-content`, every build.
+- `npm run build -- --no-cache` (or `MCC_NO_CACHE=1`) runs everything; any other
+  argument fails the build.
+
+Verified 2026-12-22: a second unchanged build skipped both (235 s → 76 s); a
+lesson `.md` change skipped both; `Footer.astro` or the accounts flag re-ran
+astro check only; `src/lib/chess/captures.ts`, `tests/captures/check.ts` or a new
+untracked `src/lib` file re-ran both; `--no-cache` and `CI=1` ran both.
+
 `webServer.reuseExistingServer` is `!CI`, so if **anything** is already listening on 4321, Playwright skips its `npm run build && npm run preview` entirely and tests whatever is on disk from before. This has already cost real debugging time: a fixed bug kept "failing" because the old bundle was still being served.
 
 `astro preview` has its own version of the same trap: when 4321 is taken it prints one quiet line — `Port 4321 is in use, trying another one...` — and serves on **4322**. Open the URL you expected rather than the one it printed and you are reading the old build.
