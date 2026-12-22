@@ -68,3 +68,7 @@ src/data/agenda.json
 
 # Supabase CLI scratch — written by `supabase db push`, never source.
 supabase/.temp/
+
+# Input hashes of the checks npm run build may skip LOCALLY (scripts/build-cache.mjs).
+# Disposable: deleting it only makes the next build run every check.
+.build-cache/

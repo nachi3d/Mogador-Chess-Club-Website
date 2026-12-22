@@ -1388,6 +1388,10 @@ Supabase auth rate limit, `ERR_CONNECTION_REFUSED` read by its HOST. A genuine
 failure fails a serial re-run (`--workers=1`) with an assertion naming a value.
 ⚠️ **`webServer.timeout` budgets the WHOLE build** (161-180 s measured): a
 "Timed out waiting …ms from config.webServer" is that budget, not a spec.
+⚠️ **`npm run build` may SKIP `check-captures` and `astro check` — LOCALLY ONLY**,
+when every input hashes to its last local pass (`scripts/build-cache.mjs`).
+`CI` set → never. ⚠️ **A new input to either check joins its list in the same
+commit**, or a stale pass slips through. `npm run build -- --no-cache` runs all.
 ⚠️ **Never pipe a test run into `tail`.** ⚠️⚠️ **But passing serially is NOT a
 clean bill**: `play.spec.ts` flaked at three gates and was a real hydration
 race. **Read `error-context.md` before blaming the machine**, and an island's
