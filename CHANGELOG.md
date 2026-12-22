@@ -11,6 +11,13 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.41.0] — 2026-12-22
+
+**In short:** course 5, « Les ouvertures » (six lessons), and course 6, « Parties
+célèbres » (five historical games, each score checked against two published
+sources). The content check is now enforced by the build and by the CI gate.
+Learning ceiling 2160 → 2270.
+
 ### Changed — two slow checks are skipped locally when nothing they read changed
 
 - `npm run build` is now `scripts/build.mjs`: the same ten steps, in the same
@@ -8618,7 +8625,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.37.0...v0.38.0
