@@ -11,6 +11,14 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Fixed — the content check is enforced
+
+- `scripts/check-content.mjs` is now the second step of `npm run build` and a
+  preflight step of the CI gate. **It had never been in either**: only
+  `npm run quick` ran it, so CLAUDE.md's "fails the build" was not true. Proved on a
+  throwaway branch with an illegal move: the build stops at step 2 and the gate
+  fails in preflight (run 51100745423) before a browser starts.
+
 ### Fixed — `test:branch` timed out before running a spec
 
 - Playwright's web-server budget covers the whole `npm run build`, which now
