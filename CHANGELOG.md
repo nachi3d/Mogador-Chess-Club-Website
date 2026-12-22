@@ -11,6 +11,13 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Fixed — `test:branch` timed out before running a spec
+
+- Playwright's web-server budget covers the whole `npm run build`, which now
+  takes 161-180 s on the dev machine. 180 s → **420 s**. Measurements in
+  `docs/reference/testing.md` → "The build inside the web server". No check
+  was removed or moved.
+
 ### Added — content batch 8: « Les ouvertures » and « Parties célèbres »
 
 **In short:** course 5, six lessons on what each side WANTS in the Italian, the

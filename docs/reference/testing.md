@@ -31,6 +31,34 @@ The checklist it points at is **`docs/MANUAL-TESTS.md`**, and that file is a liv
 
 ### ⚠️ A stale preview server will serve you a stale build
 
+### The build inside the web server
+
+**Read when:** `test:branch` fails with "Timed out waiting …ms from config.webServer".
+
+Playwright's `webServer.timeout` covers `npm run build && npm run preview`, so
+it is a budget for the whole build. It was 180 s; on 2026-12-22 the build took
+161-180 s on the dev machine and `test:branch` failed before any spec ran. It is
+420 s now. Measured step by step, idle-ish then with desktop load (s):
+
+| Step | Run 1 | Run 2 |
+|---|---|---|
+| check-claude-md, check-contrast | 0.2 | 0.4 |
+| check-sync | 1.8 | 4.3 |
+| check-captures | 25.8 | 68.4 |
+| fetch-agenda | 0.5 | 9.6 |
+| astro check | 20.7 | 46.2 |
+| astro build | 15.9 | 33.9 |
+| check-island-controls, build-sw | 3.5 | 9.3 |
+| **total** | **68** | **172** |
+
+The same build varies by 2.5× with what else the machine is doing; re-measure
+before re-tuning.
+
+⚠️ The first run at 420 s got past the server and then lost five smoke tests to
+bare 30 s timeouts on the first page load, naming no value (CPU 31 % busy with
+desktop apps, 3.2 GB free). A serial re-run passed 22/22, and so did the next full
+`test:branch` (220 s). Environment, by the signature above; watch for a repeat.
+
 `webServer.reuseExistingServer` is `!CI`, so if **anything** is already listening on 4321, Playwright skips its `npm run build && npm run preview` entirely and tests whatever is on disk from before. This has already cost real debugging time: a fixed bug kept "failing" because the old bundle was still being served.
 
 `astro preview` has its own version of the same trap: when 4321 is taken it prints one quiet line — `Port 4321 is in use, trying another one...` — and serves on **4322**. Open the URL you expected rather than the one it printed and you are reading the old build.

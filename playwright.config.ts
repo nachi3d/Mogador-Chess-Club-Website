@@ -183,7 +183,15 @@ export default defineConfig({
     command: 'npm run build && npm run preview',
     url: BASE_URL,
     reuseExistingServer: !process.env['CI'],
-    timeout: 180_000,
+    /**
+     * ⚠️ THIS COVERS THE WHOLE `npm run build`, not just the preview start.
+     * Measured 2026-12-22 on the dev machine: 161 s and 172 s with ordinary
+     * desktop load, so 180 s failed `test:branch` before any spec ran
+     * ("Timed out waiting 180000ms from config.webServer"). 420 s is more than
+     * twice the worst figure. Do not lower it without re-measuring
+     * (docs/reference/testing.md → "The build inside the web server").
+     */
+    timeout: 420_000,
     stdout: 'ignore',
     stderr: 'pipe',
     /**
