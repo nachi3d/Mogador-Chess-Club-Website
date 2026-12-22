@@ -197,8 +197,11 @@ rather than by executable path would kill Seàn's own browser.
 Every promotion does all four, and the version bump is **part of the release
 commit, not a follow-up**:
 
-1. **Bump `package.json` `version` to the release version** — `0.5.0` ships as
-   `"version": "0.5.0"`. It is the one machine-readable statement of what this
+1. **Bump the version with `npm version X.Y.Z --no-git-tag-version`** — it writes
+   `package.json` AND both fields of `package-lock.json`, nothing else.
+   ⚠️ **Never hand-edit one file**: the lockfile said `0.2.0` until v0.41.0, and
+   `scripts/check-version.mjs` (a build step) now fails the build when they differ.
+   `0.5.0` ships as `"version": "0.5.0"`. It is the one machine-readable statement of what this
    tree *is*, and it is what `npm version`, tooling and a future consumer read.
 2. **Stamp `CHANGELOG.md`** — move `[Unreleased]` to `[X.Y.Z] — <date>` and add
    the compare-link pair at the bottom.

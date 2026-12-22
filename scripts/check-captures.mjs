@@ -61,10 +61,18 @@ try {
     ],
   });
 
-  const r = spawnSync(process.execPath, [bundle], { encoding: 'utf8', cwd: ROOT, timeout: 120_000 });
+  /*
+   * ⚠️ A HANG IS A FAILURE, everywhere — only the budget differs. CI keeps 120 s:
+   * a runner is not shared with a desktop, and the limit has never fired there. Locally
+   * the same run took 26-90 s on 2026-12-22 depending on what else the machine
+   * was doing, so 120 s could fail a build that had found nothing. 600 s is
+   * still a hang guard. The games and the assertions are the same in both.
+   */
+  const LIMIT_S = process.env.CI ? 120 : 600;
+  const r = spawnSync(process.execPath, [bundle], { encoding: 'utf8', cwd: ROOT, timeout: LIMIT_S * 1000 });
   const out = `${r.stdout}${r.stderr}`.trim();
   if (r.error?.code === 'ETIMEDOUT' || r.signal) {
-    console.error(`✗ check-captures: did not finish in 120 s — a hang is a FAILURE.\n${out}`);
+    console.error(`✗ check-captures: did not finish in ${LIMIT_S} s (${process.env.CI ? 'CI' : 'local'} budget) — a hang is a FAILURE.\n${out}`);
     process.exit(1);
   }
   if (r.status !== 0 || !/^PASS /m.test(out)) {
