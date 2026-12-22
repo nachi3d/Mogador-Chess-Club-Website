@@ -578,6 +578,8 @@ After flipping it, on the real site:
       it describes, moves print in the page's language, nothing overflows on a phone
 - [ ] « L'Immortelle » at 20.Re2 and « Réti – Tartakower » at 10.Fg5+ say that
       the record is disputed
+- [ ] « Edward Lasker – Thomas »: the intro says the moves are Lasker's own
+      account; the game ends 18.Rd2# (EN Kd2#) with no word about castling
 - [ ] Each trap link opens the right trap, in the page's language
 - [ ] « La partie italienne » closer: the board faces Black, **d5** solves
 

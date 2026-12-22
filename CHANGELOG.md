@@ -24,6 +24,8 @@ Immortal, the Evergreen, Réti – Tartakower and Edward Lasker – Thomas (Lond
   compared ply by ply. The differences are in `docs/reference/content.md` →
   « Batch 8 ». Where the finish may never have been played (Immortal, Réti), a
   comment on the board says so.
+- « Edward Lasker – Thomas » says the score is Lasker's own account, and ends
+  18.Kd2# as both 1912 records give it, with no castling remark.
 - **Learning ceiling 2160 → 2270**, full marks 2280 → 2390. No threshold moved.
 
 ## [0.40.0] — 2026-12-21
