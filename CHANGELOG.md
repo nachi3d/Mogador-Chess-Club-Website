@@ -30,6 +30,37 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 - **The old dashboard moved to `/admin/tableau/`**; `/admin/seances/` and
   `/admin/jetons/` are unchanged and linked from the new screen.
 
+### Added — a direct way in for staff
+
+- **« Séance du jour » is one tap from the home page** for a prof or an admin: a
+  card at the top of home (phone and desktop) and on `/moi/`. From home, mark one
+  child, give 2 jetons and see who booked now takes **4 taps and 1 page load**
+  (6 and 3 before, 8 and 5 before « Séance du jour »).
+- **Staff only means absent**: for a guest or a learner the card is not in the
+  page at all, and a guest still makes no request to find that out. With accounts
+  off it is not built. Both shapes are tested.
+
+### Fixed — the three admin pages agree on the current session
+
+- `/admin/seances/` preselected the session **nearest in time**, whatever its day
+  (twenty minutes into a class, the one starting in ten), and `/admin/jetons/`
+  ordered by the **first session of the browser's day**. Both now use the chooser
+  « Séance du jour » uses (`currentSession()` / `pickToday()`, on the club's
+  clock), and a spec sets the clock inside that window to prove all three agree.
+
+### Fixed — « Annuler » on « Séance du jour » named the wrong child
+
+- With several jeton awards in flight, the undo stack was filled in the order the
+  saves ANSWERED, so « Annuler » could take back an earlier tap (seen: « Élève 03 »
+  after tapping 05 last). It is now kept in tap order; the spec holds the first
+  save back two seconds to prove it.
+
+### Fixed — a spec deleted another spec's sessions
+
+- `recurring-sessions.spec.ts` cleaned up by `like(<run scope>%)`, which is every
+  spec's sessions in the same run: « Séance du jour » found none today when the two
+  ran side by side. It now deletes its own two titles only.
+
 ### Fixed — the booking styles on the admin pages never applied
 
 - Ten rules in `admin.css` were prefixed `.admin-shell`, a class no element has.

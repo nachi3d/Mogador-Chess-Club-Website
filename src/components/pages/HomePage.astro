@@ -41,6 +41,7 @@ import ScoreResolver from '@components/progress/ScoreResolver.astro';
 import AwardNotice from '@components/awards/AwardNotice.astro';
 import GradeNotice from '@components/grades/GradeNotice.astro';
 import { AUTH_ENABLED } from '@config/auth';
+import StaffEntry from '@components/nav/StaffEntry.astro';
 
 interface Props {
   locale: Locale;
@@ -113,6 +114,21 @@ const journey = await fullJourney(locale);
   {AUTH_ENABLED && <AwardNotice locale={locale} shopLink />}
   {/* v0.39 — a new grade, announced once. Guests too (local bookmark). */}
   <GradeNotice locale={locale} />
+  {/* The staff door (v0.42): one tap from home to « Séance du jour ». ABSENT
+      from the DOM for a guest or a learner, not hidden — see StaffEntry. Above
+      both homes, like the award notice, so it exists at every width. French on
+      both locales: the destination is the French-only admin area (CF43). */}
+  {
+    AUTH_ENABLED && (
+      <StaffEntry>
+        <a class="staff-entry mcc-card" href="/admin/" data-testid="home-staff">
+          <span class="staff-entry-kicker">Encadrants</span>
+          <span class="staff-entry-title">Séance du jour</span>
+          <span class="staff-entry-text">Présences et jetons, sur un seul écran.</span>
+        </a>
+      </StaffEntry>
+    )
+  }
 
   <Dashboard locale={locale} />
 
@@ -410,6 +426,40 @@ const journey = await fullJourney(locale);
 </script>
 
 <style>
+  /* The staff door — see StaffEntry.astro. A card that is a link, a thumb
+     target well over 48px, at every width. */
+  .staff-entry {
+    display: grid;
+    gap: 0.15rem;
+    min-block-size: 3rem;
+    margin-block: 0.5rem 0.75rem;
+    color: var(--mcc-text-primary);
+    text-decoration: none;
+  }
+
+  .staff-entry-kicker {
+    color: var(--mcc-text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .staff-entry-title {
+    font-weight: 700;
+    font-size: 1.125rem;
+  }
+
+  .staff-entry-text {
+    color: var(--mcc-text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .staff-entry:focus-visible {
+    outline: 2px solid var(--mcc-focus-ring);
+    outline-offset: 3px;
+  }
+
   /* ══ The menu screen ══════════════════════════════════════════════════
      ⚠️ ONE SCREEN, NO SCROLLING TO REACH AN ENTRY — including on a phone.
      `svh` rather than `vh`: on mobile Safari `vh` is the LARGEST viewport, so

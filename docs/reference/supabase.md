@@ -3273,3 +3273,27 @@ the test project always holds other runs' sessions today.
 - **`hidden` loses to `display`** on `.mcc-stack`, `.mcc-field` and the button
   classes (CLAUDE.md, CONTAINMENT). The screen scopes `.today [hidden]
   { display: none !important }` rather than relying on each element.
+
+### v0.42 — one answer to "which session is this?", and a staff door
+
+- **`currentSession()` (`src/lib/today.ts`) is the one rule for the three admin
+  pages**: `pickToday().chosen`, else `.next`. `/admin/` opens it,
+  `/admin/seances/` preselects it (it was "nearest by absolute time", whatever
+  the day: twenty minutes into a class it picked the one starting in ten), and
+  `/admin/jetons/` orders present-first by today's chosen session (it was the
+  FIRST session on the BROWSER's day; the reason's date is now on the club's
+  clock too). `seance-du-jour.spec.ts` → "the register and the jetons page name
+  the same session" pins it with a clock set inside that exact window — the
+  register failed it before the change.
+- **The staff door** (`src/components/nav/StaffEntry.astro`): « Séance du jour »
+  on the home page (above both homes, every width) and on `/moi/`. The content
+  sits in an inert `<template>` and is put in the page only when the profile says
+  `prof` or `admin` — a guest or a learner has NO element pointing at `/admin/`,
+  not a hidden one. Guest gate first (`hasStoredSession()`, no import, no
+  request); `<html data-staff-entry="shown|absent">` records the decision for the
+  specs. With accounts OFF the template is not built. French on both locales,
+  like `/compte/`'s staff block (CF43). `staff-entry.spec.ts` (ON) and
+  `auth-disabled.spec.ts` (OFF) prove both shapes.
+- **Taps, counted the same way as the table above** (from the home page, the
+  first load not counted): home → **Séance du jour** → **P** → **2** → **+2** =
+  **4 taps, 1 page load**, down from 6 and 3.

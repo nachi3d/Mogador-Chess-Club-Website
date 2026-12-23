@@ -72,3 +72,19 @@ export function pickToday<S extends TodayCandidate>(
   const next = live.find((s) => start(s) > t && clubDay(s.startsAt, timeZone) !== day) ?? null;
   return { today, chosen, next };
 }
+
+/**
+ * THE current session, for every admin page that has to name one: today's
+ * choice, else the next one to come — exactly what « Séance du jour » opens or
+ * offers. `/admin/seances/` preselects it and `/admin/jetons/` orders by its
+ * register (today's only), so three pages give one answer to "which session
+ * is this?". ⚠️ A second rule anywhere in `/admin*` is how they disagreed.
+ */
+export function currentSession<S extends TodayCandidate>(
+  sessions: readonly S[],
+  now: Date,
+  timeZone: string,
+): S | null {
+  const { chosen, next } = pickToday(sessions, now, timeZone);
+  return chosen ?? next;
+}

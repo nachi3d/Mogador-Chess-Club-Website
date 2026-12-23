@@ -228,9 +228,12 @@ test.describe('a recurring set is ONE statement and thirteen ordinary rows', () 
   }
 
   test.beforeAll(async () => {
-    /* A retry of THIS run could have left a series behind. Only this run's
-       titles are touched — another run's are in use (see the header above). */
-    await adminClient().from('sessions').delete().like('title_fr', `${scopePrefix()}%`);
+    /* A retry of THIS run could have left a series behind. Only THIS SPEC's
+       titles are touched — another run's are in use (see the header above),
+       and ⚠️ so are other specs' in THIS run: the scope is per run, not per
+       spec, and `${scopePrefix()}%` deleted « Séance du jour »'s sessions from
+       under it whenever the two ran side by side. */
+    await adminClient().from('sessions').delete().in('title_fr', [SERIES_TITLE, CARET_TITLE]);
 
     profEmail = e2eEmail('recurring-prof');
     const prof = await createConfirmedUser({ email: profEmail, displayName: 'Prof', locale: 'fr' });
@@ -247,7 +250,7 @@ test.describe('a recurring set is ONE statement and thirteen ordinary rows', () 
        so the global purge collects them only once they are an hour old — by
        which time a build could have baked a whole series into `/agenda/`. See the header of
        `tests/e2e/helpers/purge.ts` for what that cost once. */
-    await adminClient().from('sessions').delete().like('title_fr', `${scopePrefix()}%`);
+    await adminClient().from('sessions').delete().in('title_fr', [SERIES_TITLE, CARET_TITLE]);
     /* ⚠️ THE LOG IS NOT CLEARED HERE ANY MORE. "Everything after my baseline"
        is every concurrent run's firings too, deleted mid-count. `purge.ts`
        prunes rows old enough to be nobody's. */

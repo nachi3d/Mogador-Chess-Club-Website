@@ -1062,7 +1062,9 @@ each: [`docs/reference/supabase.md`](./docs/reference/supabase.md).**
 ### The admin surfaces (v2-S4 part 2) — BUILT, and behind the flag
 
 `/admin/`, `/admin/eleves/`, `/admin/eleve/?id=…`, `/admin/seances/`,
-`/admin/comptes/`. Reached from `/compte/`, which is the only entry point.
+`/admin/comptes/`. Reached from `/compte/` and, for staff, from the staff door
+on home and `/moi/` (v0.42) — ⚠️ ABSENT from the DOM for anyone else, never
+merely hidden (`StaffEntry.astro`).
 
 The rules that bind work elsewhere: ⚠️ **FRENCH ONLY** (Critical Feature 43),
 with no i18n scaffolding at all, and a future session must not "fix" it;
@@ -1082,7 +1084,9 @@ may be imported ONLY from `/admin*`**, or the guest zero-request rule breaks; an
 register + jetons for today's session on one screen. **The register now lives in
 TWO pages** — every register rule (tap stamps, merge on landing, no re-sort,
 « Non enregistré » on the row, upsert) holds in both, and a fix to one is checked
-in the other. Detail: supabase.md → "Séance du jour".
+in the other. ⚠️ **ONE CHOOSER for "the current session"** — `currentSession()`
+/ `pickToday()` in `src/lib/today.ts`, on the club's clock, used by all three
+pages; a second rule is how they disagreed. Detail: supabase.md → "Séance du jour".
 
 **➡️ Each of those in full, what each surface does, the measured 59 ms register,
 the sign-up hygiene and the two delete functions:
@@ -1619,6 +1623,9 @@ two ways: the email domain never covered pseudos, and sessions have no owner.
   `tests/e2e/helpers/scope.ts` (a pseudo, a session title) — or, if no such
   field exists (`rebuild_requests`), make the assertion one another run cannot
   satisfy, and **never delete what you cannot attribute.**
+- ⚠️ **THE SCOPE IS PER RUN, NOT PER SPEC** — delete by YOUR OWN titles or ids,
+  never ``like(`${scopePrefix()}%`)``: that took « Séance du jour »'s sessions
+  from under it whenever `recurring-sessions` ran beside it (v0.42).
 - ⚠️ **ANOTHER RUN'S ROWS ARE DELETED ONLY ONCE ABANDONED** — older than
   `LEAK_AGE_MS`, in `purge.ts`. Young means somebody is mid-test.
 - ⚠️ **`E2E_EMAIL_DOMAIN` is per job AND per run** in `gate.yml`.
