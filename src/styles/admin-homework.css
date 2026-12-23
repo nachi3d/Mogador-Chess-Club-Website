@@ -1,0 +1,152 @@
+/**
+ * /admin/devoirs/ — what the page's script builds (0019).
+ *
+ * ⚠️ A REAL STYLESHEET because these rows are built by script, and a scoped
+ * rule never reaches an element the script created. Every rule is prefixed
+ * `.hw-admin`, the class the page's server-rendered root carries — a prefix
+ * nothing carries matches nothing (the `.admin-shell` lesson).
+ *
+ * ⚠️ 48px TARGETS ON THIS SCREEN (the brief: a prof, standing, on a phone).
+ * controls.css gives buttons 44px; this page lifts its own to 48.
+ */
+
+.hw-admin .btn-primary,
+.hw-admin .btn-ghost,
+.hw-admin .btn-danger {
+  min-block-size: 3rem;
+}
+
+.hw-admin .hw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mcc-space-sm);
+}
+
+.hw-admin .hw-current {
+  display: grid;
+  gap: var(--mcc-space-xs);
+}
+
+.hw-admin .hw-when {
+  margin: 0;
+  font-weight: 600;
+}
+
+.hw-admin .hw-note,
+.hw-admin .hw-past-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hw-admin .hw-items {
+  display: grid;
+  gap: var(--mcc-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hw-admin .hw-item {
+  display: flex;
+  align-items: center;
+  gap: var(--mcc-space-sm);
+  min-block-size: 3rem;
+  overflow-wrap: anywhere;
+}
+
+.hw-admin .hw-item a {
+  color: var(--mcc-link);
+}
+
+.hw-admin .hw-item-badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 1px solid var(--mcc-border-strong);
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hw-admin .hw-who-list,
+.hw-admin .hw-past {
+  display: grid;
+  gap: var(--mcc-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hw-admin .hw-who-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mcc-space-xs) var(--mcc-space-sm);
+  min-block-size: 3rem;
+  padding: var(--mcc-space-xs) var(--mcc-space-sm);
+  border-radius: var(--mcc-radius-app);
+  background-color: var(--mcc-surface-sunken);
+}
+
+.hw-admin .hw-who-name {
+  flex: 1 1 8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hw-admin .hw-who-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.hw-admin .hw-who-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex-basis: 100%;
+}
+
+.hw-admin .hw-mark {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--mcc-border-strong);
+  border-radius: var(--radius-pill);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hw-admin .hw-mark[data-done='true'] {
+  border-color: var(--mcc-primary);
+  background-color: var(--mcc-primary);
+  color: var(--mcc-primary-contrast);
+}
+
+.hw-admin .hw-who-empty,
+.hw-admin .hw-who-seen {
+  font-size: 0.8125rem;
+  color: var(--mcc-text-secondary);
+}
+
+.hw-admin .hw-who-seen {
+  flex-basis: 100%;
+}
+
+.hw-admin .hw-past-row {
+  display: grid;
+  gap: 0.15rem;
+  padding: var(--mcc-space-xs) var(--mcc-space-sm);
+  border-radius: var(--mcc-radius-app);
+  background-color: var(--mcc-surface-sunken);
+}
+
+.hw-admin .hw-past-head {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--mcc-text-secondary);
+}
+
+.hw-admin .hw-past-what {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -362,6 +362,11 @@ export const SPEC_MAP = [
     /^src\/components\/(nav\/StaffEntry|pages\/HomePage|pages\/MePage)\./,
     ['staff-entry.spec.ts', 'auth-disabled.spec.ts', 'mobile-app.spec.ts'],
   ],
+  /* 0019 — « Devoirs de la semaine »: the card, the prof screen, the catalogue, the OFF shape. */
+  [
+    /^(src\/components\/(homework\/|pages\/HomePage|pages\/MePage|pages\/admin\/AdminHomeworkPage|pages\/admin\/AdminTodayPage)|src\/lib\/(homework|homework-ui|journey|today)\.|src\/styles\/(homework|admin-homework)\.css|src\/pages\/\[catalogue\]|src\/pages\/admin\/devoirs\/|supabase\/migrations\/0019)/,
+    ['homework.spec.ts', 'auth-disabled.spec.ts'],
+  ],
   [/^src\/components\/pages\/(Trap|Exercice)Page\./, ['mobile-fit.spec.ts']],
   /* Both mount the facade — the two placements the one rule produces. */
   [/^src\/components\/pages\/(Trap|CourseDetail)Page\./, ['video.spec.ts']],

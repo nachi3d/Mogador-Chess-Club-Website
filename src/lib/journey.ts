@@ -134,3 +134,55 @@ function lessonKeys(
     .filter(({ board }) => board.kind === 'exercise')
     .map(({ index }) => `lesson:${courseSlug}:${lessonSlug}:${index}`);
 }
+
+/**
+ * The catalogue a homework is chosen from and read against (0019) — served
+ * as `/devoirs.json` and inlined on `/admin/devoirs/`. Both locales in one
+ * file: titles are `[fr, en]`; links are built by `homeworkItems()`.
+ *
+ * ⚠️ ONLY WHAT A READER CAN REACH AND COMPLETE: no draft, no fixture, and no
+ * lesson without an exercise board (it records nothing, so it could never be
+ * done — the rule `JourneyStep.k` already states).
+ *
+ * ⚠️ A LESSON'S KEYS MUST BE THE SAME IN BOTH LOCALES, or a child reading in
+ * English would never tick what the prof sees ticked. The build fails rather
+ * than ship a homework that cannot be completed in one language.
+ */
+export async function homeworkCatalogue(): Promise<import('@lib/homework').HomeworkCatalogue> {
+  const { isListed } = await import('@config/fixtures');
+  const e: Record<string, import('@lib/homework').CatalogueExercise> = {};
+  for (const entry of (await getCollection('exercices'))
+    .filter((x) => !x.data.draft && isListed(x.data))
+    .sort((a, b) => a.data.slug.localeCompare(b.data.slug))) {
+    e[entry.data.slug] = { t: [entry.data.title_fr, entry.data.title_en], l: entry.data.level };
+  }
+
+  const courses = (await getCollection('cours'))
+    .filter((x) => !x.data.draft)
+    .sort((a, b) => a.data.order - b.data.order);
+  const lessons = (await getCollection('lessons')).filter((x) => !x.data.draft);
+  const l: Record<string, import('@lib/homework').CatalogueLesson> = {};
+  for (const course of courses) {
+    const own = lessons.filter((x) => x.data.course === course.data.slug);
+    for (const fr of own.filter((x) => x.data.lang === 'fr').sort((a, b) => a.data.order - b.data.order)) {
+      const k = lessonKeys(course.data.slug, fr.data.slug, fr.data.boards);
+      if (k.length === 0) continue;
+      const en = own.find((x) => x.data.lang === 'en' && x.data.slug === fr.data.slug);
+      if (!en) continue;
+      const kEn = lessonKeys(course.data.slug, en.data.slug, en.data.boards);
+      if (kEn.join('|') !== k.join('|')) {
+        throw new Error(
+          `homeworkCatalogue: ${course.data.slug}/${fr.data.slug} records different keys in FR and EN ` +
+            `(${k.join(', ')} vs ${kEn.join(', ')}) — homework on it could not be completed in one language.`,
+        );
+      }
+      l[`${course.data.slug}/${fr.data.slug}`] = {
+        t: [fr.data.title, en.data.title],
+        l: course.data.level,
+        c: [course.data.title_fr, course.data.title_en],
+        k,
+      };
+    }
+  }
+  return { e, l };
+}

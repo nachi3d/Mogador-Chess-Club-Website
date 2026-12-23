@@ -2942,6 +2942,31 @@ d’un vrai élève qui revient le samedi suivant.
 | 8 | Les quatre thèmes, clair et sombre | La carte et les trois lignes se lisent |
 | 9 | Déconnexion | La ligne « Présence au club » revient à 0 sur l’appareil |
 
+### 7i. Devoirs de la semaine (v0.43, 0019)
+
+Sur un téléphone (360 et 390 px), `npm run demo:accounts -- --host`.
+
+| # | Action | Attendu |
+|---|---|---|
+| 1 | Prof : « Séance du jour » → **Donner des devoirs** | `/admin/devoirs/#donner` ; la date proposée est celle de la **prochaine séance** (le texte d’aide la nomme) |
+| 2 | Chercher « couloir », puis filtrer « Avancé » | La liste se resserre ; « Pas de leçon » et ce qui est déjà coché restent visibles |
+| 3 | Cocher cinq exercices | Le sixième ne se coche plus ; « 5 exercices sur 5 » |
+| 4 | Une leçon + deux exercices + une note, **Donner ces devoirs** | « Devoirs en cours » les liste (L, 1, 2) avec la date ; tout se touche au pouce (48 px), rien ne déborde |
+| 5 | « Qui a fait quoi » | Bandeau **Indicatif** ; un élève qui n’a jamais rien synchronisé dit « Rien d’enregistré pour l’instant », **jamais** « 0 sur 3 » ; ordre alphabétique |
+| 6 | Élève, accueil puis `/moi/` | Carte « Devoirs de la semaine » en haut : la note, chaque élément est un lien, ✓ sur ceux déjà résolus (même résolus **avant** les devoirs) |
+| 7 | Résoudre un des exercices, revenir à l’accueil | Le ✓ apparaît ; « 2 sur 3 faits » |
+| 8 | Même élève sur un **autre appareil** connecté | Les mêmes ✓ (lus dans la base, pas seulement sur l’appareil) |
+| 9 | Tout résoudre | « Tout est fait. Bravo ! » ; la carte s’efface (liste repliée sous « Revoir la liste ») |
+| 10 | Parent avec deux enfants, « Qui joue ? » sur `/compte/` | Chaque enfant a ses propres ✓ ; changer d’enfant change la carte |
+| 11 | ⚠️ Le même parent sur un appareil **qui n’a jamais choisi** | « Qui joue ? » s’affiche (avant v0.43 la section rechargeait en boucle et n’apparaissait pas) |
+| 12 | Prof : **Modifier** la note, puis **Retirer** (deux appuis) | La carte de l’élève suit ; après retrait elle disparaît ; la ligne passe dans « Devoirs passés » (« Retirés ») |
+| 13 | Donner de nouveaux devoirs alors que d’autres sont en cours | Le formulaire prévient « Ils remplaceront… » ; les anciens passent en « Remplacés » |
+| 14 | Le lendemain de la date | La carte a disparu chez l’élève ; aucun point en plus ni en moins ; « Modifier » n’existe plus |
+| 15 | Invité (déconnecté), accueil et `/moi/` | Aucune carte ; l’onglet Réseau ne montre ni Supabase ni `devoirs.json` |
+| 16 | `/en/` et `/en/moi/` | « This week’s homework », liens `/en/…`, « 1 of 3 done » ; l’écran prof reste en français |
+| 17 | Les quatre thèmes, clair et sombre | La carte et l’écran prof se lisent ; ✓ et anneaux visibles |
+| 18 | Un exercice des devoirs renommé ou retiré du catalogue | Il disparaît de la carte et de l’écran prof, sans lien cassé |
+
 ### ⚠️ After a release — a returning visitor sees it on the first visit (v0.36.2)
 
 On a phone that has visited the site before (so the service worker is installed):

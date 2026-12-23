@@ -88,3 +88,38 @@ export function currentSession<S extends TodayCandidate>(
   const { chosen, next } = pickToday(sessions, now, timeZone);
   return chosen ?? next;
 }
+
+/**
+ * The instant a club day ENDS — midnight that follows `day` (`YYYY-MM-DD`), on
+ * the club's clock. A homework is due "for" a day and stays up through it, so
+ * this is what `homework.due_at` stores (0019).
+ *
+ * ⚠️ COMPUTED FROM THE ZONE, NEVER FROM A FIXED OFFSET. Morocco moves between
+ * +01:00 and +00:00 around Ramadan; a hard-coded `+01:00` would end a homework
+ * an hour early for a month a year. Two passes settle a day that crosses a
+ * change.
+ */
+export function clubDayEnd(day: string, timeZone: string): Date {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const guess = Date.UTC(y, m - 1, d + 1);
+  let t = guess - zoneOffsetMs(guess, timeZone);
+  t = guess - zoneOffsetMs(t, timeZone);
+  return new Date(t);
+}
+
+/** How far the zone's wall clock is ahead of UTC at `instant`, in ms. */
+function zoneOffsetMs(instant: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(instant));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return wall - Math.floor(instant / 1000) * 1000;
+}

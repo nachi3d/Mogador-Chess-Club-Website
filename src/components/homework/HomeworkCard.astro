@@ -1,0 +1,72 @@
+---
+/**
+ * « Devoirs de la semaine » — the learner's card (0019), on home and /moi/.
+ *
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️ SERVER-RENDERED `hidden`, AND IT STAYS SO for a guest, a reader with no
+ * current homework, a failed read and a no-JavaScript visit. A guest's
+ * browser asks nothing (`homework-ui.ts`).
+ *
+ * ⚠️ NOTHING HERE IS STORED. Ticks are derived from the child's progress, the
+ * homework earns no points of its own, and no other learner appears anywhere
+ * — no count of who has finished, no comparison.
+ *
+ * ⚠️ RENDERED ONLY WHEN ACCOUNTS ARE ON — the caller wraps it in
+ * `AUTH_ENABLED &&`. The script still enters the OFF bundle through the
+ * module graph; `@lib/supabase` is the disabled stub there.
+ * ═════════════════════════════════════════════════════════════════════════
+ */
+import type { Locale } from '@config/site';
+import { site } from '@config/site';
+import { useTranslations } from '@i18n/ui';
+import '@styles/homework.css';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+const KEYS = [
+  'homework.due',
+  'homework.lesson',
+  'homework.exercise',
+  'homework.done',
+  'homework.todo',
+  'homework.progress',
+  'homework.complete',
+] as const;
+const strings = Object.fromEntries(KEYS.map((k) => [k, t(k)]));
+---
+
+<section
+  class="mcc-card mcc-column homework-card"
+  data-homework
+  data-state="pending"
+  data-locale={locale}
+  data-tz={site.timezone}
+  data-testid="homework"
+  aria-labelledby={`homework-title-${locale}`}
+  hidden
+>
+  <script is:inline type="application/json" data-homework-strings set:html={JSON.stringify(strings)} />
+  <h2 class="homework-title" id={`homework-title-${locale}`}>{t('homework.title')}</h2>
+  <p class="homework-due" data-homework-due></p>
+  <p class="homework-note" data-homework-note hidden></p>
+  <div data-homework-open>
+    <ul class="homework-list" data-homework-list data-testid="homework-list"></ul>
+  </div>
+  <p class="homework-status" data-homework-status data-testid="homework-status" role="status"></p>
+  <details class="homework-review" data-homework-review hidden>
+    <summary>{t('homework.review')}</summary>
+    <div data-homework-review-body></div>
+  </details>
+  <p class="homework-hint">{t('homework.indicative')}</p>
+</section>
+
+<script>
+  import { renderHomeworkCard } from '@lib/homework-ui';
+
+  void renderHomeworkCard();
+</script>

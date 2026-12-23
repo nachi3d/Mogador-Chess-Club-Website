@@ -11,6 +11,57 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Added — « Devoirs de la semaine » (migration 0019)
+
+- **A prof sets homework after a session** — `/admin/devoirs/` (FR only), one tap
+  from « Séance du jour » (« Donner des devoirs ») and in the admin nav. At most one
+  lesson and up to five exercises from the catalogue (search + level filter), an
+  optional one-line note, and a due date that **defaults to the next session**
+  (`pickToday().next`, the chooser « Séance du jour » uses). Every control 48px,
+  shipped `disabled` until the page has its data (CF76).
+- **One open homework for the whole club, held by the database**: a new one
+  replaces the open one in a trigger (advisory lock), a partial unique index
+  refuses a second; past ones stay listed (« Remplacés », « Retirés », « Échus »).
+  Edit and withdraw **until the due date** — the UPDATE policy, not the page.
+  Withdrawing is a state (`withdrawn_at`), never a deletion.
+- **« Qui a fait quoi »**, read-only, alphabetical, labelled **Indicatif** on
+  screen. A child whose progress never reached the database reads « Rien
+  d’enregistré pour l’instant » — never « 0 sur N », which would claim they did
+  nothing. New `learner_activity()` (SECURITY INVOKER) answers that.
+- **The learner's card** at the top of home and `/moi/` (FR/EN): the note, each
+  item as a link, a tick on what is already solved; « Tout est fait. Bravo ! » and
+  the list folds away when everything is done; gone after the due date. Per child:
+  « Qui joue ? » switches it.
+- **Done is DERIVED, never stored**: the child's solved rows in the database ∪ this
+  device's own store (only when it is that child's). An item solved before the
+  homework was set counts. No points for homework, no comparison between learners.
+  Unknown slugs are skipped silently on both sides. A lesson with no exercise board
+  cannot be homework (nothing records it as done).
+- **`/devoirs.json`** — the catalogue, both languages, fetched only by a signed-in
+  learner who has homework. Not built with accounts off, like every account surface.
+  The build fails if a lesson's progress keys differ between FR and EN.
+
+### Fixed
+
+- **« Qui joue ? » never appeared on a device that had never chosen a child** (an
+  account with two or more children). `resolveChild()` re-announced the same choices
+  on every resolution; `/compte/`'s family section reloads on that event and
+  resolved again — an endless loop, and the section never painted. Now announced
+  once per change. Found by the homework spec; pinned by the `choices-once`
+  check-sync scenario (watched to fail: 25 firings in 100 ms).
+
+### Tests
+
+- `homework.spec.ts` — the live RLS audit with real tokens (anon, learner, prof,
+  service role), the no-rebuild check **matched by transaction** (a firing caused by
+  a homework write would carry the row's own `now()`; a draft-session control
+  proves the probe sees one), both screens at 360 and 390 px, FR/EN, axe on the card.
+  ⚠️ **It holds a LEASE**: one open homework is global, so a run waits while another
+  run's young e2e homework is open, and re-inserts if a concurrent run replaced its own.
+- check-sync: `homework-devices` (two devices, a sibling, solved-before-set),
+  `homework-edges`, `choices-once`. Each watched to fail against broken code.
+- `purge.ts` sweeps abandoned e2e homework (by note prefix, by age).
+
 ## [0.42.0] — 2026-12-23
 
 **In short:** « Séance du jour », the prof's one screen (register and jetons for

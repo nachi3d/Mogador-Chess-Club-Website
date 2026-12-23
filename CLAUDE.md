@@ -208,17 +208,9 @@ commit, not a follow-up**:
 3. **Merge `--no-ff`, then `git tag -a vX.Y.Z`** on main.
 4. **Back-merge `main` → `dev`.**
 
-⚠️ **The bump belongs in the release commit because a promotion already runs
-the full gate.** Doing it afterwards means either a second gate for a one-line
-change or an untested tree — and `package.json` is deliberately on
-`scripts/quick.mjs`'s FORBIDDEN list, so it cannot take the fast path on its
-own. That exclusion is correct and stays: its pattern cannot tell a `version`
-string from a dependency edit, and guessing wrong in that direction is how a
-dependency change reaches production on a shortened gate.
-
-⚠️ **This drifted for three releases.** v0.3.0, v0.4.0 and v0.5.0 all shipped
-with `"version": "0.2.0"`, because nothing named the file and nothing checked
-it. Tags said one thing and the manifest said another.
+**➡️ Why the bump is IN the release commit (and why `package.json` stays off
+the quick path), and the three releases it drifted for:
+[`docs/reference/deployment.md`](./docs/reference/deployment.md) → "The version bump".**
 
 ### Shell
 - NO chained `&&` commands — git and cd run as separate steps
@@ -1088,6 +1080,14 @@ in the other. ⚠️ **ONE CHOOSER for "the current session"** — `currentSessi
 / `pickToday()` in `src/lib/today.ts`, on the club's clock, used by all three
 pages; a second rule is how they disagreed. Detail: supabase.md → "Séance du jour".
 
+⚠️ **« DEVOIRS DE LA SEMAINE » (0019, `/admin/devoirs/`) STORES THE ASSIGNMENT,
+NEVER WHO DID IT** — done is DERIVED from `exercise_progress` (cloud ∪ the
+device's own store, only when it is that child's); no tick table, no points.
+⚠️ **ONE OPEN HOMEWORK IS THE DATABASE'S RULE** (trigger + unique index), and
+"until its due date" is the UPDATE policy. ⚠️ **A child with nothing synced
+reads « Rien d’enregistré », never « 0 sur N ».** Unknown slugs are skipped on
+both sides. Detail and the live audit: supabase.md → "Devoirs de la semaine".
+
 **➡️ Each of those in full, what each surface does, the measured 59 ms register,
 the sign-up hygiene and the two delete functions:
 [`docs/reference/supabase.md`](./docs/reference/supabase.md).**
@@ -1349,7 +1349,9 @@ by a session that never opens it:
   NEWEST one — issued before they acted, landing after. **A landing answer is
   MERGED, not applied**: anything the reader did after the read was issued wins,
   because the read could not have known about it. The register showed `16 sur 26
-  marqués` after twenty taps that were all durable in Postgres. ⚠️ **The honeypot
+  marqués` after twenty taps that were all durable in Postgres. ⚠️ **`CHILD_EVENT {choices}` FIRES ONCE PER CHANGE** — every listener
+  re-resolves on it, and re-firing looped « Qui joue ? » out of existence on a
+  new device (v0.43, check-sync `choices-once`). ⚠️ **The honeypot
   is noise reduction, not security** (56), and
   ⚠️ **`admin_delete_account()` is not a second route to `delete_own_account()`**
   (55).
@@ -1626,6 +1628,9 @@ two ways: the email domain never covered pseudos, and sessions have no owner.
 - ⚠️ **THE SCOPE IS PER RUN, NOT PER SPEC** — delete by YOUR OWN titles or ids,
   never ``like(`${scopePrefix()}%`)``: that took « Séance du jour »'s sessions
   from under it whenever `recurring-sessions` ran beside it (v0.42).
+- ⚠️ **A GLOBAL ROW NEEDS A LEASE** — one open homework for the whole database
+  means any run replaces any other's; `homework.spec.ts` waits for a foreign
+  young one and re-checks its own (testing a singleton any other way flakes).
 - ⚠️ **ANOTHER RUN'S ROWS ARE DELETED ONLY ONCE ABANDONED** — older than
   `LEAK_AGE_MS`, in `purge.ts`. Young means somebody is mid-test.
 - ⚠️ **`E2E_EMAIL_DOMAIN` is per job AND per run** in `gate.yml`.

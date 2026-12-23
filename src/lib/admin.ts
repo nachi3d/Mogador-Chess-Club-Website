@@ -1042,3 +1042,124 @@ export async function cancelOrderAsStaff(orderId: string): Promise<string> {
   const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | undefined;
   return String(row?.['code'] ?? 'error');
 }
+
+/* ── « Devoirs de la semaine » (0019) ──────────────────────────────────────
+ *
+ * ⚠️ ONE OPEN HOMEWORK IS THE DATABASE'S RULE, NOT THIS FILE'S: an insert
+ * replaces the open one in a trigger, and a unique index refuses a second.
+ * ⚠️ "UNTIL ITS DUE DATE" IS THE UPDATE POLICY: an edit or a withdrawal of a
+ * past, replaced or withdrawn homework matches no row and changes nothing —
+ * `.select()` after the update is what makes that visible as an error.
+ * ⚠️ NOTHING HERE TOUCHES `sessions`, so no write fires 0011's rebuild.
+ */
+
+export async function listHomework(): Promise<import('@lib/homework').Homework[] | null> {
+  const { asHomework, HOMEWORK_COLUMNS } = await import('@lib/homework');
+  const supabase = await getSupabase();
+  const { data, error } = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase
+      .from('homework')
+      .select(HOMEWORK_COLUMNS)
+      .order('set_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
+  if (error) return null;
+  return data.map(asHomework).filter((h): h is import('@lib/homework').Homework => h !== null);
+}
+
+function homeworkRow(input: import('@lib/homework').HomeworkInput) {
+  const note = input.note.trim();
+  return {
+    lesson: input.lesson,
+    exercises: [...input.exercises],
+    note: note === '' ? null : note,
+    due_at: input.dueAt,
+  };
+}
+
+export async function setHomework(
+  input: import('@lib/homework').HomeworkInput,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const { validateHomework } = await import('@lib/homework');
+  const invalid = validateHomework(input, new Date());
+  if (invalid) return { ok: false, error: invalid };
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.from('homework').insert([homeworkRow(input)]).select('id').single();
+  if (error || !data) return { ok: false, error: error?.message ?? 'aucune réponse' };
+  return { ok: true, id: String(data['id']) };
+}
+
+export async function updateHomework(
+  id: string,
+  input: import('@lib/homework').HomeworkInput,
+): Promise<{ ok: boolean; error?: string }> {
+  const { validateHomework } = await import('@lib/homework');
+  const invalid = validateHomework(input, new Date());
+  if (invalid) return { ok: false, error: invalid };
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.from('homework').update(homeworkRow(input)).eq('id', id).select('id');
+  if (error) return { ok: false, error: error.message };
+  if (!Array.isArray(data) || data.length === 0) {
+    return { ok: false, error: 'Ces devoirs ne sont plus modifiables (échus, remplacés ou retirés).' };
+  }
+  return { ok: true };
+}
+
+export async function withdrawHomework(id: string): Promise<{ ok: boolean; error?: string }> {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from('homework')
+    .update({ withdrawn_at: new Date().toISOString() })
+    .eq('id', id)
+    .select('id');
+  if (error) return { ok: false, error: error.message };
+  if (!Array.isArray(data) || data.length === 0) {
+    return { ok: false, error: 'Ces devoirs ne sont plus modifiables (échus, remplacés ou retirés).' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Which of these keys each child has SOLVED — one paged read for the room.
+ * ⚠️ RLS decides whose rows come back (staff: everyone's).
+ */
+export async function solvedAmong(keys: readonly string[]): Promise<Map<string, Set<string>> | null> {
+  const out = new Map<string, Set<string>>();
+  if (keys.length === 0) return out;
+  const supabase = await getSupabase();
+  const { data, error } = await selectAll<Record<string, unknown>>((from, to) =>
+    supabase
+      .from('exercise_progress')
+      .select('child_id,exercise_slug')
+      .eq('solved', true)
+      .in('exercise_slug', [...keys])
+      .order('child_id')
+      .order('exercise_slug')
+      .range(from, to),
+  );
+  if (error) return null;
+  for (const row of data) {
+    const child = String(row['child_id']);
+    if (!out.has(child)) out.set(child, new Set());
+    out.get(child)!.add(String(row['exercise_slug']));
+  }
+  return out;
+}
+
+/**
+ * When anything of each child's last reached the database — null for a child
+ * whose progress never has (0019's `learner_activity()`). Null overall when
+ * the database could not be asked.
+ */
+export async function learnerActivity(): Promise<Map<string, string | null> | null> {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase.rpc('learner_activity');
+  if (error || !Array.isArray(data)) return null;
+  return new Map(
+    (data as Record<string, unknown>[]).map((r) => [
+      String(r['child_id']),
+      typeof r['last_activity'] === 'string' ? (r['last_activity'] as string) : null,
+    ]),
+  );
+}

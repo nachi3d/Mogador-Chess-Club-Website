@@ -1,0 +1,150 @@
+/**
+ * « Devoirs de la semaine » — the learner's card, home and /moi/ (0019).
+ *
+ * ⚠️ A REAL STYLESHEET, NOT A SCOPED `<style>`: every item is built by script,
+ * and a scoped rule never reaches an element the script created (CLAUDE.md).
+ * Every rule is prefixed `.homework-card` — a class the server-rendered
+ * section carries — so specificity, not load order, settles the cascade.
+ *
+ * ⚠️ `:not([hidden])` ON THE DISPLAY RULES IS LOAD-BEARING: `display: grid`
+ * beats the `hidden` attribute, and this card is hidden for every guest.
+ *
+ * ⚠️ NO GOLD EDGE (one per page, the primary action) AND NO BRASS. The tick is
+ * `--mcc-primary` / `--mcc-primary-contrast`, a pair `check-contrast.mjs`
+ * already proves in every theme and mode; an open item is a ring in
+ * `--mcc-border-strong`, proved at 3:1 for a control boundary.
+ */
+
+.homework-card:not([hidden]) {
+  display: grid;
+  gap: var(--mcc-space-sm);
+  inline-size: 100%;
+  margin-block: var(--mcc-space-xs) var(--mcc-space-md);
+}
+
+.homework-card .homework-title {
+  margin: 0;
+  font-family: var(--mcc-font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: var(--mcc-text-heading);
+}
+
+.homework-card .homework-due,
+.homework-card .homework-status,
+.homework-card .homework-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--mcc-text-secondary);
+}
+
+.homework-card .homework-status {
+  font-weight: 600;
+  color: var(--mcc-text-primary);
+}
+
+.homework-card .homework-note {
+  margin: 0;
+  color: var(--mcc-text-primary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.homework-card .homework-note[hidden] {
+  display: none;
+}
+
+.homework-card .homework-list {
+  display: grid;
+  gap: var(--mcc-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The whole row is the target: 48px, a recess so each item reads as one. */
+.homework-card .homework-link {
+  display: flex;
+  align-items: center;
+  gap: var(--mcc-space-sm);
+  min-block-size: 3rem;
+  padding: var(--mcc-space-xs) var(--mcc-space-sm);
+  border-radius: var(--mcc-radius-app);
+  background-color: var(--mcc-surface-sunken);
+  color: var(--mcc-text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.homework-card .homework-link:hover .homework-name {
+  text-decoration: underline;
+}
+
+.homework-card .homework-link:focus-visible {
+  outline: 2px solid var(--mcc-focus-ring);
+  outline-offset: 2px;
+}
+
+.homework-card .homework-tick {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 2px solid var(--mcc-border-strong);
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.homework-card [data-done='true'] .homework-tick {
+  border-color: var(--mcc-primary);
+  background-color: var(--mcc-primary);
+  color: var(--mcc-primary-contrast);
+}
+
+.homework-card .homework-text {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.homework-card .homework-kind {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mcc-text-secondary);
+}
+
+.homework-card .homework-name {
+  color: var(--mcc-link);
+  font-weight: 600;
+}
+
+/* ⚠️ EVERYTHING DONE: THE CARD STEPS BACK. Flat, no lift, a smaller title;
+   the list folds into the <details> below the status line. */
+.homework-card[data-state='complete'] {
+  box-shadow: none;
+}
+
+.homework-card[data-state='complete'] .homework-title {
+  font-size: 1.0625rem;
+}
+
+.homework-card .homework-review[hidden] {
+  display: none;
+}
+
+.homework-card .homework-review > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 3rem;
+  cursor: pointer;
+  color: var(--mcc-link);
+}
+
+.homework-card .homework-review > summary:focus-visible {
+  outline: 2px solid var(--mcc-focus-ring);
+  outline-offset: 2px;
+}

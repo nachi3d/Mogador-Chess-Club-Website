@@ -42,6 +42,7 @@ import AwardNotice from '@components/awards/AwardNotice.astro';
 import GradeNotice from '@components/grades/GradeNotice.astro';
 import { AUTH_ENABLED } from '@config/auth';
 import StaffEntry from '@components/nav/StaffEntry.astro';
+import HomeworkCard from '@components/homework/HomeworkCard.astro';
 
 interface Props {
   locale: Locale;
@@ -114,6 +115,10 @@ const journey = await fullJourney(locale);
   {AUTH_ENABLED && <AwardNotice locale={locale} shopLink />}
   {/* v0.39 — a new grade, announced once. Guests too (local bookmark). */}
   <GradeNotice locale={locale} />
+  {/* « Devoirs de la semaine » (0019): the playing child's homework, above
+      both homes so it exists at every width. Hidden for a guest, who asks
+      Supabase nothing for it. */}
+  {AUTH_ENABLED && <HomeworkCard locale={locale} />}
   {/* The staff door (v0.42): one tap from home to « Séance du jour ». ABSENT
       from the DOM for a guest or a learner, not hidden — see StaffEntry. Above
       both homes, like the award notice, so it exists at every width. French on

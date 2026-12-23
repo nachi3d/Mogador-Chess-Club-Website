@@ -49,7 +49,7 @@ interface Props {
   /** Shown as the page heading and in the document title. */
   title: string;
   /** Which nav entry is current. */
-  current: 'jour' | 'dashboard' | 'eleves' | 'seances' | 'jetons' | 'boutique' | 'comptes';
+  current: 'jour' | 'dashboard' | 'eleves' | 'seances' | 'jetons' | 'devoirs' | 'boutique' | 'comptes';
   /** One sentence under the heading. Optional. */
   intro?: string;
   /**
@@ -86,6 +86,8 @@ const NAV = [
      earns spending power, and it happens in the room. The shop — prices, stock,
      handing an order over — is the admin's, like Comptes. */
   { id: 'jetons', href: '/admin/jetons/', label: 'Jetons', adminOnly: false },
+  /* « Devoirs de la semaine » (0019): every prof sets them, after a session. */
+  { id: 'devoirs', href: '/admin/devoirs/', label: 'Devoirs', adminOnly: false },
   { id: 'boutique', href: '/admin/boutique/', label: 'Boutique', adminOnly: true },
   { id: 'comptes', href: '/admin/comptes/', label: 'Comptes', adminOnly: true },
 ] as const;

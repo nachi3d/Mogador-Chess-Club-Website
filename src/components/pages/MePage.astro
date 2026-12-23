@@ -33,6 +33,7 @@ import PageIntro from '@components/PageIntro.astro';
 import HubCard from '@components/nav/HubCard.astro';
 import ResumeResolver from '@components/progress/ResumeResolver.astro';
 import StaffEntry from '@components/nav/StaffEntry.astro';
+import HomeworkCard from '@components/homework/HomeworkCard.astro';
 import { fullJourney } from '@lib/journey';
 
 interface Props {
@@ -47,6 +48,9 @@ const everything = await fullJourney(locale);
 
 <BaseLayout locale={locale} title={t('me.title')} description={t('me.intro')}>
   <PageIntro title={t('me.title')} intro={t('me.intro')} />
+
+  {/* « Devoirs de la semaine » (0019) — the same card as home, above the hub. */}
+  {AUTH_ENABLED && <HomeworkCard locale={locale} />}
 
   <ul class="hub-grid" data-testid="me-hub">
     <HubCard
