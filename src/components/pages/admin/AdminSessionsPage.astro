@@ -36,6 +36,7 @@
  */
 import AdminShell from '@components/admin/AdminShell.astro';
 import { bakedAt, bakedFingerprints } from '@lib/agenda';
+import { site } from '@config/site';
 
 /**
  * ⚠️ WHAT THIS BUILD BAKED INTO THE PUBLIC AGENDA — the loud half of the
@@ -82,7 +83,7 @@ const STATUSES = [
 
     <div class="mcc-field">
       <label for="mark-session">Séance</label>
-      <select id="mark-session" data-mark-session>
+      <select id="mark-session" data-mark-session data-tz={site.timezone}>
         <option value="">Choisir une séance…</option>
       </select>
     </div>
@@ -122,7 +123,7 @@ const STATUSES = [
       ⚠️ AND `startEdit()` OPENS IT. Pressing "Modifier" on a session card
       fills this form; if the form were closed the press would look like it did
       nothing. See the script. */}
-  <details class="mcc-card" data-new-session>
+  <details class="mcc-card" id="nouvelle" data-new-session>
     <summary class="mcc-summary-action">
       <span class="mcc-section-icon" aria-hidden="true">+</span>
       <span>
@@ -357,6 +358,7 @@ const STATUSES = [
   import { getUser } from '@lib/supabase';
   import { sessionFingerprint } from '@lib/agenda';
   import { expandSeries, SERIES_MAX, type Cadence } from '@lib/recurrence';
+  import { currentSession } from '@lib/today';
 
   const select = document.querySelector('[data-mark-session]') as HTMLSelectElement | null;
   const list = document.querySelector('[data-mark-list]') as HTMLElement | null;
@@ -544,7 +546,7 @@ const STATUSES = [
    * ⚠️ TWO REGISTER LOADS ARE ROUTINELY IN FLIGHT, AND THE LATER ONE TO FINISH
    * IS NOT THE MOST RECENT ONE REQUESTED.
    *
-   * The page preselects the nearest session on `mcc:admin-ready` and awaits its
+   * The page preselects the current session on `mcc:admin-ready` and awaits its
    * `loadRegister()`; a prof who touches the session picker before that settles
    * starts a second one. Both end in `renderMarkList()`, which begins by
    * CLEARING `marks` — so whichever request happens to answer last decides what
@@ -982,6 +984,10 @@ const STATUSES = [
 
   editCancel?.addEventListener('click', stopEdit);
 
+  /* « Programmer une séance » on /admin/ (an empty day) links to `#nouvelle`:
+     the form opens rather than leaving a closed disclosure under the anchor. */
+  if (location.hash === '#nouvelle') openNewSession();
+
   sessionList?.addEventListener('click', async (event) => {
     const target = event.target as HTMLElement;
     const card = target.closest('[data-session]') as HTMLElement | null;
@@ -1314,24 +1320,21 @@ const STATUSES = [
     paintSessions();
     fillSessionSelect();
 
-    /* Preselect the nearest session that is not cancelled — on a phone, at the
-       start of a class, that is almost always the one being marked. */
-    const now = Date.now();
-    const nearest = [...sessions]
-      .filter((s) => s.status !== 'cancelled')
-      .sort(
-        (a, b) =>
-          Math.abs(Date.parse(a.startsAt) - now) - Math.abs(Date.parse(b.startsAt) - now),
-      )[0];
+    /* Preselect the CURRENT session — `currentSession()`, the same rule
+       « Séance du jour » (`/admin/`) and `/admin/jetons/` use. ⚠️ It was "the
+       nearest by absolute time", whatever its day: twenty minutes into a class
+       it picked the one starting in ten, and the jetons page picked the first
+       session of the browser's day. Three admin pages, three answers. */
+    const current = currentSession(sessions, new Date(), select?.dataset.tz || 'Africa/Casablanca');
     /* ⚠️ ONLY IF THE READER HAS NOT ALREADY CHOSEN. `fillSessionSelect()` runs
        above and this handler is async, so a prof quick enough to pick a session
        in that window would have it taken off them again — the picker would jump
-       back to "nearest" under their thumb and load a different register. The
+       back to the current one under their thumb and load a different register. The
        preselect is a convenience for an untouched control, not an override. */
     const alreadyChosen = Boolean(select?.value);
-    if (nearest && select && !alreadyChosen) {
-      select.value = nearest.id;
-      await loadRegister(nearest.id);
+    if (current && select && !alreadyChosen) {
+      select.value = current.id;
+      await loadRegister(current.id);
     } else if (alreadyChosen && select) {
       await loadRegister(select.value);
     } else if (emptyNote) emptyNote.hidden = false;

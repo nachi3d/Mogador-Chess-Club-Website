@@ -11,6 +11,79 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.42.0] — 2026-12-23
+
+**In short:** « Séance du jour », the prof's one screen (register and jetons for
+today's session together, at `/admin/`); a direct way in for staff, one tap from
+the home page and on `/moi/`; booked students now visibly marked on the admin
+pages; and the three admin pages agree on which session is current.
+
+### Added — « Séance du jour », the prof's one screen (`/admin/`)
+
+- **`/admin/` opens today's session directly** (the club's day): one list, booked
+  children first, each row with the name, **P / A / E** and a **+N jetons** button.
+  The amount (1, 2, 3, 5) and the reason ("Séance du <date>") are set once at the
+  top; a sticky bar holds the counts (inscrits, marqués, présents) and **Annuler**
+  for the last award. A child marked présent shows **+25 pts** on their row.
+  « Promus cette semaine » sits at the bottom, read-only. With no session today:
+  the next one, who booked it, and a link that opens the creation form.
+- **Measured from the site's home on a phone**: mark one child, give them 2 jetons
+  and see who booked went from **8 taps and 5 page loads to 6 taps and 3**.
+  Twenty marks and five awards then happen on one page, with no load.
+- Every register rule holds: each tap saves at once, the list is built once and
+  never re-sorted, a late read is merged and never wipes a tap, a failed save says
+  « Non enregistré » on its row (without changing its height), a correction
+  replaces the mark. Same writers and RLS; no new table or function.
+- **The old dashboard moved to `/admin/tableau/`**; `/admin/seances/` and
+  `/admin/jetons/` are unchanged and linked from the new screen.
+
+### Added — a direct way in for staff
+
+- **« Séance du jour » is one tap from the home page** for a prof or an admin: a
+  card at the top of home (phone and desktop) and on `/moi/`. From home, mark one
+  child, give 2 jetons and see who booked now takes **4 taps and 1 page load**
+  (6 and 3 before, 8 and 5 before « Séance du jour »).
+- **Staff only means absent**: for a guest or a learner the card is not in the
+  page at all, and a guest still makes no request to find that out. With accounts
+  off it is not built. Both shapes are tested.
+
+### Fixed — the three admin pages agree on the current session
+
+- `/admin/seances/` preselected the session **nearest in time**, whatever its day
+  (twenty minutes into a class, the one starting in ten), and `/admin/jetons/`
+  ordered by the **first session of the browser's day**. Both now use the chooser
+  « Séance du jour » uses (`currentSession()` / `pickToday()`, on the club's
+  clock), and a spec sets the clock inside that window to prove all three agree.
+
+### Fixed — « Annuler » on « Séance du jour » named the wrong child
+
+- With several jeton awards in flight, the undo stack was filled in the order the
+  saves ANSWERED, so « Annuler » could take back an earlier tap (seen: « Élève 03 »
+  after tapping 05 last). It is now kept in tap order; the spec holds the first
+  save back two seconds to prove it.
+
+### Fixed — a spec deleted another spec's sessions
+
+- `recurring-sessions.spec.ts` cleaned up by `like(<run scope>%)`, which is every
+  spec's sessions in the same run: « Séance du jour » found none today when the two
+  ran side by side. It now deletes its own two titles only.
+
+### Fixed — the booking styles on the admin pages never applied
+
+- Ten rules in `admin.css` were prefixed `.admin-shell`, a class no element has.
+  The booked list on `/admin/seances/` rendered as bare text, the parents' phone
+  links had no 44px target, and booked children in the register carried no mark.
+
+### Fixed — two release-tooling gaps
+
+- **`check-captures` keeps its hang guard but budgets it by place**: 120 s in CI,
+  600 s locally, where the run takes 26-90 s depending on load and 120 s could
+  fail a build that had found nothing. The games and assertions are unchanged.
+- **`package-lock.json` said 0.2.0 since v0.2.0**; it now says 0.41.0. The
+  release routine bumps with `npm version X.Y.Z --no-git-tag-version`, which
+  writes both files, and `scripts/check-version.mjs`, a new build step, fails
+  the build when they disagree.
+
 ## [0.41.0] — 2026-12-22
 
 **In short:** course 5, « Les ouvertures » (six lessons), and course 6, « Parties
@@ -8625,7 +8698,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.41.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.42.0...HEAD
+[0.42.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...v0.39.0

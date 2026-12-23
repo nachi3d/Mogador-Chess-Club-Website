@@ -49,7 +49,7 @@ interface Props {
   /** Shown as the page heading and in the document title. */
   title: string;
   /** Which nav entry is current. */
-  current: 'dashboard' | 'eleves' | 'seances' | 'jetons' | 'boutique' | 'comptes';
+  current: 'jour' | 'dashboard' | 'eleves' | 'seances' | 'jetons' | 'boutique' | 'comptes';
   /** One sentence under the heading. Optional. */
   intro?: string;
   /**
@@ -75,7 +75,11 @@ const { title, current, intro, requires = 'staff' } = Astro.props;
  * width, so the phone and desktop lists still match.
  */
 const NAV = [
-  { id: 'dashboard', href: '/admin/', label: 'Tableau de bord', adminOnly: false },
+  /* ⚠️ « SÉANCE DU JOUR » IS THE LANDING, so it is first and it is /admin/ —
+     the link on /compte/ lands a prof on the session in the room, with no
+     second page load. The dashboard moved to /admin/tableau/. */
+  { id: 'jour', href: '/admin/', label: 'Séance du jour', adminOnly: false },
+  { id: 'dashboard', href: '/admin/tableau/', label: 'Tableau de bord', adminOnly: false },
   { id: 'eleves', href: '/admin/eleves/', label: 'Élèves', adminOnly: false },
   { id: 'seances', href: '/admin/seances/', label: 'Séances', adminOnly: false },
   /* ⚠️ JETONS IS FOR EVERY PROF (0016): giving them is the only way a student

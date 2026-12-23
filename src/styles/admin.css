@@ -809,7 +809,13 @@
    list is built with `innerHTML` at runtime, so its elements carry the class
    and NOT the `data-astro-cid-*` attribute Astro stamps at build time. A
    scoped rule would silently miss every one of them.
-   ⚠️ Prefixed so the cascade is settled by specificity, not source order. */
+   ⚠️ Prefixed so the cascade is settled by specificity, not source order.
+
+   ⚠️⚠️ THE PREFIX WAS `.admin-shell`, A CLASS NO ELEMENT HAS EVER CARRIED,
+   so every rule below matched nothing until the « Séance du jour » release:
+   the booked list rendered as bare text, the phone link had no 44px target,
+   and the booked edge on the register — the only visual sign of who reserved
+   — never painted. The shell's root is `.admin`. */
 
 .admin-subblock {
   margin: 0 0 1rem;
@@ -822,7 +828,7 @@
   font-weight: 600;
 }
 
-.admin-shell .booked-list {
+.admin .booked-list {
   display: grid;
   gap: 0.35rem;
   margin: 0;
@@ -830,7 +836,7 @@
   list-style: none;
 }
 
-.admin-shell .booked-row {
+.admin .booked-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
@@ -844,23 +850,23 @@
 
 /* ⚠️ A WORD AND AN EDGE, NEVER OPACITY. check-contrast.mjs proves the token
    pair and cannot see an alpha laid on top of it. */
-.admin-shell .booked-row-cancelled {
+.admin .booked-row-cancelled {
   background-color: var(--mcc-surface-sunken);
   border-left: 3px solid var(--mcc-text-secondary);
 }
 
-.admin-shell .booked-name {
+.admin .booked-name {
   font-weight: 600;
 }
 
-.admin-shell .booked-state {
+.admin .booked-state {
   color: var(--mcc-text-secondary);
   font-size: 0.875rem;
 }
 
 /* ⚠️ A REAL `tel:` LINK AND A 44px TARGET. The prof is holding a phone in a
    noisy room; the number is there to be pressed, not read out. */
-.admin-shell .booked-phone {
+.admin .booked-phone {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -869,21 +875,21 @@
   font-weight: 600;
 }
 
-.admin-shell .booked-nophone {
+.admin .booked-nophone {
   color: var(--mcc-text-secondary);
   font-size: 0.875rem;
 }
 
 /* A booked child in the register — the ones the prof is looking for lead the
    list and are tagged by their edge. */
-.admin-shell .mark-row-booked {
+.admin .mark-row-booked {
   border-left: 3px solid var(--mcc-primary);
 }
 
 /* The occupancy line on a session card (0013) — "9 / 14 places".
    ⚠️ The denominator is capacity + margin, which is the number that actually
    refuses. Printing the capacity alone would make the margin invisible again. */
-.admin-shell .session-places {
+.admin .session-places {
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0.1rem 0.45rem;
@@ -897,7 +903,7 @@
 }
 
 /* ⚠️ A full session changes its ink and its border, never its opacity. */
-.admin-shell .session-places-full {
+.admin .session-places-full {
   color: var(--mcc-text-primary);
   border-color: var(--mcc-primary);
   font-weight: 600;
@@ -924,4 +930,132 @@
 
 .admin .admin-order-text {
   white-space: normal;
+}
+
+/* ── « Séance du jour » (/admin/) ─────────────────────────────────────────
+   ⚠️ HERE AND NOT IN A SCOPED <style>: every row is cloned from a template by
+   the page script, so a scoped rule would miss it (CLAUDE.md, "A scoped style
+   does not reach an element the script created").
+
+   ⚠️⚠️ `hidden` MUST WIN ON THIS PAGE. `.mcc-stack`, `.mcc-field` and the
+   button classes all set `display`, which beats the attribute — the live
+   section of an empty day, the create link and the session picker are all
+   `hidden` until the script decides. Scoped to `.today`, so nothing else on
+   the site changes. */
+.admin .today [hidden] {
+  display: none !important;
+}
+
+.admin .today-kicker {
+  margin: 0;
+  color: var(--mcc-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.admin .today-when {
+  margin: 0.15rem 0 0.25rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.admin .today-when::first-letter {
+  text-transform: uppercase;
+}
+
+.admin .today-links {
+  margin-block: 0.75rem 0;
+}
+
+/* ⚠️ STICKY, SO THE COUNTS AND "ANNULER" STAY IN REACH FROM THE LAST ROW.
+   `top: 0` is free on every width: the site header is not sticky, and the
+   mobile bar is fixed to the BOTTOM. */
+.admin .today-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.admin .today-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  margin: 0;
+  color: var(--mcc-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin .today-count b {
+  color: var(--mcc-text-primary);
+  font-size: 1.125rem;
+}
+
+/* ── A row: name and its one-line slot, then the controls ────────────────
+   ⚠️ TWO LINES BELOW 40rem, AND THE HEIGHT NEVER CHANGES AFTER A TAP. The
+   slot (« +25 pts », « Non enregistré ») is one line that truncates; the
+   name truncates beside it. Every row carries the 3px edge from the start
+   (transparent unless booked or failed), so nothing shifts sideways either. */
+.admin .today-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  padding-block: 0.5rem;
+  padding-inline-start: 0.5rem;
+  border-inline-start: 3px solid transparent;
+}
+
+.admin .today-row[data-booked] {
+  border-inline-start-color: var(--mcc-primary);
+}
+
+.admin .today-row[data-failed] {
+  border-inline-start-color: var(--mcc-danger-text);
+}
+
+.admin .today-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  min-block-size: 1.5rem;
+}
+
+.admin .today-row-meta {
+  flex: 0 0 auto;
+  color: var(--mcc-text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin .today-row-meta[data-state='present'] {
+  color: var(--mcc-text-primary);
+  font-weight: 600;
+}
+
+/* A word AND an edge, never colour alone. */
+.admin .today-row-meta[data-state='failed'] {
+  color: var(--mcc-danger-text);
+  font-weight: 600;
+}
+
+.admin .today-row-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+@media (min-width: 40rem) {
+  .admin .today-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
 }

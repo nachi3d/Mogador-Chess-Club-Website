@@ -197,8 +197,11 @@ rather than by executable path would kill Seàn's own browser.
 Every promotion does all four, and the version bump is **part of the release
 commit, not a follow-up**:
 
-1. **Bump `package.json` `version` to the release version** — `0.5.0` ships as
-   `"version": "0.5.0"`. It is the one machine-readable statement of what this
+1. **Bump the version with `npm version X.Y.Z --no-git-tag-version`** — it writes
+   `package.json` AND both fields of `package-lock.json`, nothing else.
+   ⚠️ **Never hand-edit one file**: the lockfile said `0.2.0` until v0.41.0, and
+   `scripts/check-version.mjs` (a build step) now fails the build when they differ.
+   `0.5.0` ships as `"version": "0.5.0"`. It is the one machine-readable statement of what this
    tree *is*, and it is what `npm version`, tooling and a future consumer read.
 2. **Stamp `CHANGELOG.md`** — move `[Unreleased]` to `[X.Y.Z] — <date>` and add
    the compare-link pair at the bottom.
@@ -537,7 +540,9 @@ it belongs to a different website.
 `family.css` — imported by the component, and structure still comes from
 `controls.css`. ⚠️ Prefix those rules with the section class (`.family .child-…`)
 so the cascade is settled by **specificity, not by stylesheet order**, which is
-not guaranteed for a component-imported sheet.
+not guaranteed for a component-imported sheet. ⚠️ **And the prefix must be a
+class some element carries** — `.admin-shell` never existed, and ten booking
+rules in `admin.css` matched nothing for several releases.
 
 ### ⚠️ AN UNCONDITIONAL DOM WRITE FROM A `change` HANDLER KILLS THE BUTTON ON WEBKIT
 
@@ -1057,7 +1062,9 @@ each: [`docs/reference/supabase.md`](./docs/reference/supabase.md).**
 ### The admin surfaces (v2-S4 part 2) — BUILT, and behind the flag
 
 `/admin/`, `/admin/eleves/`, `/admin/eleve/?id=…`, `/admin/seances/`,
-`/admin/comptes/`. Reached from `/compte/`, which is the only entry point.
+`/admin/comptes/`. Reached from `/compte/` and, for staff, from the staff door
+on home and `/moi/` (v0.42) — ⚠️ ABSENT from the DOM for anyone else, never
+merely hidden (`StaffEntry.astro`).
 
 The rules that bind work elsewhere: ⚠️ **FRENCH ONLY** (Critical Feature 43),
 with no i18n scaffolding at all, and a future session must not "fix" it;
@@ -1072,6 +1079,14 @@ may be imported ONLY from `/admin*`**, or the guest zero-request rule breaks; an
 `role-separation.spec.ts` **runs one at a time**.
 
 **Not built, deliberately:** creating a student from the admin UI.
+
+⚠️ **`/admin/` IS « SÉANCE DU JOUR »** (the dashboard moved to `/admin/tableau/`):
+register + jetons for today's session on one screen. **The register now lives in
+TWO pages** — every register rule (tap stamps, merge on landing, no re-sort,
+« Non enregistré » on the row, upsert) holds in both, and a fix to one is checked
+in the other. ⚠️ **ONE CHOOSER for "the current session"** — `currentSession()`
+/ `pickToday()` in `src/lib/today.ts`, on the club's clock, used by all three
+pages; a second rule is how they disagreed. Detail: supabase.md → "Séance du jour".
 
 **➡️ Each of those in full, what each surface does, the measured 59 ms register,
 the sign-up hygiene and the two delete functions:
@@ -1608,6 +1623,9 @@ two ways: the email domain never covered pseudos, and sessions have no owner.
   `tests/e2e/helpers/scope.ts` (a pseudo, a session title) — or, if no such
   field exists (`rebuild_requests`), make the assertion one another run cannot
   satisfy, and **never delete what you cannot attribute.**
+- ⚠️ **THE SCOPE IS PER RUN, NOT PER SPEC** — delete by YOUR OWN titles or ids,
+  never ``like(`${scopePrefix()}%`)``: that took « Séance du jour »'s sessions
+  from under it whenever `recurring-sessions` ran beside it (v0.42).
 - ⚠️ **ANOTHER RUN'S ROWS ARE DELETED ONLY ONCE ABANDONED** — older than
   `LEAK_AGE_MS`, in `purge.ts`. Young means somebody is mid-test.
 - ⚠️ **`E2E_EMAIL_DOMAIN` is per job AND per run** in `gate.yml`.

@@ -1,0 +1,692 @@
+---
+/**
+ * /admin/ — « Séance du jour »: the prof's one screen during a session.
+ *
+ * ⚠️ FRENCH ONLY. See `AdminShell.astro` and CLAUDE.md.
+ *
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️ WHY THIS PAGE EXISTS. The work done in the room was spread over two
+ * pages: the register on `/admin/seances/` and the jetons on `/admin/jetons/`.
+ * Measured before this page (docs/reference/supabase.md → "Séance du jour"):
+ * marking one child, giving them 2 jetons and seeing who booked cost 8 taps
+ * and 5 page loads from the site's home at 390px. Michael teaches standing up,
+ * on a phone. Here it is 6 taps and 3 page loads (Moi → Compte → here, then
+ * P, 2, +2), and everything after the first load of this page happens without
+ * another one.
+ *
+ * ⚠️ EVERY REGISTER RULE OF `/admin/seances/` HOLDS HERE, BECAUSE IT IS THE SAME
+ * REGISTER — the same `markAttendance()` and `giveJetons()`, the same RLS:
+ *
+ *  - each tap saves at once; no save button, no modal;
+ *  - the list is built ONCE per session and never re-sorted, and no row is
+ *    added or removed while the prof is tapping — a re-read only repaints the
+ *    marks on the rows already there;
+ *  - a late read never wipes a tap: a landing answer is MERGED, and anything
+ *    tapped after the read was issued (or that failed to save) wins;
+ *  - a failed save says « Non enregistré » on ITS row, in a slot that is
+ *    always there, so nothing moves under the thumb when it appears;
+ *  - a second mark replaces the first (an upsert on the primary key).
+ *
+ * ⚠️ NOTHING CHANGES ROW HEIGHT AFTER THE LIST IS BUILT. The « +25 pts » and
+ * « Non enregistré » texts live in a one-line slot beside the name, which
+ * truncates rather than wraps. A row that grew by a line on a tap would push
+ * the next child's buttons under the prof's thumb.
+ * ═════════════════════════════════════════════════════════════════════════
+ */
+import AdminShell from '@components/admin/AdminShell.astro';
+import { scoreCatalogue } from '@lib/scoreboard';
+import { useTranslations } from '@i18n/ui';
+import { stepLabels } from '@lib/step-labels';
+import { AWARD_ATTENDANCE } from '@lib/points';
+import { site } from '@config/site';
+
+const catalogue = await scoreCatalogue('fr');
+/* "Promus cette semaine": the ledger's catalogue and the step labels, as data,
+   exactly as /admin/eleves/ ships them. */
+const ledgerCatalogue = {
+  entries: catalogue.entries,
+  wins: catalogue.wins,
+  winCap: catalogue.winCap,
+  ranks: catalogue.ranks,
+  attendance: catalogue.attendance,
+};
+const rankLabels = stepLabels(useTranslations('fr'));
+
+/* The same four amounts as /admin/jetons/. */
+const AMOUNTS = [1, 2, 3, 5] as const;
+const STATUSES = [
+  { id: 'present', label: 'P', full: 'Présent' },
+  { id: 'absent', label: 'A', full: 'Absent' },
+  { id: 'excuse', label: 'E', full: 'Excusé' },
+] as const;
+---
+
+<AdminShell title="Séance du jour" current="jour">
+  {/* ⚠️ EVERY CONTROL BELOW SHIPS `disabled` and is enabled when the page has
+      its data (`data-ready="true"`). Before that a press would do nothing at
+      all, which is Critical Feature 76's defect even though this is a page
+      script and not an island. The spec reads the raw HTML to hold it. */}
+  <div
+    class="today"
+    data-today
+    data-ready="false"
+    data-tz={site.timezone}
+    data-points={AWARD_ATTENDANCE}
+    data-testid="today"
+  >
+    <script type="application/json" data-ledger-catalogue set:html={JSON.stringify(ledgerCatalogue)} />
+    <script type="application/json" data-rank-labels set:html={JSON.stringify(rankLabels)} />
+
+    <div class="mcc-stack">
+      {/* ── Which session ─────────────────────────────────────────────── */}
+      <section class="mcc-card today-session" data-testid="today-session">
+        <div data-today-session-body>
+          <p class="admin-empty">Chargement…</p>
+        </div>
+        <div class="mcc-field" data-today-pick-field hidden>
+          <label for="today-pick">Autre séance aujourd’hui</label>
+          <select id="today-pick" data-today-pick disabled></select>
+        </div>
+        {/* ⚠️ THE OTHER PAGES STAY ONE TAP AWAY — past sessions, series,
+            bulk changes and the parents' phone numbers live there. */}
+        <p class="admin-links today-links">
+          <a class="btn-ghost" href="/admin/seances/#nouvelle" data-today-create hidden>
+            Programmer une séance
+          </a>
+          <a class="btn-ghost" href="/admin/seances/">Toutes les séances</a>
+          <a class="btn-ghost" href="/admin/jetons/">Jetons hors séance</a>
+        </p>
+      </section>
+
+      <div class="mcc-stack" data-today-live hidden>
+        {/* ── Jetons, set ONCE ─────────────────────────────────────────── */}
+        <section class="mcc-card today-jetons" aria-labelledby="today-amount-label">
+          <div class="mcc-field">
+            <span class="jetons-label" id="today-amount-label">Jetons par appui</span>
+            <div class="mark-buttons jetons-amounts" role="group" aria-labelledby="today-amount-label">
+              {
+                AMOUNTS.map((n) => (
+                  <button
+                    type="button"
+                    class="mark-button"
+                    data-today-amount={n}
+                    aria-pressed={n === 1 ? 'true' : 'false'}
+                    disabled
+                  >
+                    {n}
+                  </button>
+                ))
+              }
+            </div>
+          </div>
+          <div class="mcc-field">
+            <label for="today-reason">Raison</label>
+            <input id="today-reason" type="text" maxlength="120" data-today-reason required disabled />
+            <p class="mcc-field-hint">L’élève la verra, à côté de ses jetons. Les jetons ne comptent pas dans les points.</p>
+          </div>
+          <p class="admin-error" data-today-error role="status"></p>
+        </section>
+
+        {/* ── Counts and undo — stays in view while the list scrolls ─────
+            ⚠️ STICKY, SO "ANNULER" IS REACHABLE FROM THE TWENTIETH ROW. A
+            mis-tap is noticed where it happened, not at the top of the page. */}
+        <div class="today-bar mcc-card" data-today-bar data-testid="today-bar">
+          <p class="today-counts">
+            <span class="today-count"><b data-count="booked">–</b> inscrits</span>
+            <span class="today-count"><b data-count="marked">–</b> marqués sur <b data-count="total">–</b></span>
+            <span class="today-count"><b data-count="present">–</b> présents</span>
+          </p>
+          <button type="button" class="btn-ghost today-undo" data-today-undo disabled>
+            Annuler le dernier don
+          </button>
+        </div>
+
+        {/* ── The class ───────────────────────────────────────────────── */}
+        <section class="mcc-card today-class" data-today-class data-testid="today-class">
+          <h2 class="admin-subtitle" data-today-booked-title hidden>Inscrits</h2>
+          <ul class="mark-list today-list" data-today-list="booked" data-testid="today-booked"></ul>
+          <h2 class="admin-subtitle" data-today-rest-title hidden>Sans réservation</h2>
+          <ul class="mark-list today-list" data-today-list="rest" data-testid="today-rest"></ul>
+          <p class="mcc-field-hint">
+            « Présent » rapporte {AWARD_ATTENDANCE} points à l’élève, comptés dans son rang.
+          </p>
+        </section>
+      </div>
+
+      {/* ── Promus cette semaine ──────────────────────────────────────────
+          ⚠️ READ-ONLY, AND NOT A LEADERBOARD. Who moved up a step since
+          Monday, in name order, with the step they reached. Promotion is
+          automatic; there is nothing to validate. Moved here from the old
+          dashboard (now /admin/tableau/), computed from the same rows and the
+          same `computeLedger()` as every total (see `@lib/promotions`). */}
+      <section class="admin-block mcc-card" data-testid="admin-promoted">
+        <h2 class="admin-block-title">Promus cette semaine</h2>
+        <div data-promoted>
+          <p class="admin-empty">Chargement…</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  {/* Outside `[data-today]` on purpose: a template's buttons are not controls
+      anybody can press, and the hydration check reads that block only. */}
+  <template data-today-row>
+    <li class="mark-row today-row">
+      <div class="today-row-head">
+        <span class="mark-name"></span>
+        <span class="today-row-meta" data-meta></span>
+      </div>
+      <div class="today-row-controls">
+        <span class="mark-buttons">
+          {
+            STATUSES.map((status) => (
+              <button
+                type="button"
+                class="mark-button"
+                data-status={status.id}
+                aria-pressed="false"
+                title={status.full}
+              >
+                <span aria-hidden="true">{status.label}</span>
+                <span class="sr-only">{status.full}</span>
+              </button>
+            ))
+          }
+        </span>
+        <button type="button" class="mark-button mark-button-wide today-give" data-give>+1</button>
+      </div>
+    </li>
+  </template>
+</AdminShell>
+
+<script>
+  import {
+    giveJetons,
+    listAttendance,
+    listBookings,
+    listChildren,
+    listGames,
+    listPresence,
+    listProgress,
+    listSessions,
+    markAttendance,
+    takeBackJetons,
+    validateAward,
+    type AdminBooking,
+    type AdminChild,
+    type AdminSession,
+    type AttendanceStatus,
+  } from '@lib/admin';
+  import { getUser } from '@lib/supabase';
+  import type { LedgerCatalogue } from '@lib/ledger';
+  import { promotionsSince, startOfWeek } from '@lib/promotions';
+  import { stepLabel } from '@lib/step-labels';
+  import { clubDay, pickToday } from '@lib/today';
+
+  const root = document.querySelector('[data-today]') as HTMLElement | null;
+  const tz = root?.dataset.tz || 'Africa/Casablanca';
+  const POINTS = Number(root?.dataset.points ?? 25);
+  const sessionBody = document.querySelector('[data-today-session-body]') as HTMLElement | null;
+  const pickField = document.querySelector('[data-today-pick-field]') as HTMLElement | null;
+  const pick = document.querySelector('[data-today-pick]') as HTMLSelectElement | null;
+  const createLink = document.querySelector('[data-today-create]') as HTMLElement | null;
+  const live = document.querySelector('[data-today-live]') as HTMLElement | null;
+  const reasonInput = document.querySelector('[data-today-reason]') as HTMLInputElement | null;
+  const errorEl = document.querySelector('[data-today-error]') as HTMLElement | null;
+  const undoButton = document.querySelector('[data-today-undo]') as HTMLButtonElement | null;
+  const classBox = document.querySelector('[data-today-class]') as HTMLElement | null;
+  const bookedList = document.querySelector('[data-today-list="booked"]') as HTMLElement | null;
+  const restList = document.querySelector('[data-today-list="rest"]') as HTMLElement | null;
+  const bookedTitle = document.querySelector('[data-today-booked-title]') as HTMLElement | null;
+  const restTitle = document.querySelector('[data-today-rest-title]') as HTMLElement | null;
+  const template = document.querySelector('[data-today-row]') as HTMLTemplateElement | null;
+
+  let me: string | null = null;
+  let children: AdminChild[] = [];
+  let sessions: AdminSession[] = [];
+  /** The session whose rows are on screen. Rows are built once per session. */
+  let builtFor: string | null = null;
+  let bookedIds = new Set<string>();
+  let amount = 1;
+
+  /** The marks as the screen shows them — counted for the header. */
+  const marks = new Map<string, AttendanceStatus>();
+  /**
+   * ⚠️ WHAT THE PROF HAS TAPPED, AND WHEN — the register's merge, copied, not
+   * rediscovered (`/admin/seances/` carries the measured incident). A read
+   * carries the database as it was when it was ISSUED; a tap stamped after
+   * that, or one that failed to save, wins over what the read says.
+   */
+  let tapClock = 0;
+  const tapped = new Map<
+    string,
+    { sessionId: string; status: AttendanceStatus; tap: number; failed: boolean }
+  >();
+  /** A failed jeton award, per child — the row says so until a tap succeeds. */
+  const giveFailed = new Set<string>();
+  /** What THIS screen has given each child, for the row's tally. */
+  const given = new Map<string, number>();
+  /** Undo stack: the last award first out. */
+  /* ⚠️ IN TAP ORDER, NOT ARRIVAL ORDER. Five quick taps are five saves in
+     flight, and they answer in any order: pushing on arrival made « Annuler »
+     name whichever save landed last (« Élève 03 » after tapping 05 last —
+     seen in a run). Each award carries the stamp of its tap and is inserted
+     in place, so the top of the stack is the last tap that succeeded. */
+  const awards: { id: string; childId: string; n: number; name: string; tap: number }[] = [];
+  let giveClock = 0;
+  function keepInTapOrder(entry: (typeof awards)[number]) {
+    const at = awards.findIndex((a) => a.tap > entry.tap);
+    if (at === -1) awards.push(entry);
+    else awards.splice(at, 0, entry);
+  }
+  /** Orders reads against each other; the tap stamps order them against the prof. */
+  let generation = 0;
+
+  const setText = (el: Element | null, value: string) => {
+    if (el && el.textContent !== value) el.textContent = value;
+  };
+  const setHidden = (el: HTMLElement | null, hidden: boolean) => {
+    if (el && el.hidden !== hidden) el.hidden = hidden;
+  };
+  function esc(value: string): string {
+    const div = document.createElement('div');
+    div.textContent = value;
+    return div.innerHTML;
+  }
+
+  const whenFmt = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: tz,
+  });
+  const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: tz });
+  const timeFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+
+  const STATUS_WORD: Record<string, string> = { draft: 'brouillon', published: 'publiée', cancelled: 'annulée' };
+
+  function rows(): HTMLElement[] {
+    return [...(classBox?.querySelectorAll<HTMLElement>('.today-row[data-child]') ?? [])];
+  }
+
+  function rowFor(childId: string): HTMLElement | null {
+    return classBox?.querySelector<HTMLElement>(`.today-row[data-child="${CSS.escape(childId)}"]`) ?? null;
+  }
+
+  /* ── painting ────────────────────────────────────────────────────────── */
+
+  /**
+   * The one-line slot beside the name. ⚠️ ONE SLOT, THREE MEANINGS, IN THIS
+   * ORDER: a failure first (it must not be missed), then what the row earned.
+   */
+  function paintRow(row: HTMLElement) {
+    const id = row.dataset.child ?? '';
+    const status = marks.get(id);
+    for (const button of row.querySelectorAll<HTMLElement>('.mark-button[data-status]')) {
+      const pressed = button.dataset.status === status ? 'true' : 'false';
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+    }
+    const own = tapped.get(id);
+    const failed = Boolean(own?.failed && own.sessionId === builtFor) || giveFailed.has(id);
+    if (failed) row.dataset.failed = '';
+    else if (row.hasAttribute('data-failed')) row.removeAttribute('data-failed');
+
+    const meta = row.querySelector('[data-meta]') as HTMLElement | null;
+    const parts: string[] = [];
+    if (status === 'present') parts.push(`+${POINTS} pts`);
+    const n = given.get(id) ?? 0;
+    if (n > 0) parts.push(`+${n} jeton${n > 1 ? 's' : ''}`);
+    setText(meta, failed ? 'Non enregistré' : parts.join(' · '));
+    if (meta) {
+      const state = failed ? 'failed' : status === 'present' ? 'present' : '';
+      if ((meta.dataset.state ?? '') !== state) meta.dataset.state = state;
+    }
+  }
+
+  function paintGive(row: HTMLElement) {
+    const give = row.querySelector('[data-give]') as HTMLElement | null;
+    if (!give) return;
+    setText(give, `+${amount}`);
+    const aria = `Donner ${amount} jeton${amount > 1 ? 's' : ''} à ${row.dataset.childName ?? ''}`;
+    if (give.getAttribute('aria-label') !== aria) give.setAttribute('aria-label', aria);
+  }
+
+  function paintCounts() {
+    const set = (name: string, value: number) =>
+      setText(document.querySelector(`[data-count="${name}"]`), String(value));
+    set('booked', bookedIds.size);
+    set('marked', marks.size);
+    set('total', rows().length);
+    set('present', [...marks.values()].filter((s) => s === 'present').length);
+  }
+
+  function paintUndo() {
+    if (!undoButton) return;
+    const last = awards[awards.length - 1];
+    const label = last ? `Annuler +${last.n} à ${last.name}` : 'Annuler le dernier don';
+    setText(undoButton, label);
+    const disabled = !last || undoButton.dataset.busy === 'true';
+    if (undoButton.disabled !== disabled) undoButton.disabled = disabled;
+  }
+
+  /* ── the session card ───────────────────────────────────────────────── */
+
+  function sessionCard(s: AdminSession, heading: string): string {
+    const venue = s.venue ? ` — ${esc(s.venue)}` : '';
+    return `
+      <p class="today-kicker">${esc(heading)}</p>
+      <p class="today-when" data-today-when>${esc(whenFmt.format(new Date(s.startsAt)))}</p>
+      <p class="session-meta">${esc(s.titleFr ?? 'Séance')}${venue} · ${s.durationMinutes} min
+        <span class="session-status" data-status="${s.status}">${STATUS_WORD[s.status] ?? ''}</span></p>`;
+  }
+
+  /* ── building the list — ONCE per session ───────────────────────────── */
+
+  function build(sessionId: string, booked: readonly AdminBooking[]) {
+    if (!template || !bookedList || !restList) return;
+    builtFor = sessionId;
+    bookedIds = new Set(booked.filter((b) => b.status === 'confirmed').map((b) => b.childId));
+    marks.clear();
+    giveFailed.clear();
+    /* Booked first, then the rest; each by name. The whole class is listed:
+       a child who comes without booking is marked without anyone typing. */
+    const byName = (a: AdminChild, b: AdminChild) =>
+      (a.displayName || '').localeCompare(b.displayName || '', 'fr');
+    const first = children.filter((c) => bookedIds.has(c.id)).sort(byName);
+    const rest = children.filter((c) => !bookedIds.has(c.id)).sort(byName);
+    const make = (child: AdminChild) => {
+      const node = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      node.dataset.child = child.id;
+      node.dataset.childName = child.displayName || 'Élève';
+      if (bookedIds.has(child.id)) node.dataset.booked = 'true';
+      const name = node.querySelector('.mark-name') as HTMLElement | null;
+      if (name) {
+        name.textContent = child.displayName || 'Élève';
+        name.title = child.displayName || 'Élève';
+      }
+      paintGive(node);
+      paintRow(node);
+      return node;
+    };
+    bookedList.replaceChildren(...first.map(make));
+    restList.replaceChildren(...rest.map(make));
+    setText(bookedTitle, `Inscrits — ${first.length}`);
+    setText(restTitle, first.length > 0 ? `Sans réservation — ${rest.length}` : `La classe — ${rest.length}`);
+    setHidden(bookedTitle, first.length === 0);
+    setHidden(restTitle, rest.length === 0);
+  }
+
+  /**
+   * Apply a landed read to the rows ALREADY on screen. ⚠️ No row is added,
+   * removed or moved here — this only repaints marks.
+   */
+  function applyMarks(sessionId: string, landed: Map<string, AttendanceStatus>, tapsAtIssue: number) {
+    for (const [childId, own] of tapped) {
+      if (own.sessionId !== sessionId) continue;
+      if (own.tap > tapsAtIssue || own.failed) landed.set(childId, own.status);
+    }
+    marks.clear();
+    for (const [id, status] of landed) marks.set(id, status);
+    for (const row of rows()) paintRow(row);
+    paintCounts();
+  }
+
+  async function openSession(sessionId: string) {
+    const mine = ++generation;
+    const tapsAtIssue = tapClock;
+    const [attendance, booked] = await Promise.all([listAttendance(sessionId), listBookings(sessionId)]);
+    if (mine !== generation) return;
+    if (builtFor !== sessionId) build(sessionId, booked);
+    applyMarks(sessionId, new Map(attendance.map((r) => [r.childId, r.status])), tapsAtIssue);
+  }
+
+  /** A re-read of the marks only — after the phone was put down, say. */
+  async function rereadMarks() {
+    const sessionId = builtFor;
+    if (!sessionId) return;
+    const mine = ++generation;
+    const tapsAtIssue = tapClock;
+    const attendance = await listAttendance(sessionId);
+    if (mine !== generation || builtFor !== sessionId) return;
+    applyMarks(sessionId, new Map(attendance.map((r) => [r.childId, r.status])), tapsAtIssue);
+  }
+
+  /* ── taps ─────────────────────────────────────────────────────────────
+     ONE delegated listener for the whole class, for the reason the register
+     gives: a listener per button is sixty closures over rows that a session
+     switch replaces, and a stale one would write to the previous session. */
+
+  classBox?.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const row = target.closest('.today-row') as HTMLElement | null;
+    const childId = row?.dataset.child;
+    const sessionId = builtFor;
+    if (!row || !childId || !sessionId) return;
+    const markButton = target.closest('.mark-button[data-status]') as HTMLElement | null;
+    if (markButton) return void mark(row, childId, sessionId, markButton.dataset.status as AttendanceStatus);
+    if (target.closest('[data-give]')) return void give(row, childId);
+  });
+
+  async function mark(row: HTMLElement, childId: string, sessionId: string, status: AttendanceStatus) {
+    /* Optimistic: the state flips on the tap, and is stamped so that a read
+       issued before this moment cannot erase it. */
+    const tap = ++tapClock;
+    tapped.set(childId, { sessionId, status, tap, failed: false });
+    marks.set(childId, status);
+    row.dataset.saving = '';
+    paintRow(row);
+    paintCounts();
+
+    const result = await markAttendance(sessionId, childId, status, me);
+    const own = tapped.get(childId);
+    /* Only the LATEST tap on this row decides what the row says. */
+    if (own && own.tap === tap) {
+      delete row.dataset.saving;
+      /* ⚠️ LOUD, AND IT DOES NOT REVERT: the prof's intent stays on screen. */
+      own.failed = !result.ok;
+      paintRow(row);
+    }
+  }
+
+  async function give(row: HTMLElement, childId: string) {
+    if (!reasonInput || !errorEl) return;
+    const reason = reasonInput.value;
+    const n = amount;
+    const invalid = validateAward(n, reason);
+    if (invalid) {
+      setText(errorEl, invalid);
+      reasonInput.focus();
+      return;
+    }
+    setText(errorEl, '');
+    /* ⚠️ NOT DISABLED WHILE IN FLIGHT — a second tap is a second award, which
+       is what a prof tapping twice means (the /admin/jetons/ rule). */
+    row.dataset.saving = '';
+    const tap = ++giveClock;
+    const result = await giveJetons(childId, n, reason, me);
+    delete row.dataset.saving;
+    if (!result.ok) {
+      giveFailed.add(childId);
+      paintRow(row);
+      return;
+    }
+    giveFailed.delete(childId);
+    given.set(childId, (given.get(childId) ?? 0) + n);
+    keepInTapOrder({ id: result.id, childId, n, name: row.dataset.childName ?? 'Élève', tap });
+    paintRow(row);
+    paintUndo();
+  }
+
+  undoButton?.addEventListener('click', async () => {
+    const last = awards.pop();
+    if (!last || !undoButton || !errorEl) return;
+    undoButton.dataset.busy = 'true';
+    paintUndo();
+    const result = await takeBackJetons(last.id);
+    undoButton.dataset.busy = 'false';
+    if (!result.ok) {
+      keepInTapOrder(last);
+      setText(errorEl, `${last.name} : annulation impossible — ${result.error ?? ''}`);
+      paintUndo();
+      return;
+    }
+    given.set(last.childId, Math.max(0, (given.get(last.childId) ?? 0) - last.n));
+    const row = rowFor(last.childId);
+    if (row) paintRow(row);
+    paintUndo();
+  });
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-today-amount]')) {
+    button.addEventListener('click', () => {
+      amount = Number(button.dataset.todayAmount ?? 1);
+      for (const other of document.querySelectorAll<HTMLButtonElement>('[data-today-amount]')) {
+        const pressed = other === button ? 'true' : 'false';
+        if (other.getAttribute('aria-pressed') !== pressed) other.setAttribute('aria-pressed', pressed);
+      }
+      for (const row of rows()) paintGive(row);
+    });
+  }
+
+  pick?.addEventListener('change', () => {
+    const s = sessions.find((x) => x.id === pick.value);
+    if (!s) return;
+    showSession(s);
+    void openSession(s.id);
+  });
+
+  /* The phone was locked or the prof switched apps: another prof may have
+     marked meanwhile. Re-read the marks — merged, never applied over taps. */
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void rereadMarks();
+  });
+
+  function showSession(s: AdminSession) {
+    const isToday = clubDay(s.startsAt, tz) === clubDay(new Date(), tz);
+    if (sessionBody) sessionBody.innerHTML = sessionCard(s, isToday ? 'Aujourd’hui' : 'Séance choisie');
+    if (reasonInput && !reasonInput.dataset.touched) {
+      reasonInput.value = `Séance du ${dayFmt.format(new Date(s.startsAt))}`;
+    }
+    root?.setAttribute('data-session-id', s.id);
+  }
+
+  reasonInput?.addEventListener('input', () => {
+    if (reasonInput) reasonInput.dataset.touched = 'true';
+  });
+
+  async function showNoSession(next: AdminSession | null) {
+    setHidden(live, true);
+    setHidden(createLink, false);
+    if (!sessionBody) return;
+    if (!next) {
+      sessionBody.innerHTML =
+        '<p class="today-kicker">Pas de séance aujourd’hui</p>' +
+        '<p class="admin-empty" data-today-none>Aucune séance n’est programmée.</p>';
+      return;
+    }
+    sessionBody.innerHTML =
+      '<p class="today-kicker" data-today-none>Pas de séance aujourd’hui</p>' +
+      sessionCard(next, 'Prochaine séance') +
+      '<div data-today-next-booked><p class="admin-empty">Chargement des inscrits…</p></div>' +
+      `<p class="admin-links"><a class="btn-ghost" href="/admin/?id=${encodeURIComponent(next.id)}">Ouvrir cette séance</a></p>`;
+    root?.setAttribute('data-next-id', next.id);
+    const booked = (await listBookings(next.id)).filter((b) => b.status === 'confirmed');
+    const box = sessionBody.querySelector('[data-today-next-booked]');
+    if (!box) return;
+    box.innerHTML =
+      booked.length === 0
+        ? '<p class="admin-empty">Personne n’est encore inscrit.</p>'
+        : `<h2 class="admin-subtitle">Inscrits — ${booked.length}</h2><ul class="booked-list">${booked
+            .map((b) => `<li class="booked-row"><span class="booked-name">${esc(b.childName)}</span></li>`)
+            .join('')}</ul>`;
+  }
+
+  /* ── Promus cette semaine — after the list, never before it ─────────── */
+
+  async function paintPromoted() {
+    const [progress, games, presence] = await Promise.all([listProgress(), listGames(), listPresence()]);
+    const read = <T,>(selector: string, fallback: T): T => {
+      try {
+        return JSON.parse(document.querySelector(selector)?.textContent || '') as T;
+      } catch {
+        return fallback;
+      }
+    };
+    const catalogue = read<LedgerCatalogue>('[data-ledger-catalogue]', { entries: [], wins: {}, winCap: 0, ranks: [] });
+    const labels = read<Record<string, string>>('[data-rank-labels]', {});
+    const names = new Map(children.map((c) => [c.id, c.displayName]));
+    const promoted = promotionsSince(
+      catalogue,
+      children.map((c) => c.id),
+      { exercises: progress, games, presence },
+      startOfWeek(new Date()),
+    ).sort((a, b) => (names.get(a.childId) ?? '').localeCompare(names.get(b.childId) ?? '', 'fr'));
+    const box = document.querySelector('[data-promoted]');
+    if (!box) return;
+    box.innerHTML =
+      promoted.length === 0
+        ? '<p class="admin-empty">Personne n’a changé de rang depuis lundi.</p>'
+        : `<ul class="mark-list">${promoted
+            .map(
+              (p) => `
+              <li class="mark-row" data-testid="admin-promoted-row">
+                <span class="mark-name">${esc(names.get(p.childId) ?? 'Élève')}</span>
+                <span class="admin-rank">${esc(stepLabel(labels, p.to.grade, p.to.rank))}${
+                  p.newGrade ? ' — nouveau grade' : ''
+                }</span>
+              </li>`,
+            )
+            .join('')}</ul>`;
+  }
+
+  function ready() {
+    for (const el of root?.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>(
+      '[data-today-amount], [data-today-reason], [data-today-pick]',
+    ) ?? []) {
+      if (el.disabled) el.disabled = false;
+    }
+    paintUndo();
+    root?.setAttribute('data-ready', 'true');
+  }
+
+  window.addEventListener('mcc:admin-ready', async () => {
+    const [user, kids, all] = await Promise.all([getUser(), listChildren(), listSessions()]);
+    me = user?.id ?? null;
+    children = kids;
+    sessions = all;
+
+    const choice = pickToday(sessions, new Date(), tz);
+    /* `?id=` opens a named session — the "Ouvrir cette séance" link, and how a
+       spec addresses its own session on a shared test project. */
+    const asked = new URLSearchParams(location.search).get('id');
+    const named = asked ? sessions.find((s) => s.id === asked && s.status !== 'cancelled') : undefined;
+    const chosen = named ?? choice.chosen;
+
+    if (!chosen) {
+      await showNoSession(choice.next);
+      ready();
+      void paintPromoted();
+      return;
+    }
+
+    /* More than one today (or a named one that is not today): offer the rest. */
+    const options = named && !choice.today.some((s) => s.id === named.id) ? [named, ...choice.today] : choice.today;
+    if (pick && options.length > 1) {
+      pick.innerHTML = options
+        .map(
+          (s) =>
+            `<option value="${s.id}">${esc(timeFmt.format(new Date(s.startsAt)))} — ${esc(s.titleFr ?? 'Séance')}</option>`,
+        )
+        .join('');
+      pick.value = chosen.id;
+      setHidden(pickField, false);
+    }
+
+    showSession(chosen);
+    setHidden(live, false);
+    await openSession(chosen.id);
+    ready();
+    void paintPromoted();
+  });
+</script>

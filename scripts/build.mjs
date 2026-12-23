@@ -32,8 +32,10 @@ const CI = Boolean(process.env.CI);
 const NO_CACHE = args.includes('--no-cache') || process.env.MCC_NO_CACHE === '1';
 const useCache = !CI && !NO_CACHE;
 
+/* Eleven steps since v0.41.0: check-version joined after the size guard. */
 const STEPS = [
   { cmd: 'node scripts/check-claude-md.mjs' },
+  { cmd: 'node scripts/check-version.mjs' },
   { cmd: 'node scripts/check-content.mjs' },
   { cmd: 'node scripts/check-contrast.mjs' },
   { cmd: 'node scripts/check-sync.mjs' },

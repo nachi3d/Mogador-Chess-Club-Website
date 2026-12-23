@@ -66,6 +66,9 @@ test.describe('accounts disabled — the default build', () => {
       'en/mot-de-passe',
       'auth/callback',
       'admin',
+      'admin/tableau',
+      'admin/jetons',
+      'admin/boutique',
       'admin/eleves',
       'admin/eleve',
       'admin/seances',
@@ -99,6 +102,9 @@ test.describe('accounts disabled — the default build', () => {
     '/en/mot-de-passe/',
     '/auth/callback/',
     '/admin/',
+    '/admin/tableau/',
+    '/admin/jetons/',
+    '/admin/boutique/',
     '/admin/eleves/',
     '/admin/eleve/',
     '/admin/seances/',
@@ -189,5 +195,26 @@ test.describe('accounts disabled — the default build', () => {
     await page.goto('/');
     await expect(page.locator('[data-account-button]')).toHaveCount(0);
     await expect(page.getByTestId('header-account')).toHaveCount(0);
+  });
+
+  /**
+   * v0.42 — the staff door to « Séance du jour » is NOT BUILT: no template,
+   * no link to /admin/ (which is not emitted), in the served HTML of the four
+   * pages that carry it with accounts ON — and a forged session conjures none.
+   */
+  test('the staff door is not built, and a forged session conjures none', async ({ page, request }) => {
+    for (const path of ['/', '/moi/', '/en/', '/en/moi/']) {
+      const html = await (await request.get(path)).text();
+      expect(html, `${path} ships the staff template`).not.toContain('data-staff-entry');
+      expect(html, `${path} links to /admin/`).not.toContain('href="/admin/');
+    }
+    await page.addInitScript(() => {
+      window.localStorage.setItem('mcc:auth:v1', '1');
+      window.localStorage.setItem('sb-forged-auth-token', '{}');
+    });
+    for (const path of ['/', '/moi/']) {
+      await page.goto(path);
+      await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
+    }
   });
 });

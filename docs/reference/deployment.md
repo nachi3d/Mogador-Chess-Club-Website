@@ -1019,7 +1019,9 @@ Run `npm run demo`, which prints its path, and work down it. The release gate is
   design, so this is a human act against a ref typed by hand.
 □ docs/MANUAL-TESTS.md — worked through on desktop AND a real phone
 □ Lighthouse ≥ 90 (Performance, Accessibility, SEO)
-□ package.json "version" matches the tag about to be cut
+□ package.json "version" matches the tag about to be cut — bumped with
+  `npm version X.Y.Z --no-git-tag-version`, so package-lock.json matches too
+  (check-version.mjs fails the build otherwise)
 □ CHANGELOG.md stamped, [Unreleased] emptied, compare-links updated
 □ ⚠️ Production's SCHEMA holds every migration in supabase/migrations/ — asked
   of the catalog, per migration, NOT of schema_migrations and NOT of a push
