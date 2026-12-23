@@ -32,6 +32,9 @@ import { followMagicLink, reachAccountPage } from './helpers/auth';
 
 const ADMIN_ROUTES = [
   '/admin/',
+  '/admin/tableau/',
+  '/admin/jetons/',
+  '/admin/boutique/',
   '/admin/eleves/',
   '/admin/eleve/',
   '/admin/seances/',

@@ -2410,13 +2410,15 @@ account promoted to `prof` with the SQL in `docs/ADMIN.md`.
 
 ### 7d-0. On the DEFAULT build (do this one every release)
 
-- [ ] `/admin/`, `/admin/eleves/`, `/admin/eleve/`, `/admin/seances/` all **404**
+- [ ] `/admin/`, `/admin/tableau/`, `/admin/eleves/`, `/admin/eleve/`,
+      `/admin/seances/`, `/admin/jetons/`, `/admin/boutique/` all **404**
 - [ ] `/en/admin/` **404s** as well — the admin UI is French only, by decision
 
 ### 7d-1. The way in
 
 - [ ] Signed in as an **élève**: `/compte/` shows **no** "Espace encadrants" block
 - [ ] Signed in as a **prof**: the block is there, and its button opens `/admin/`
+      — « Séance du jour » (see 7d-4b)
 - [ ] Same at **390px and at 1280px** — the entry point is not layout-dependent
 - [ ] Signed OUT, open `/admin/` directly: you get a **sentence**, not an empty
       table, and a link back
@@ -2478,6 +2480,40 @@ account promoted to `prof` with the SQL in `docs/ADMIN.md`.
 > you can read the names, around **half a minute**. ⚠️ **If it feels like the
 > phone is the thing slowing you down, that is a regression** — something started
 > blocking between taps.
+
+### 7d-4b. ⚠️ « Séance du jour » — `/admin/`, the screen used in the room
+
+Do it on a phone, at 360px or 390px, with one thumb, on a day with a session.
+
+- [ ] From `/compte/`, "Espace encadrants" lands on **Séance du jour** with
+      today's session already open — no session to choose
+- [ ] With two sessions today, a picker offers the other; the one ON NOW is
+      the one opened
+- [ ] The list shows **Inscrits — N** first (each with a coloured edge), then
+      **Sans réservation**; every row has the name, **P / A / E** and a **+N**
+      jeton button, and nothing scrolls sideways
+- [ ] Tap P on a child: the row says **+25 pts** at once, and the header's
+      "marqués" and "présents" go up by one. **No row moves or grows**
+- [ ] Choose **2** at the top; the reason reads "Séance du <date>". Tap **+2** on
+      three children: each row says "+2 jetons"; the bar's button reads
+      "Annuler +2 à <the last name>"
+- [ ] Scroll to the last row: the counts and **Annuler** are still on screen.
+      Press it: only the last award goes (check that child's `/boutique/`)
+- [ ] Tap A on a child marked P: **+25 pts** disappears and "présents" drops —
+      a correction, not a second mark
+- [ ] **Airplane mode, tap P on two children**: each row says **Non
+      enregistré**, keeps P pressed, and nothing else moves. Network back,
+      tap P again: the note goes
+- [ ] Lock the phone mid-pass, unlock: nothing you tapped goes blank
+- [ ] "Promus cette semaine" sits at the bottom, read-only
+- [ ] On a day with **no** session: "Pas de séance aujourd’hui", the next
+      session with who booked, and **Programmer une séance**, which opens the
+      form on `/admin/seances/`
+- [ ] **Toutes les séances** and **Jetons hors séance** still reach the old
+      pages (past sessions, series, parents' phone numbers)
+- [ ] `/admin/tableau/` is the old dashboard, reachable from the nav
+- [ ] In each of the four themes, light and dark: the "+25 pts" and "Non
+      enregistré" texts are readable
 
 ### 7d-5. Sessions
 

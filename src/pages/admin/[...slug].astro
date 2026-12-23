@@ -1,6 +1,7 @@
 ---
 /**
- * /admin/ — emitted ONLY when accounts are enabled.
+ * /admin/ — « Séance du jour », the prof's landing. Emitted ONLY when accounts
+ * are enabled. (The dashboard it replaced lives at /admin/tableau/.)
  *
  * ⚠️ THE REST PARAMETER IS WHY THIS FILE HAS A STRANGE NAME. Astro's static
  * build has no "skip this page" switch on a plain `.astro` route: if the file
@@ -12,11 +13,11 @@
  * omission. See `AdminShell.astro` and CLAUDE.md.
  */
 import { AUTH_ENABLED } from '@config/auth';
-import AdminDashboardPage from '@components/pages/admin/AdminDashboardPage.astro';
+import AdminTodayPage from '@components/pages/admin/AdminTodayPage.astro';
 
 export function getStaticPaths() {
   return AUTH_ENABLED ? [{ params: { slug: undefined } }] : [];
 }
 ---
 
-<AdminDashboardPage />
+<AdminTodayPage />

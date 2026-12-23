@@ -11,6 +11,31 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+### Added — « Séance du jour », the prof's one screen (`/admin/`)
+
+- **`/admin/` opens today's session directly** (the club's day): one list, booked
+  children first, each row with the name, **P / A / E** and a **+N jetons** button.
+  The amount (1, 2, 3, 5) and the reason ("Séance du <date>") are set once at the
+  top; a sticky bar holds the counts (inscrits, marqués, présents) and **Annuler**
+  for the last award. A child marked présent shows **+25 pts** on their row.
+  « Promus cette semaine » sits at the bottom, read-only. With no session today:
+  the next one, who booked it, and a link that opens the creation form.
+- **Measured from the site's home on a phone**: mark one child, give them 2 jetons
+  and see who booked went from **8 taps and 5 page loads to 6 taps and 3**.
+  Twenty marks and five awards then happen on one page, with no load.
+- Every register rule holds: each tap saves at once, the list is built once and
+  never re-sorted, a late read is merged and never wipes a tap, a failed save says
+  « Non enregistré » on its row (without changing its height), a correction
+  replaces the mark. Same writers and RLS; no new table or function.
+- **The old dashboard moved to `/admin/tableau/`**; `/admin/seances/` and
+  `/admin/jetons/` are unchanged and linked from the new screen.
+
+### Fixed — the booking styles on the admin pages never applied
+
+- Ten rules in `admin.css` were prefixed `.admin-shell`, a class no element has.
+  The booked list on `/admin/seances/` rendered as bare text, the parents' phone
+  links had no 44px target, and booked children in the register carried no mark.
+
 ### Fixed — two release-tooling gaps
 
 - **`check-captures` keeps its hang guard but budgets it by place**: 120 s in CI,
