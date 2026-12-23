@@ -11,6 +11,13 @@ Per CLAUDE.md → Conventions, this file is updated on **every merge to `dev`**.
 
 ## [Unreleased]
 
+## [0.42.0] — 2026-12-23
+
+**In short:** « Séance du jour », the prof's one screen (register and jetons for
+today's session together, at `/admin/`); a direct way in for staff, one tap from
+the home page and on `/moi/`; booked students now visibly marked on the admin
+pages; and the three admin pages agree on which session is current.
+
 ### Added — « Séance du jour », the prof's one screen (`/admin/`)
 
 - **`/admin/` opens today's session directly** (the club's day): one list, booked
@@ -8691,7 +8698,8 @@ Foundation only: no real content, no interactive board yet.
   `url()` references unresolved and the fonts silently 404 into a Georgia
   fallback. `scripts/build-fonts.mjs` self-hosts them instead. See CLAUDE.md.
 
-[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.41.0...HEAD
+[Unreleased]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.42.0...HEAD
+[0.42.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/nachi3d/Mogador-Chess-Club-Website/compare/v0.38.0...v0.39.0
