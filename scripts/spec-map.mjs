@@ -292,13 +292,20 @@ export const SPEC_MAP = [
       'admin.spec.ts',
       'role-separation.spec.ts',
       'attendance-timing.spec.ts',
+      'seance-du-jour.spec.ts',
       /* ⚠️ The session writers live here, and "one statement, one rebuild" is a
          property of THEM rather than of the trigger. A loop reintroduced in this
          file is invisible everywhere else. */
       'recurring-sessions.spec.ts',
     ],
   ],
-  [/^src\/components\/admin\//, ['admin.spec.ts', 'auth-disabled.spec.ts']],
+  [/^src\/components\/admin\//, ['admin.spec.ts', 'auth-disabled.spec.ts', 'seance-du-jour.spec.ts']],
+  /* « Séance du jour » — /admin/ itself: the register and the jetons on one
+     screen, so a change re-runs the twenty-and-five pass and the old register. */
+  [
+    /^(src\/components\/pages\/admin\/AdminTodayPage\.|src\/lib\/today\.|src\/pages\/admin\/)/,
+    ['seance-du-jour.spec.ts', 'admin.spec.ts', 'grades.spec.ts', 'auth-disabled.spec.ts'],
+  ],
   /* ⚠️ The sessions page carries the attendance marker, whose SPEED is the
      design constraint of the whole feature — so a change to it re-measures
      rather than merely re-asserting that the buttons exist. */
@@ -309,10 +316,12 @@ export const SPEC_MAP = [
       'attendance-timing.spec.ts',
       'auth-disabled.spec.ts',
       'recurring-sessions.spec.ts',
+      /* its `#nouvelle` anchor is the empty day's way to create a session */
+      'seance-du-jour.spec.ts',
     ],
   ],
   [/^src\/components\/pages\/admin\//, ['admin.spec.ts', 'auth-disabled.spec.ts']],
-  [/^src\/styles\/admin\./, ['admin.spec.ts', 'themes.spec.ts']],
+  [/^src\/styles\/admin\./, ['admin.spec.ts', 'themes.spec.ts', 'seance-du-jour.spec.ts']],
 
   /* i18n ROUTING, as distinct from the string tables above. */
   [/^src\/i18n\/paths\./, ['smoke.spec.ts', 'legal.spec.ts']],

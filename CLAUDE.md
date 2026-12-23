@@ -540,7 +540,9 @@ it belongs to a different website.
 `family.css` — imported by the component, and structure still comes from
 `controls.css`. ⚠️ Prefix those rules with the section class (`.family .child-…`)
 so the cascade is settled by **specificity, not by stylesheet order**, which is
-not guaranteed for a component-imported sheet.
+not guaranteed for a component-imported sheet. ⚠️ **And the prefix must be a
+class some element carries** — `.admin-shell` never existed, and ten booking
+rules in `admin.css` matched nothing for several releases.
 
 ### ⚠️ AN UNCONDITIONAL DOM WRITE FROM A `change` HANDLER KILLS THE BUTTON ON WEBKIT
 
@@ -1075,6 +1077,12 @@ may be imported ONLY from `/admin*`**, or the guest zero-request rule breaks; an
 `role-separation.spec.ts` **runs one at a time**.
 
 **Not built, deliberately:** creating a student from the admin UI.
+
+⚠️ **`/admin/` IS « SÉANCE DU JOUR »** (the dashboard moved to `/admin/tableau/`):
+register + jetons for today's session on one screen. **The register now lives in
+TWO pages** — every register rule (tap stamps, merge on landing, no re-sort,
+« Non enregistré » on the row, upsert) holds in both, and a fix to one is checked
+in the other. Detail: supabase.md → "Séance du jour".
 
 **➡️ Each of those in full, what each surface does, the measured 59 ms register,
 the sign-up hygiene and the two delete functions:

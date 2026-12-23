@@ -1,6 +1,9 @@
 ---
 /**
- * /admin/ — what a prof needs in the first five seconds.
+ * /admin/tableau/ — the club at a glance.
+ *
+ * ⚠️ IT WAS /admin/ UNTIL « SÉANCE DU JOUR » TOOK THE LANDING (AdminTodayPage),
+ * and « Promus cette semaine » moved there with it — one copy, not two.
  *
  * ⚠️ FRENCH ONLY. See `AdminShell.astro` and CLAUDE.md.
  *
@@ -15,8 +18,6 @@
  */
 import AdminShell from '@components/admin/AdminShell.astro';
 import { scoreCatalogue } from '@lib/scoreboard';
-import { useTranslations } from '@i18n/ui';
-import { stepLabels } from '@lib/step-labels';
 
 /* ⚠️ "exercices résolus" counts CATALOGUE EXERCISES, not solved rows — rows
    include tutorial steps, every lesson board and slugs since cut (v0.34.0).
@@ -27,22 +28,10 @@ const exerciseSlugs = catalogue.entries
   .filter((entry) => entry.s === 'exercises')
   .map((entry) => entry.k[0]);
 
-/* v0.39 — "Promus cette semaine": the ledger's catalogue and the step labels,
-   as data, exactly as /admin/eleves/ ships them. */
-const ledgerCatalogue = {
-  entries: catalogue.entries,
-  wins: catalogue.wins,
-  winCap: catalogue.winCap,
-  ranks: catalogue.ranks,
-  attendance: catalogue.attendance,
-};
-const rankLabels = stepLabels(useTranslations('fr'));
 ---
 
 <AdminShell title="Tableau de bord" current="dashboard" intro="Le club, en un coup d’œil.">
   <script type="application/json" data-exercise-slugs set:html={JSON.stringify(exerciseSlugs)} />
-  <script type="application/json" data-ledger-catalogue set:html={JSON.stringify(ledgerCatalogue)} />
-  <script type="application/json" data-rank-labels set:html={JSON.stringify(rankLabels)} />
   <ul class="admin-tiles">
     <li class="admin-tile"><b data-tile="children">–</b><span>élèves</span></li>
     <li class="admin-tile"><b data-tile="sessions">–</b><span>séances à venir</span></li>
@@ -68,31 +57,18 @@ const rankLabels = stepLabels(useTranslations('fr'));
     </div>
   </section>
 
-  {/* ⚠️ v0.39 — READ-ONLY, AND NOT A LEADERBOARD. Who moved up a step since
-      Monday, in name order, with the step they reached. Nothing to validate:
-      promotion is automatic. Computed from the same rows and the same
-      `computeLedger()` as every total (see `@lib/promotions`). */}
-  <section class="admin-block mcc-card" data-testid="admin-promoted">
-    <h2 class="admin-block-title">Promus cette semaine</h2>
-    <div data-promoted>
-      <p class="admin-empty">Chargement…</p>
-    </div>
-  </section>
-
   <section class="admin-block mcc-card">
     <h2 class="admin-block-title">Raccourcis</h2>
     <p class="admin-links">
-      <a class="btn-primary" href="/admin/seances/">Marquer les présences</a>
+      <a class="btn-primary" href="/admin/">Séance du jour</a>
+      <a class="btn-ghost" href="/admin/seances/">Toutes les séances</a>
       <a class="btn-ghost" href="/admin/eleves/">Voir la classe</a>
     </p>
   </section>
 </AdminShell>
 
 <script>
-  import { listAwards, listChildren, listGames, listPresence, listProgress, listSessions } from '@lib/admin';
-  import type { LedgerCatalogue } from '@lib/ledger';
-  import { promotionsSince, startOfWeek } from '@lib/promotions';
-  import { stepLabel } from '@lib/step-labels';
+  import { listAwards, listChildren, listProgress, listSessions } from '@lib/admin';
 
   const set = (name: string, value: string | number) => {
     const el = document.querySelector(`[data-tile="${name}"]`);
@@ -121,13 +97,11 @@ const rankLabels = stepLabels(useTranslations('fr'));
 
   window.addEventListener('mcc:admin-ready', async () => {
     /* One round of requests, in parallel. A prof on mobile data waits once. */
-    const [children, sessions, progress, awards, games, presence] = await Promise.all([
+    const [children, sessions, progress, awards] = await Promise.all([
       listChildren(),
       listSessions(),
       listProgress(),
       listAwards(),
-      listGames(),
-      listPresence(),
     ]);
 
     const names = new Map(children.map((c) => [c.id, c.displayName]));
@@ -183,39 +157,6 @@ const rankLabels = stepLabels(useTranslations('fr'));
       day: 'numeric',
       month: 'long',
     });
-
-    /* ── Promus cette semaine ── */
-    const read = <T,>(selector: string, fallback: T): T => {
-      try {
-        return JSON.parse(document.querySelector(selector)?.textContent || '') as T;
-      } catch {
-        return fallback;
-      }
-    };
-    const catalogue = read<LedgerCatalogue>('[data-ledger-catalogue]', { entries: [], wins: {}, winCap: 0, ranks: [] });
-    const labels = read<Record<string, string>>('[data-rank-labels]', {});
-    const promoted = promotionsSince(
-      catalogue,
-      children.map((c) => c.id),
-      { exercises: progress, games, presence },
-      startOfWeek(new Date()),
-    ).sort((a, b) => (names.get(a.childId) ?? '').localeCompare(names.get(b.childId) ?? '', 'fr'));
-    panel(
-      '[data-promoted]',
-      promoted.length === 0
-        ? '<p class="admin-empty">Personne n’a changé de rang depuis lundi.</p>'
-        : `<ul class="mark-list">${promoted
-            .map(
-              (p) => `
-              <li class="mark-row" data-testid="admin-promoted-row">
-                <span class="mark-name">${esc(names.get(p.childId) ?? 'Élève')}</span>
-                <span class="admin-rank">${esc(stepLabel(labels, p.to.grade, p.to.rank))}${
-                  p.newGrade ? ' — nouveau grade' : ''
-                }</span>
-              </li>`,
-            )
-            .join('')}</ul>`,
-    );
 
     panel(
       '[data-recent]',

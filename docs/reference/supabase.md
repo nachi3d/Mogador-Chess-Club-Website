@@ -3209,3 +3209,67 @@ from 5 wins.
   page draws `gameLog()` with its "the last 50" note, rather than nothing.
 - **Guests** never reach any of this: `hasAuthFlag()` is false, the device log
   is drawn, no module is fetched.
+
+---
+
+## « Séance du jour » — the prof's one screen (`/admin/`)
+
+**Read when:** touching `/admin/`, the register on `/admin/seances/`, or the jetons
+on `/admin/jetons/` — the three share writers and rules.
+
+`/admin/` opens today's session (club day, `site.timezone`) and puts the register
+and the jetons on one screen. The dashboard that was `/admin/` is now
+`/admin/tableau/`; « Promus cette semaine » moved to the bottom of the new screen
+(one copy, not two). No new table, no new function: `markAttendance()`,
+`giveJetons()`, `takeBackJetons()`, `listBookings()` and their RLS, unchanged.
+
+### Measured — taps and page loads, signed in as a prof, from the site's home at 390px
+
+Three jobs: (a) mark one student present, (b) give that student 2 jetons, (c) see
+who booked. Driven by Playwright against the test project, counting clicks and
+main-frame navigations.
+
+| | taps | page loads |
+|---|---|---|
+| Before: Moi → Compte → Espace encadrants → Séances → **P** → Jetons → **2** → **+2** (the booked list is on the Séances page) | 8 | 5 |
+| After: Moi → Compte → Espace encadrants → **P** → **2** → **+2** (booked children lead the list) | 6 | 3 |
+
+Everything after the first load of `/admin/` is on one page: the spec marks twenty
+and awards five with a main-frame navigation counter at zero.
+
+### Which session opens — `pickToday()` in `src/lib/today.ts`
+
+Among today's sessions that are not cancelled (drafts count — a prof may run one
+they never published): the one ON NOW (latest start), else the next to start
+today, else the last that ended today. Several today → a picker. None → the next
+session after today, who booked it, "Programmer une séance"
+(`/admin/seances/#nouvelle`, which opens the form) and "Ouvrir cette séance"
+(`/admin/?id=…`). `?id=` opens any non-cancelled session; specs use it, because
+the test project always holds other runs' sessions today.
+
+### The register rules, as they hold on this screen
+
+- **Rows are built once per session** and never rebuilt by a read. A re-read
+  (on `visibilitychange` → visible, i.e. a phone unlocked) only repaints marks.
+- **A landing read is merged**: a tap stamped after the read was issued, or a tap
+  whose save failed, wins over what the read says (the `/admin/seances/` incident,
+  copied rather than rediscovered).
+- **« Non enregistré » lives in the row's one-line slot**, next to the name, which
+  also carries « +25 pts » (from `AWARD_ATTENDANCE`) and « +N jetons ». The slot
+  truncates; the row's height never changes after a tap, and every row carries a
+  transparent 3px edge so a booked or failed edge shifts nothing sideways. The
+  spec compares the next row's bounding box before and after a failure.
+- **Undo is one button in a sticky bar** with the counts, reachable from the last
+  row; it pops the last award of this screen only.
+- **Amount and reason are set once**; the reason is "Séance du <date>" until the
+  prof types in it.
+
+### Two things found on the way
+
+- **`.admin-shell` was a prefix no element carried.** Ten rules in `admin.css`
+  (booked list, phone link's 44px target, the booked edge on the register,
+  the occupancy badge) matched nothing. Now `.admin`. The register's booked
+  children were listed first but not marked as booked in any visible way.
+- **`hidden` loses to `display`** on `.mcc-stack`, `.mcc-field` and the button
+  classes (CLAUDE.md, CONTAINMENT). The screen scopes `.today [hidden]
+  { display: none !important }` rather than relying on each element.
