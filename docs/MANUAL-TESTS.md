@@ -2514,6 +2514,15 @@ Do it on a phone, at 360px or 390px, with one thumb, on a day with a session.
 - [ ] `/admin/tableau/` is the old dashboard, reachable from the nav
 - [ ] In each of the four themes, light and dark: the "+25 pts" and "Non
       enregistré" texts are readable
+- [ ] **Staff door (v0.42)**: signed in as a prof, the home page shows a
+      **Séance du jour** card at the top (phone AND desktop) and `/moi/` a
+      **Séance du jour** card; one tap opens `/admin/`. Signed in as a learner,
+      and signed out: **neither card exists** (not greyed — absent), on `/`,
+      `/moi/`, `/en/`, `/en/moi/`
+- [ ] **One current session (v0.42)**: on a day with two sessions, during the
+      first one, `/admin/`, `/admin/seances/` (the register's preselected
+      session) and `/admin/jetons/` (present children first) all name the
+      session under way, not the next one
 
 ### 7d-5. Sessions
 

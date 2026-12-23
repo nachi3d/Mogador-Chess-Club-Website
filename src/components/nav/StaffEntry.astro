@@ -1,0 +1,68 @@
+---
+/**
+ * The staff door — a slot that exists ONLY for a prof or an admin.
+ *
+ * Wraps whatever the caller declares (a card on the home page, a hub card on
+ * `/moi/`) in an inert `<template>`. The script below asks the profile and, for
+ * `prof` or `admin` only, puts the content in the page. Everybody else never
+ * has it in the DOM at all — not hidden, ABSENT: a learner's page has no
+ * element pointing at `/admin/` to find, to tab to or to read aloud.
+ *
+ * ⚠️ HIDDEN IS UX, NOT SECURITY — the same rule as `/compte/`'s staff block.
+ * A learner who builds the link by hand reaches pages every query of which RLS
+ * answers with nothing (Critical Feature 44).
+ *
+ * ⚠️ THE GUEST GATE COMES FIRST. No stored session → no import, no request
+ * (the guest zero-request rule); the profile is asked only of a reader who is
+ * signed in, through `await import()`, never a static import.
+ *
+ * ⚠️ WITH ACCOUNTS OFF THE TEMPLATE IS NOT BUILT (Critical Feature 18) —
+ * `/admin*` is not emitted, so a link to it would be a card with no
+ * destination (32). The script still ships (Astro collects scripts from the
+ * module graph) and returns at once on finding no template.
+ *
+ * ⚠️ FRENCH, ON BOTH LOCALES — the destination is the admin area, which is
+ * French only (Critical Feature 43), as `/compte/`'s staff block already is.
+ *
+ * `<html data-staff-entry="shown|absent">` records the decision, so a spec can
+ * wait for it instead of guessing when the read has landed.
+ */
+import { AUTH_ENABLED } from '@config/auth';
+---
+
+{
+  AUTH_ENABLED && (
+    <template data-staff-entry>
+      <slot />
+    </template>
+  )
+}
+
+<script>
+  import { hasStoredSession } from '@lib/booking';
+
+  async function revealStaffEntries(): Promise<void> {
+    const slots = [...document.querySelectorAll<HTMLTemplateElement>('template[data-staff-entry]')];
+    if (slots.length === 0) return;
+    const root = document.documentElement;
+    if (!hasStoredSession()) {
+      root.dataset['staffEntry'] = 'absent';
+      return;
+    }
+    let staff = false;
+    try {
+      const { getProfile } = await import('@lib/supabase');
+      const profile = await getProfile();
+      staff = profile?.role === 'prof' || profile?.role === 'admin';
+    } catch {
+      /* Could not ask — a door that might be wrong is not drawn. */
+      staff = false;
+    }
+    if (staff) {
+      for (const slot of slots) slot.replaceWith(slot.content.cloneNode(true));
+    }
+    root.dataset['staffEntry'] = staff ? 'shown' : 'absent';
+  }
+
+  void revealStaffEntries();
+</script>

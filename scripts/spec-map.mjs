@@ -320,6 +320,8 @@ export const SPEC_MAP = [
       'seance-du-jour.spec.ts',
     ],
   ],
+  /* v0.42 — the jetons page picks the current session with the same chooser. */
+  [/^src\/components\/pages\/admin\/AdminJetonsPage\./, ['seance-du-jour.spec.ts', 'shop-ui.spec.ts']],
   [/^src\/components\/pages\/admin\//, ['admin.spec.ts', 'auth-disabled.spec.ts']],
   [/^src\/styles\/admin\./, ['admin.spec.ts', 'themes.spec.ts', 'seance-du-jour.spec.ts']],
 
@@ -355,6 +357,11 @@ export const SPEC_MAP = [
   [/^src\/components\/(CardGrid|NumberedCard|ProgressStates|LevelBadge)\./, ['exercise.spec.ts', 'tutorial.spec.ts', 'lessons.spec.ts', 'index-cards.spec.ts']],
   [/^src\/components\/home\//, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'progression.spec.ts']],
   [/^src\/components\/pages\/HomePage\./, ['main-menu.spec.ts', 'mobile-app.spec.ts', 'resume.spec.ts', 'award-notice.spec.ts', 'grades.spec.ts']],
+  /* v0.42 — the staff door, on home and /moi/: absent for guests and learners, in both shapes. */
+  [
+    /^src\/components\/(nav\/StaffEntry|pages\/HomePage|pages\/MePage)\./,
+    ['staff-entry.spec.ts', 'auth-disabled.spec.ts', 'mobile-app.spec.ts'],
+  ],
   [/^src\/components\/pages\/(Trap|Exercice)Page\./, ['mobile-fit.spec.ts']],
   /* Both mount the facade — the two placements the one rule produces. */
   [/^src\/components\/pages\/(Trap|CourseDetail)Page\./, ['video.spec.ts']],

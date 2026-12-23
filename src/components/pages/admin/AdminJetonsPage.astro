@@ -29,6 +29,7 @@
  * ═════════════════════════════════════════════════════════════════════════
  */
 import AdminShell from '@components/admin/AdminShell.astro';
+import { site } from '@config/site';
 
 const AMOUNTS = [1, 2, 3, 5] as const;
 ---
@@ -38,7 +39,7 @@ const AMOUNTS = [1, 2, 3, 5] as const;
   current="jetons"
   intro="Choisissez le nombre et la raison, puis un appui par élève. Les jetons se dépensent à la boutique ; ils ne comptent pas dans les points."
 >
-  <section class="admin-block mcc-card" data-jetons-setup>
+  <section class="admin-block mcc-card" data-jetons-setup data-tz={site.timezone}>
     <div class="mcc-field">
       <span class="jetons-label" id="jetons-amount-label">Combien de jetons par appui</span>
       <div class="mark-buttons jetons-amounts" role="group" aria-labelledby="jetons-amount-label">
@@ -89,6 +90,7 @@ const AMOUNTS = [1, 2, 3, 5] as const;
     type AdminJetonBalance,
   } from '@lib/admin';
   import { getUser } from '@lib/supabase';
+  import { pickToday } from '@lib/today';
 
   const list = document.querySelector('[data-jetons-list]') as HTMLElement | null;
   const reasonInput = document.querySelector('[data-jetons-reason]') as HTMLInputElement | null;
@@ -107,9 +109,10 @@ const AMOUNTS = [1, 2, 3, 5] as const;
     if (el && el.textContent !== value) el.textContent = value;
   };
 
-  const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
-  const sameDay = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const setup = document.querySelector('[data-jetons-setup]') as HTMLElement | null;
+  const tz = setup?.dataset.tz || 'Africa/Casablanca';
+  /* The club's day, on the club's clock — never the browser's (see today.ts). */
+  const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: tz });
 
   function balanceText(childId: string): string {
     /* ⚠️ A DASH, NEVER A ZERO NOBODY COMPUTED (Critical Feature 30). */
@@ -266,11 +269,14 @@ const AMOUNTS = [1, 2, 3, 5] as const;
     me = user?.id ?? null;
     balances = read;
 
-    /* Today's session, if any: its register decides who comes first. */
+    /* Today's session, if any: its register decides who comes first.
+       ⚠️ `pickToday()`, the chooser « Séance du jour » and the register use —
+       it was the FIRST session found on the BROWSER's day, which with two
+       sessions today could be the one not being taught. Today's only: the
+       next session has no register yet to order by. */
     const today = new Date();
-    const session = sessions.find(
-      (s) => s.status !== 'cancelled' && sameDay(new Date(s.startsAt), today),
-    );
+    const session = pickToday(sessions, today, tz).chosen;
+    if (setup) setup.dataset.sessionId = session?.id ?? '';
     const present = new Set<string>();
     if (session) {
       for (const mark of await listAttendance(session.id)) {

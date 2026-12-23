@@ -211,6 +211,17 @@ test.describe('Séance du jour', () => {
     await expect(page.locator('[data-today-reason]')).toHaveValue(/^Séance du \d{1,2} \S+$/);
     const reason = await page.locator('[data-today-reason]').inputValue();
     const awarded = children.slice(0, AWARDED);
+    /* ⚠️ THE FIRST SAVE ANSWERS LAST, on purpose. Saves in flight land in any
+       order, and « Annuler » must name the last TAP, not the last answer —
+       it once said « Élève 03 » after 05 was tapped last. */
+    let held = false;
+    await page.route('**/rest/v1/point_awards*', async (route) => {
+      if (route.request().method() === 'POST' && !held) {
+        held = true;
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+      }
+      return route.continue();
+    });
     for (const id of awarded) {
       const give = row(page, id).locator('[data-give]');
       await expect(give).toHaveText('+2');
@@ -384,6 +395,51 @@ test.describe('Séance du jour', () => {
     await page.locator('[data-today-create]').click();
     await page.waitForURL(/\/admin\/seances\/#nouvelle$/);
     await expect(page.locator('[data-new-session]')).toHaveAttribute('open', '');
+  });
+
+  test('the register and the jetons page name the same session as « Séance du jour »', async ({ page }) => {
+    await signIn(page);
+    /* ⚠️ THE CASE WHERE THE OLD RULES DISAGREED: a class twenty minutes in,
+       and the next starting in ten. "Nearest by absolute time" (the register)
+       picked the second; the rule picks the one under way. The client sees
+       only this run's two sessions, moved to those times, and its clock is
+       set to match — so the answer is the pages', not the shared database's.
+       The clock stays at or before real time, so no token looks expired. */
+    const day = (instant: number) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+        new Date(instant),
+      );
+    let t0 = Date.now() - 20 * 60_000;
+    if (day(t0) !== day(t0 + 30 * 60_000)) t0 = Date.now() - 60 * 60_000;
+    const moved: Record<string, { starts_at: string; duration_minutes: number }> = {
+      [sessionId]: { starts_at: new Date(t0).toISOString(), duration_minutes: 120 },
+      [raceSessionId]: { starts_at: new Date(t0 + 30 * 60_000).toISOString(), duration_minutes: 90 },
+    };
+    await page.clock.setFixedTime(new Date(t0 + 20 * 60_000));
+    await page.route('**/rest/v1/sessions*', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const rows = (await response.json()) as { id: string }[];
+      const kept = Array.isArray(rows)
+        ? rows.filter((r) => r.id in moved).map((r) => ({ ...r, ...moved[r.id] }))
+        : rows;
+      return route.fulfill({ response, json: kept });
+    });
+
+    await openToday(page);
+    await expect(page.getByTestId('today')).toHaveAttribute('data-session-id', sessionId);
+
+    await page.goto('/admin/seances/');
+    await expect(page.locator('[data-mark-session]'), 'the register preselected another session').toHaveValue(
+      sessionId,
+      { timeout: 30_000 },
+    );
+
+    await page.goto('/admin/jetons/');
+    await expect(
+      page.locator('[data-jetons-setup]'),
+      'the jetons page ordered by another session',
+    ).toHaveAttribute('data-session-id', sessionId, { timeout: 30_000 });
   });
 
   test('every control ships disabled until the page is ready', async ({ page, request }) => {

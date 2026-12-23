@@ -172,6 +172,8 @@ export const NEEDS_ACCOUNTS_ON = [
   'award-notice',
   /* « Séance du jour » — a prof, twenty children and a session on the test project. */
   'seance-du-jour',
+  /* v0.42 — a prof, an admin and a learner signed in, to find the staff door. */
+  'staff-entry',
   /* v0.34.0 — a prof's and a parent's totals, seeded past the row cap. */
   'points-integrity',
 ];

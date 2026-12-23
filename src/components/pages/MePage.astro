@@ -32,6 +32,7 @@ import BaseLayout from '@layouts/BaseLayout.astro';
 import PageIntro from '@components/PageIntro.astro';
 import HubCard from '@components/nav/HubCard.astro';
 import ResumeResolver from '@components/progress/ResumeResolver.astro';
+import StaffEntry from '@components/nav/StaffEntry.astro';
 import { fullJourney } from '@lib/journey';
 
 interface Props {
@@ -64,6 +65,22 @@ const everything = await fullJourney(locale);
           body={t('me.account.body')}
           testid="hub-account"
         />
+      )
+    }
+    {/* The staff door (v0.42) — ABSENT for a guest or a learner, so the
+        shape a learner sees never changes; see StaffEntry. French on both
+        locales: the destination is the French-only admin area (CF43). */}
+    {
+      AUTH_ENABLED && (
+        <StaffEntry>
+          <HubCard
+            href="/admin/"
+            name="Séance du jour"
+            body="Présences et jetons de la séance, sur un seul écran."
+            testid="hub-staff"
+            fact="Encadrants"
+          />
+        </StaffEntry>
       )
     }
     <HubCard

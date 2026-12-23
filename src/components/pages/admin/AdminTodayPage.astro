@@ -267,7 +267,18 @@ const STATUSES = [
   /** What THIS screen has given each child, for the row's tally. */
   const given = new Map<string, number>();
   /** Undo stack: the last award first out. */
-  const awards: { id: string; childId: string; n: number; name: string }[] = [];
+  /* ⚠️ IN TAP ORDER, NOT ARRIVAL ORDER. Five quick taps are five saves in
+     flight, and they answer in any order: pushing on arrival made « Annuler »
+     name whichever save landed last (« Élève 03 » after tapping 05 last —
+     seen in a run). Each award carries the stamp of its tap and is inserted
+     in place, so the top of the stack is the last tap that succeeded. */
+  const awards: { id: string; childId: string; n: number; name: string; tap: number }[] = [];
+  let giveClock = 0;
+  function keepInTapOrder(entry: (typeof awards)[number]) {
+    const at = awards.findIndex((a) => a.tap > entry.tap);
+    if (at === -1) awards.push(entry);
+    else awards.splice(at, 0, entry);
+  }
   /** Orders reads against each other; the tap stamps order them against the prof. */
   let generation = 0;
 
@@ -493,6 +504,7 @@ const STATUSES = [
     /* ⚠️ NOT DISABLED WHILE IN FLIGHT — a second tap is a second award, which
        is what a prof tapping twice means (the /admin/jetons/ rule). */
     row.dataset.saving = '';
+    const tap = ++giveClock;
     const result = await giveJetons(childId, n, reason, me);
     delete row.dataset.saving;
     if (!result.ok) {
@@ -502,7 +514,7 @@ const STATUSES = [
     }
     giveFailed.delete(childId);
     given.set(childId, (given.get(childId) ?? 0) + n);
-    awards.push({ id: result.id, childId, n, name: row.dataset.childName ?? 'Élève' });
+    keepInTapOrder({ id: result.id, childId, n, name: row.dataset.childName ?? 'Élève', tap });
     paintRow(row);
     paintUndo();
   }
@@ -515,7 +527,7 @@ const STATUSES = [
     const result = await takeBackJetons(last.id);
     undoButton.dataset.busy = 'false';
     if (!result.ok) {
-      awards.push(last);
+      keepInTapOrder(last);
       setText(errorEl, `${last.name} : annulation impossible — ${result.error ?? ''}`);
       paintUndo();
       return;
