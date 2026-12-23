@@ -276,11 +276,19 @@ export async function resolveChild(): Promise<Child | null> {
 
       /* Several, and none remembered: the picker has to ask. Nothing syncs
          until it does — writing to the wrong sibling is worse than waiting. */
+      /* ⚠️ ANNOUNCED ONCE PER CHANGE, NEVER ON EVERY RESOLUTION (v0.43). Every
+         listener — /compte/'s family section, the sync, the homework card —
+         resolves again when it hears this, so re-firing the same choices was
+         an endless loop: on a device that had never chosen, the family section
+         reloaded for ever and « Qui joue ? » never painted. */
+      const news = children.map((c) => c.id).join(',') !== pending.map((c) => c.id).join(',');
       pending = children;
-      try {
-        window.dispatchEvent(new CustomEvent(CHILD_EVENT, { detail: { choices: children } }));
-      } catch {
-        /* The picker also reads `pendingChoices()` on mount. */
+      if (news) {
+        try {
+          window.dispatchEvent(new CustomEvent(CHILD_EVENT, { detail: { choices: children } }));
+        } catch {
+          /* The picker also reads `pendingChoices()` on mount. */
+        }
       }
       return null;
     } catch {

@@ -3297,3 +3297,99 @@ the test project always holds other runs' sessions today.
 - **Taps, counted the same way as the table above** (from the home page, the
   first load not counted): home → **Séance du jour** → **P** → **2** → **+2** =
   **4 taps, 1 page load**, down from 6 and 3.
+
+## « Devoirs de la semaine » — migration 0019 (v0.43)
+
+**Read when:** touching `homework`, `learner_activity()`, `/admin/devoirs/`, the
+learner's card (`HomeworkCard.astro`, `homework-ui.ts`), `/devoirs.json`, or
+`homework.spec.ts`.
+
+### What is stored, and what is derived
+
+The ASSIGNMENT only: at most one lesson (`<course>/<lesson>`, free text), up to
+five exercise slugs, an optional one-line note (≤ 140, no newline), `due_at`.
+**Who has done it is derived** from `exercise_progress` — the rows points come
+from — so nothing can disagree with the progress page, an item solved before
+the homework was set counts, and there is no tick table to drift. A lesson is
+done when every one of its exercise-board keys is solved; a lesson with no
+exercise board is left out of the catalogue (nothing records it).
+
+`due_at` is the **end of the chosen club day** (`clubDayEnd()`, computed on
+`site.timezone` by the client) so SQL holds no time zone and "until its due
+date" is `now() < due_at`.
+
+### One open homework — the database's rule
+
+"Open" = neither withdrawn nor replaced. `homework_replace_open()` (BEFORE
+INSERT, SECURITY DEFINER, advisory lock) stamps `replaced_at` on every open row
+— past-due ones included, because due-ness is not in the index predicate — and
+`homework_one_open` (partial unique index) makes a second open row impossible.
+A refused insert (a CHECK failing after the trigger ran) rolls the replacement
+back with it — asserted.
+
+### The policies
+
+| Who | Reads | Writes |
+|---|---|---|
+| anon | nothing — **no grant** (`42501`) | nothing |
+| a signed-in member | the open, not-yet-due row only | nothing (no policy; DELETE not granted) |
+| staff | everything, history included | INSERT as themselves; UPDATE `lesson, exercises, note, due_at, withdrawn_at` (column grant) while the row is open and not due |
+| service_role | all | all (step 4 of the checklist) |
+
+`homework_touch()` stamps `updated_at` and a withdrawal with the database's
+clock. `learner_activity()` is SECURITY INVOKER: staff see every child, a family
+its own, anon is not granted.
+
+### The live RLS audit, 2026-12-23 — TEST project, real tokens
+
+Run by `homework.spec.ts` after `db:push` applied 0019. All passing:
+
+| Claim | Result |
+|---|---|
+| anon reads / inserts `homework` | `42501` / `42501` |
+| anon calls `learner_activity()` | `42501` |
+| a learner reads the current homework | 1 row; every row a learner can read is open and not due |
+| a learner inserts / updates / deletes | `42501` / 0 rows, row unchanged / `42501` |
+| a learner calls `learner_activity()` | their own child only |
+| a prof sets a second homework | the first gets `replaced_at`; learners stop seeing it; staff still do |
+| a prof edits a replaced homework | 0 rows |
+| a prof edits the open one | ok |
+| a prof writes `replaced_at` | `42501` (column grant) |
+| a prof sets homework with `set_by` = someone else | `42501` |
+| six exercises / a two-line note / no item / a bad lesson id / due before set | `23514` each — and the open homework is NOT replaced by the refused insert |
+| a prof deletes homework | `42501` — withdrawing is a state |
+| two open rows (service role clears `replaced_at`) | `23505` |
+| a prof edits a homework 1.5 s past its due time | 0 rows; learners no longer see it |
+| a prof withdraws | ok, stamped with the server's clock (a 2000-01-01 value was overridden); learners stop seeing it; a second edit is 0 rows |
+| service_role UPDATE / DELETE | ok |
+| `learner_activity()` as staff | every child; NULL for one with nothing synced, a date for one with progress |
+| a homework insert, edit and withdrawal fire the agenda rebuild | **no** `rebuild_requests` row with the write's own `now()`; a draft-session control in the same probe **does** show `sessions.insert` |
+
+### ⚠️ The prof view and a student who never opened the site
+
+The database cannot tell "did nothing" from "did it on a device that never
+signed in" — progress is the device's until it syncs. So a child with **no
+synced progress or game at all** (`learner_activity()` NULL) reads « Rien
+d’enregistré pour l’instant », never « 0 sur N »; one who has synced something
+gets the ticks and « dernière activité le … ». A failed `learner_activity()`
+read falls back to the ticks (and the screen says Indicatif either way). The
+list is alphabetical, never sorted by completion.
+
+### ⚠️ Testing a GLOBAL row on a shared project — the lease
+
+One open homework for the whole database means any run's insert replaces any
+other's, and two gates run at once at every promotion. `homework.spec.ts`
+therefore holds a lease: before inserting it waits while another run's
+e2e-noted homework is open and younger than 4 minutes, and after inserting it
+re-reads its row and backs off if a concurrent insert replaced it. Its rows are
+told apart by a note starting with `scopePrefix()`; `purge.ts` deletes abandoned
+ones by that prefix and age.
+
+### ⚠️ « Qui joue ? » looped on a device that had never chosen (fixed v0.43)
+
+`resolveChild()` with several children and no remembered choice dispatched
+`CHILD_EVENT {choices}` on every call; `/compte/`'s family section (and the
+sync, and now the homework card) re-resolve on that event after an `await` — an
+endless loop, and the section never painted. It now dispatches only when the
+pending set changes. `check-sync choices-once` pins it (25 firings in 100 ms
+before the fix).

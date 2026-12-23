@@ -1223,3 +1223,19 @@ world and it expires.
   lands, change it in the same commit.
 - ⚠️ **The fix must reach `main` before the next production deploy** — production
   deploys run from `main`, whatever `dev` holds.
+
+## The version bump — why it is part of the release commit
+
+**Read when:** changing the promotion routine, `scripts/quick.mjs`'s FORBIDDEN list, or `check-version.mjs`.
+
+⚠️ **The bump belongs in the release commit because a promotion already runs
+the full gate.** Doing it afterwards means either a second gate for a one-line
+change or an untested tree — and `package.json` is deliberately on
+`scripts/quick.mjs`'s FORBIDDEN list, so it cannot take the fast path on its
+own. That exclusion is correct and stays: its pattern cannot tell a `version`
+string from a dependency edit, and guessing wrong in that direction is how a
+dependency change reaches production on a shortened gate.
+
+⚠️ **This drifted for three releases.** v0.3.0, v0.4.0 and v0.5.0 all shipped
+with `"version": "0.2.0"`, because nothing named the file and nothing checked
+it. Tags said one thing and the manifest said another.

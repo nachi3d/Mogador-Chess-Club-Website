@@ -61,6 +61,7 @@ type Mode = 'select' | 'upsert' | 'insert';
 
 class Query implements PromiseLike<Result> {
   private readonly filters: [string, unknown][] = [];
+  private readonly sets: [string, Set<unknown>][] = [];
   private readonly orders: string[] = [];
   private rng: [number, number] | null = null;
 
@@ -76,6 +77,10 @@ class Query implements PromiseLike<Result> {
   }
   eq(column: string, value: unknown): this {
     this.filters.push([column, value]);
+    return this;
+  }
+  in(column: string, values: readonly unknown[]): this {
+    this.sets.push([column, new Set(values)]);
     return this;
   }
   order(column: string, _opts?: unknown): this {
@@ -103,7 +108,9 @@ class Query implements PromiseLike<Result> {
     const rows = table(this.name);
 
     if (this.mode === 'select') {
-      let out = rows.filter((r) => this.filters.every(([c, v]) => r[c] === v));
+      let out = rows.filter(
+        (r) => this.filters.every(([c, v]) => r[c] === v) && this.sets.every(([c, v]) => v.has(r[c])),
+      );
       if (this.orders.length > 0) {
         out = [...out].sort((a, b) => {
           for (const c of this.orders) {

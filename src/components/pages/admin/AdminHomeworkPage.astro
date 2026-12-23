@@ -1,0 +1,754 @@
+---
+/**
+ * /admin/devoirs/ — « Devoirs de la semaine », the prof's side (0019).
+ *
+ * ⚠️ FRENCH ONLY. See `AdminShell.astro` and CLAUDE.md (Critical Feature 43).
+ *
+ * ═════════════════════════════════════════════════════════════════════════
+ * ⚠️ ONE HOMEWORK FOR THE WHOLE CLUB AT A TIME, AND THE DATABASE HOLDS IT.
+ * « Donner ces devoirs » inserts; 0019's trigger stamps the open one
+ * `replaced_at` and a unique index refuses a second open row. Past homework
+ * stays listed below — nothing is deleted, withdrawing is a state.
+ *
+ * ⚠️ EDIT AND WITHDRAW ONLY UNTIL THE DUE DATE — 0019's UPDATE policy. The
+ * buttons exist only for the current homework; a stale page that tries
+ * anyway matches no row, and `updateHomework()` turns that into a message.
+ *
+ * ⚠️ « QUI A FAIT QUOI » IS INDICATIVE, AND THE SCREEN SAYS SO. Progress is
+ * saved by the learner's device and reaches the database when that device is
+ * signed in and online. A child whose progress never reached it is shown as
+ * « Rien d’enregistré », never as 0 sur N — the database cannot tell "did
+ * nothing" from "did it on a phone that never signed in", so the page must
+ * not claim the first. Alphabetical, never sorted by completion: this is a
+ * register of work, not a ranking.
+ *
+ * ⚠️ PHONE FIRST: every control here is 48px, the catalogue is server-
+ * rendered (so its rows carry this file's scoped styles) and ships
+ * `disabled` until the page has its data (Critical Feature 76's rule).
+ * ═════════════════════════════════════════════════════════════════════════
+ */
+import AdminShell from '@components/admin/AdminShell.astro';
+import { site } from '@config/site';
+import { homeworkCatalogue } from '@lib/journey';
+import { MAX_EXERCISES, NOTE_MAX } from '@lib/homework';
+import '@styles/admin-homework.css';
+
+const catalogue = await homeworkCatalogue();
+const LEVELS = [
+  { id: '', label: 'Tous' },
+  { id: 'debutant', label: 'Débutant' },
+  { id: 'intermediaire', label: 'Intermédiaire' },
+  { id: 'avance', label: 'Avancé' },
+] as const;
+const levelLabel = (l: string) => LEVELS.find((x) => x.id === l)?.label ?? l;
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase();
+
+const lessonGroups = new Map<string, { id: string; title: string; level: string }[]>();
+for (const [id, lesson] of Object.entries(catalogue.l)) {
+  const group = lessonGroups.get(lesson.c[0]) ?? [];
+  group.push({ id, title: lesson.t[0], level: lesson.l });
+  lessonGroups.set(lesson.c[0], group);
+}
+const exercises = Object.entries(catalogue.e)
+  .map(([id, e]) => ({ id, title: e.t[0], level: e.l }))
+  .sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+---
+
+<AdminShell
+  title="Devoirs"
+  current="devoirs"
+  intro="Une leçon et jusqu’à cinq exercices pour toute la classe, jusqu’à la date choisie. Les élèves les voient en haut de leur page d’accueil."
+>
+  <div class="hw-admin" data-hw data-ready="false" data-tz={site.timezone} data-testid="hw-admin">
+    <script type="application/json" data-hw-catalogue set:html={JSON.stringify(catalogue)} />
+
+    <div class="mcc-stack">
+      {/* ── The current homework ───────────────────────────────────────── */}
+      <section class="mcc-card" aria-labelledby="hw-current-title" data-testid="hw-current">
+        <h2 class="admin-block-title" id="hw-current-title">Devoirs en cours</h2>
+        <div data-hw-current>
+          <p class="admin-empty">Chargement…</p>
+        </div>
+        <p class="admin-links hw-actions" data-hw-actions hidden>
+          <button type="button" class="btn-ghost" data-hw-edit data-testid="hw-edit" disabled>Modifier</button>
+          <button type="button" class="btn-danger" data-hw-withdraw data-testid="hw-withdraw" disabled>
+            Retirer
+          </button>
+        </p>
+        <p class="admin-error" data-hw-current-error role="status"></p>
+      </section>
+
+      {/* ── Who has done what — read-only, indicative ──────────────────── */}
+      <section class="mcc-card" aria-labelledby="hw-who-title" data-hw-who data-testid="hw-who" hidden>
+        <h2 class="admin-block-title" id="hw-who-title">Qui a fait quoi</h2>
+        <p class="hw-indicative" data-testid="hw-indicative">
+          <strong>Indicatif.</strong> La progression est enregistrée par l’appareil de l’élève, et n’arrive ici
+          que quand cet appareil est connecté au compte. Un exercice fait ailleurs, ou hors connexion, peut manquer.
+          « Rien d’enregistré » veut dire que rien n’est encore arrivé — pas que rien n’a été fait.
+        </p>
+        <ul class="hw-who-list" data-hw-who-list data-testid="hw-who-list"></ul>
+      </section>
+
+      {/* ── Give (or edit) homework ────────────────────────────────────── */}
+      <section class="mcc-card" id="donner" aria-labelledby="hw-form-title" data-testid="hw-form-card">
+        <h2 class="admin-block-title" id="hw-form-title" data-hw-form-title>Donner des devoirs</h2>
+        <p class="hw-replace" data-hw-replace hidden>Ils remplaceront les devoirs en cours.</p>
+        <form data-hw-form novalidate>
+          <fieldset class="hw-fieldset" data-hw-fieldset disabled>
+            <div class="mcc-field">
+              <label for="hw-search">Chercher dans le catalogue</label>
+              <input id="hw-search" type="search" data-hw-search autocomplete="off" />
+            </div>
+            <div class="mcc-field">
+              <span class="hw-label" id="hw-level-label">Niveau</span>
+              <div class="mark-buttons hw-levels" role="group" aria-labelledby="hw-level-label">
+                {
+                  LEVELS.map((level) => (
+                    <button
+                      type="button"
+                      class="mark-button mark-button-wide"
+                      data-hw-level={level.id}
+                      aria-pressed={level.id === '' ? 'true' : 'false'}
+                    >
+                      {level.label}
+                    </button>
+                  ))
+                }
+              </div>
+            </div>
+
+            <p class="hw-chosen" data-hw-chosen data-testid="hw-chosen" aria-live="polite">Rien de choisi.</p>
+
+            <details class="hw-pick" data-hw-pick="lesson">
+              <summary>Leçon <span class="hw-pick-count" data-hw-count="lesson">(aucune)</span></summary>
+              <div class="hw-options" role="radiogroup" aria-label="Leçon">
+                <label class="hw-option" data-hw-option data-level="" data-search="">
+                  <input type="radio" name="hw-lesson" value="" checked disabled />
+                  <span class="hw-option-name">Pas de leçon</span>
+                </label>
+                {
+                  [...lessonGroups.entries()].map(([course, lessons]) => (
+                    <div class="hw-group" data-hw-group>
+                      <p class="hw-group-title">{course}</p>
+                      {lessons.map((lesson) => (
+                        <label
+                          class="hw-option"
+                          data-hw-option
+                          data-level={lesson.level}
+                          data-search={fold(`${lesson.title} ${course}`)}
+                        >
+                          <input type="radio" name="hw-lesson" value={lesson.id} data-title={lesson.title} disabled />
+                          <span class="hw-option-text">
+                            <span class="hw-option-name">{lesson.title}</span>
+                            <span class="hw-option-meta">{levelLabel(lesson.level)}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  ))
+                }
+              </div>
+            </details>
+
+            <details class="hw-pick" data-hw-pick="exercise">
+              <summary>
+                Exercices <span class="hw-pick-count" data-hw-count="exercise">(0 sur {MAX_EXERCISES})</span>
+              </summary>
+              <div class="hw-options">
+                {
+                  exercises.map((exercise) => (
+                    <label
+                      class="hw-option"
+                      data-hw-option
+                      data-level={exercise.level}
+                      data-search={fold(exercise.title)}
+                    >
+                      <input
+                        type="checkbox"
+                        name="hw-exercise"
+                        value={exercise.id}
+                        data-title={exercise.title}
+                        disabled
+                      />
+                      <span class="hw-option-text">
+                        <span class="hw-option-name">{exercise.title}</span>
+                        <span class="hw-option-meta">{levelLabel(exercise.level)}</span>
+                      </span>
+                    </label>
+                  ))
+                }
+              </div>
+            </details>
+            <p class="hw-none" data-hw-none hidden>Rien ne correspond à cette recherche.</p>
+
+            <div class="mcc-field">
+              <label for="hw-note">Note (facultative)</label>
+              <input id="hw-note" type="text" maxlength={NOTE_MAX} data-hw-note autocomplete="off" />
+              <p class="mcc-field-hint">Une ligne, que les élèves liront au-dessus de la liste.</p>
+            </div>
+            <div class="mcc-field">
+              <label for="hw-due">Pour le</label>
+              <input id="hw-due" type="date" data-hw-due required />
+              <p class="mcc-field-hint" data-hw-due-hint>Par défaut, la prochaine séance.</p>
+            </div>
+
+            <p class="admin-error" data-hw-error role="status"></p>
+            <button type="submit" class="btn-primary btn-block" data-hw-submit data-testid="hw-submit">
+              Donner ces devoirs
+            </button>
+            <button type="button" class="btn-ghost btn-block" data-hw-cancel hidden>Annuler la modification</button>
+          </fieldset>
+        </form>
+      </section>
+
+      {/* ── History ─────────────────────────────────────────────────────── */}
+      <section class="mcc-card" aria-labelledby="hw-past-title">
+        <h2 class="admin-block-title" id="hw-past-title">Devoirs passés</h2>
+        <ul class="hw-past" data-hw-past data-testid="hw-past">
+          <li class="admin-empty">Chargement…</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</AdminShell>
+
+<style>
+  .hw-fieldset {
+    display: grid;
+    gap: var(--mcc-space-md);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .hw-label {
+    font-weight: 600;
+  }
+
+  .hw-levels {
+    flex-wrap: wrap;
+  }
+
+  .hw-chosen,
+  .hw-replace,
+  .hw-none,
+  .hw-indicative {
+    margin: 0;
+  }
+
+  .hw-indicative {
+    color: var(--mcc-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .hw-pick > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--mcc-space-xs);
+    min-block-size: 3rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hw-pick > summary:focus-visible {
+    outline: 2px solid var(--mcc-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .hw-pick-count {
+    font-weight: 400;
+    color: var(--mcc-text-secondary);
+  }
+
+  .hw-options {
+    display: grid;
+    gap: var(--mcc-space-xs);
+  }
+
+  .hw-group:not([hidden]) {
+    display: grid;
+    gap: var(--mcc-space-xs);
+  }
+
+  .hw-group-title {
+    margin: var(--mcc-space-xs) 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mcc-text-secondary);
+  }
+
+  /* The whole row is the target — 48px, the control at the start. */
+  .hw-option:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: var(--mcc-space-sm);
+    min-block-size: 3rem;
+    padding: var(--mcc-space-xs) var(--mcc-space-sm);
+    border-radius: var(--mcc-radius-app);
+    background-color: var(--mcc-surface-sunken);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  .hw-option input {
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin: 0;
+    accent-color: var(--mcc-primary);
+  }
+
+  .hw-option:has(input:focus-visible) {
+    outline: 2px solid var(--mcc-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .hw-option-text {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .hw-option-meta {
+    font-size: 0.8125rem;
+    color: var(--mcc-text-secondary);
+  }
+</style>
+
+<script>
+  import {
+    learnerActivity,
+    listChildren,
+    listHomework,
+    listSessions,
+    setHomework,
+    solvedAmong,
+    updateHomework,
+    withdrawHomework,
+    type AdminChild,
+  } from '@lib/admin';
+  import {
+    MAX_EXERCISES,
+    currentHomework,
+    homeworkItems,
+    homeworkKeys,
+    itemDone,
+    pastState,
+    validateHomework,
+    type Homework,
+    type HomeworkCatalogue,
+    type HomeworkInput,
+    type HomeworkItem,
+  } from '@lib/homework';
+  import { clubDay, clubDayEnd, pickToday } from '@lib/today';
+
+  const root = document.querySelector('[data-hw]') as HTMLElement | null;
+  const tz = root?.dataset.tz || 'Africa/Casablanca';
+  let catalogue: HomeworkCatalogue = { e: {}, l: {} };
+  try {
+    catalogue = JSON.parse(root?.querySelector('[data-hw-catalogue]')?.textContent || '{}') as HomeworkCatalogue;
+  } catch {
+    /* An empty catalogue: every item is skipped, nothing breaks. */
+  }
+
+  const $ = <T extends Element>(sel: string) => root?.querySelector(sel) as T | null;
+  const currentBox = $<HTMLElement>('[data-hw-current]');
+  const actions = $<HTMLElement>('[data-hw-actions]');
+  const editButton = $<HTMLButtonElement>('[data-hw-edit]');
+  const withdrawButton = $<HTMLButtonElement>('[data-hw-withdraw]');
+  const currentError = $<HTMLElement>('[data-hw-current-error]');
+  const who = $<HTMLElement>('[data-hw-who]');
+  const whoList = $<HTMLElement>('[data-hw-who-list]');
+  const form = $<HTMLFormElement>('[data-hw-form]');
+  const fieldset = $<HTMLFieldSetElement>('[data-hw-fieldset]');
+  const formTitle = $<HTMLElement>('[data-hw-form-title]');
+  const replaceNote = $<HTMLElement>('[data-hw-replace]');
+  const search = $<HTMLInputElement>('[data-hw-search]');
+  const chosen = $<HTMLElement>('[data-hw-chosen]');
+  const noneMatch = $<HTMLElement>('[data-hw-none]');
+  const note = $<HTMLInputElement>('[data-hw-note]');
+  const due = $<HTMLInputElement>('[data-hw-due]');
+  const dueHint = $<HTMLElement>('[data-hw-due-hint]');
+  const error = $<HTMLElement>('[data-hw-error]');
+  const submit = $<HTMLButtonElement>('[data-hw-submit]');
+  const cancel = $<HTMLButtonElement>('[data-hw-cancel]');
+  const past = $<HTMLElement>('[data-hw-past]');
+
+  const setText = (el: Element | null, value: string) => {
+    if (el && el.textContent !== value) el.textContent = value;
+  };
+  const dayFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz });
+  const shortFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: tz });
+  /** The club day a stored `due_at` closes (0019: the midnight that ends it). */
+  const dueDay = (hw: Homework) => clubDay(new Date(Date.parse(hw.dueAt) - 1), tz);
+  const dueLabel = (hw: Homework) => dayFmt.format(new Date(Date.parse(hw.dueAt) - 1));
+  const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+  let current: Homework | null = null;
+  let editing: Homework | null = null;
+  let defaultDue = '';
+  let level = '';
+
+  const lessonInputs = () => [...(root?.querySelectorAll<HTMLInputElement>('input[name="hw-lesson"]') ?? [])];
+  const exerciseInputs = () => [
+    ...(root?.querySelectorAll<HTMLInputElement>('input[name="hw-exercise"]') ?? []),
+  ];
+
+  function readForm(): HomeworkInput {
+    const lesson = lessonInputs().find((i) => i.checked)?.value || null;
+    const exercises = exerciseInputs()
+      .filter((i) => i.checked)
+      .map((i) => i.value);
+    const day = due?.value ?? '';
+    return {
+      lesson,
+      exercises,
+      note: note?.value ?? '',
+      dueAt: /^\d{4}-\d{2}-\d{2}$/.test(day) ? clubDayEnd(day, tz).toISOString() : '',
+    };
+  }
+
+  /** The summary line and the five-exercise cap — idempotent, it runs on every change. */
+  function paintChoice() {
+    const input = readForm();
+    const lessonTitle = lessonInputs().find((i) => i.checked && i.value)?.dataset.title ?? null;
+    const parts = [
+      lessonTitle ? `Leçon : ${lessonTitle}` : null,
+      input.exercises.length > 0
+        ? `${input.exercises.length} exercice${input.exercises.length > 1 ? 's' : ''} sur ${MAX_EXERCISES}`
+        : null,
+    ].filter(Boolean);
+    setText(chosen, parts.length > 0 ? parts.join(' · ') : 'Rien de choisi.');
+    setText(root?.querySelector('[data-hw-count="lesson"]') ?? null, lessonTitle ? '(1)' : '(aucune)');
+    setText(
+      root?.querySelector('[data-hw-count="exercise"]') ?? null,
+      `(${input.exercises.length} sur ${MAX_EXERCISES})`,
+    );
+    const full = input.exercises.length >= MAX_EXERCISES;
+    const ready = root?.dataset.ready === 'true';
+    for (const box of exerciseInputs()) {
+      const off = !ready || (full && !box.checked);
+      if (box.disabled !== off) box.disabled = off;
+    }
+  }
+
+  function filter() {
+    const q = fold(search?.value.trim() ?? '');
+    let shown = 0;
+    for (const option of root?.querySelectorAll<HTMLElement>('[data-hw-option]') ?? []) {
+      const input = option.querySelector('input');
+      /* "Pas de leçon" and anything already chosen stay in view. */
+      const keep = input?.value === '' || input?.checked === true;
+      const match =
+        (level === '' || option.dataset.level === level) && (q === '' || (option.dataset.search ?? '').includes(q));
+      const hide = !(keep || match);
+      if (option.hidden !== hide) option.hidden = hide;
+      if (!hide && input?.value) shown += 1;
+    }
+    for (const group of root?.querySelectorAll<HTMLElement>('[data-hw-group]') ?? []) {
+      const hide = ![...group.querySelectorAll<HTMLElement>('[data-hw-option]')].some((o) => !o.hidden);
+      if (group.hidden !== hide) group.hidden = hide;
+    }
+    if (noneMatch) noneMatch.hidden = shown > 0;
+    /* A search opens both lists — the reader is looking for something. */
+    if (q !== '') {
+      for (const d of root?.querySelectorAll<HTMLDetailsElement>('[data-hw-pick]') ?? []) d.open = true;
+    }
+  }
+
+  function fillForm(hw: Homework | null) {
+    for (const i of lessonInputs()) i.checked = hw ? i.value === (hw.lesson ?? '') : i.value === '';
+    const wanted = new Set(hw?.exercises ?? []);
+    for (const i of exerciseInputs()) i.checked = wanted.has(i.value);
+    if (note) note.value = hw?.note ?? '';
+    if (due) due.value = hw ? dueDay(hw) : defaultDue;
+    setText(formTitle, hw ? 'Modifier les devoirs' : 'Donner des devoirs');
+    setText(submit, hw ? 'Enregistrer les changements' : 'Donner ces devoirs');
+    if (cancel) cancel.hidden = !hw;
+    if (replaceNote) replaceNote.hidden = !(current && !hw);
+    setText(error, '');
+    paintChoice();
+    filter();
+  }
+
+  function itemLine(items: readonly HomeworkItem[]): HTMLOListElement {
+    const ol = document.createElement('ol');
+    ol.className = 'hw-items';
+    for (const [n, item] of items.entries()) {
+      const li = document.createElement('li');
+      li.className = 'hw-item';
+      const badge = document.createElement('span');
+      badge.className = 'hw-item-badge';
+      badge.textContent = item.kind === 'lesson' ? 'L' : String(n + (items[0]?.kind === 'lesson' ? 0 : 1));
+      const a = document.createElement('a');
+      a.href = item.href;
+      a.textContent = item.title;
+      li.append(badge, a);
+      ol.append(li);
+    }
+    return ol;
+  }
+
+  function paintCurrent(items: readonly HomeworkItem[]) {
+    if (!currentBox) return;
+    if (!current) {
+      currentBox.innerHTML = '<p class="admin-empty" data-testid="hw-current-empty">Aucun devoir en cours.</p>';
+      if (actions) actions.hidden = true;
+      return;
+    }
+    const box = document.createElement('div');
+    box.className = 'hw-current';
+    const when = document.createElement('p');
+    when.className = 'hw-when';
+    when.textContent = `Pour le ${dueLabel(current)}`;
+    box.append(when);
+    if (current.note) {
+      const p = document.createElement('p');
+      p.className = 'hw-note';
+      p.textContent = current.note;
+      box.append(p);
+    }
+    box.append(items.length > 0 ? itemLine(items) : Object.assign(document.createElement('p'), {
+      className: 'admin-empty',
+      textContent: 'Plus aucun de ces éléments n’est au catalogue.',
+    }));
+    currentBox.replaceChildren(box);
+    if (actions) actions.hidden = false;
+  }
+
+  async function paintWho(items: readonly HomeworkItem[]) {
+    if (!who || !whoList) return;
+    if (!current || items.length === 0) {
+      who.hidden = true;
+      return;
+    }
+    who.hidden = false;
+    whoList.innerHTML = '<li class="admin-empty">Chargement…</li>';
+    const [children, solved, activity] = await Promise.all([
+      listChildren(),
+      solvedAmong(homeworkKeys(items)),
+      learnerActivity(),
+    ]);
+    if (!solved) {
+      whoList.innerHTML = '<li class="admin-error">La progression n’a pas pu être lue. Rechargez la page.</li>';
+      return;
+    }
+    if (children.length === 0) {
+      whoList.innerHTML = '<li class="admin-empty">Aucun élève pour l’instant.</li>';
+      return;
+    }
+    const sorted = [...children].sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'));
+    whoList.replaceChildren(...sorted.map((child) => whoRow(child, items, solved.get(child.id), activity)));
+  }
+
+  function whoRow(
+    child: AdminChild,
+    items: readonly HomeworkItem[],
+    mine: Set<string> | undefined,
+    activity: Map<string, string | null> | null,
+  ): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'hw-who-row';
+    li.dataset.childId = child.id;
+    li.dataset.testid = 'hw-who-row';
+    const name = document.createElement('span');
+    name.className = 'hw-who-name';
+    name.textContent = child.displayName || 'Élève';
+    li.append(name);
+
+    const last = activity?.get(child.id);
+    /* ⚠️ NOTHING EVER SYNCED IS NOT "NOTHING DONE". Only when the database
+       said so (activity read, and null for this child) — a failed activity
+       read falls back to the ticks, which then read as « 0 sur N ». */
+    if (activity && last === null) {
+      li.dataset.state = 'nothing';
+      const empty = document.createElement('span');
+      empty.className = 'hw-who-empty';
+      empty.textContent = 'Rien d’enregistré pour l’instant';
+      li.append(empty);
+      return li;
+    }
+    const done = mine ?? new Set<string>();
+    const count = items.filter((item) => itemDone(item, done)).length;
+    li.dataset.state = count === items.length ? 'complete' : 'partial';
+    const marks = document.createElement('span');
+    marks.className = 'hw-who-marks';
+    for (const [n, item] of items.entries()) {
+      const ok = itemDone(item, done);
+      const mark = document.createElement('span');
+      mark.className = 'hw-mark';
+      if (ok) mark.dataset.done = 'true';
+      const label = item.kind === 'lesson' ? 'L' : String(n + (items[0]?.kind === 'lesson' ? 0 : 1));
+      mark.textContent = `${label} ${ok ? '✓' : '–'}`;
+      mark.title = `${item.title} : ${ok ? 'fait' : 'pas encore'}`;
+      marks.append(mark);
+    }
+    const summary = document.createElement('span');
+    summary.className = 'hw-who-count';
+    summary.textContent = `${count} sur ${items.length}`;
+    li.append(summary, marks);
+    if (last) {
+      const seen = document.createElement('span');
+      seen.className = 'hw-who-seen';
+      seen.textContent = `dernière activité le ${shortFmt.format(new Date(last))}`;
+      li.append(seen);
+    }
+    return li;
+  }
+
+  function paintPast(rows: readonly Homework[]) {
+    if (!past) return;
+    const old = rows.filter((hw) => hw.id !== current?.id);
+    if (old.length === 0) {
+      past.innerHTML = '<li class="admin-empty">Aucun pour l’instant.</li>';
+      return;
+    }
+    const STATE = { withdrawn: 'Retirés', replaced: 'Remplacés', due: 'Échus' } as const;
+    past.replaceChildren(
+      ...old.map((hw) => {
+        const li = document.createElement('li');
+        li.className = 'hw-past-row';
+        li.dataset.testid = 'hw-past-row';
+        li.dataset.id = hw.id;
+        const items = homeworkItems(hw, catalogue, 'fr');
+        const head = document.createElement('p');
+        head.className = 'hw-past-head';
+        const open = Date.now() < Date.parse(hw.dueAt) && !hw.withdrawnAt && !hw.replacedAt;
+        head.textContent = `${shortFmt.format(new Date(hw.setAt))} → ${shortFmt.format(
+          new Date(Date.parse(hw.dueAt) - 1),
+        )} · ${open ? 'En cours' : STATE[pastState(hw)]}`;
+        const what = document.createElement('p');
+        what.className = 'hw-past-what';
+        what.textContent =
+          items.map((item) => item.title).join(' · ') || 'Éléments retirés du catalogue';
+        li.append(head, what);
+        if (hw.note) {
+          const n = document.createElement('p');
+          n.className = 'hw-past-note';
+          n.textContent = hw.note;
+          li.append(n);
+        }
+        return li;
+      }),
+    );
+  }
+
+  async function load() {
+    const rows = await listHomework();
+    if (!rows) {
+      if (currentBox) currentBox.innerHTML = '<p class="admin-error">Les devoirs n’ont pas pu être lus.</p>';
+      return;
+    }
+    current = currentHomework(rows, new Date());
+    const items = current ? homeworkItems(current, catalogue, 'fr') : [];
+    paintCurrent(items);
+    paintPast(rows);
+    if (editing && editing.id !== current?.id) editing = null;
+    if (replaceNote) replaceNote.hidden = !(current && !editing);
+    await paintWho(items);
+  }
+
+  /* ── Controls ──────────────────────────────────────────────────────────── */
+
+  for (const button of root?.querySelectorAll<HTMLButtonElement>('[data-hw-level]') ?? []) {
+    button.addEventListener('click', () => {
+      level = button.dataset.hwLevel ?? '';
+      for (const other of root?.querySelectorAll<HTMLButtonElement>('[data-hw-level]') ?? []) {
+        const pressed = other === button ? 'true' : 'false';
+        if (other.getAttribute('aria-pressed') !== pressed) other.setAttribute('aria-pressed', pressed);
+      }
+      filter();
+    });
+  }
+  search?.addEventListener('input', filter);
+  form?.addEventListener('change', paintChoice);
+
+  editButton?.addEventListener('click', () => {
+    if (!current) return;
+    editing = current;
+    fillForm(current);
+    document.getElementById('donner')?.scrollIntoView({ block: 'start' });
+    search?.focus({ preventScroll: true });
+  });
+  cancel?.addEventListener('click', () => {
+    editing = null;
+    fillForm(null);
+  });
+
+  let confirming = false;
+  withdrawButton?.addEventListener('click', async () => {
+    if (!current || !withdrawButton) return;
+    if (!confirming) {
+      confirming = true;
+      setText(withdrawButton, 'Confirmer le retrait');
+      return;
+    }
+    confirming = false;
+    withdrawButton.disabled = true;
+    const result = await withdrawHomework(current.id);
+    withdrawButton.disabled = false;
+    setText(withdrawButton, 'Retirer');
+    if (!result.ok) {
+      setText(currentError, `Pas retiré — ${result.error}`);
+      return;
+    }
+    setText(currentError, '');
+    editing = null;
+    fillForm(null);
+    await load();
+  });
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!submit || submit.disabled) return;
+    const input = readForm();
+    const invalid = validateHomework(input, new Date());
+    if (invalid) {
+      setText(error, invalid);
+      return;
+    }
+    setText(error, '');
+    submit.disabled = true;
+    const result = editing ? await updateHomework(editing.id, input) : await setHomework(input);
+    submit.disabled = false;
+    if (!result.ok) {
+      setText(error, `Pas enregistré — ${result.error}`);
+      return;
+    }
+    editing = null;
+    fillForm(null);
+    await load();
+    setText(error, '');
+    currentBox?.closest('section')?.scrollIntoView({ block: 'start' });
+  });
+
+  window.addEventListener('mcc:admin-ready', async () => {
+    /* ⚠️ THE DEFAULT DUE DATE IS THE NEXT SESSION — `pickToday().next`, the
+       chooser « Séance du jour » uses, so the two screens agree on what
+       "the next session" is. A week from today when none is scheduled. */
+    const sessions = await listSessions();
+    const now = new Date();
+    const next = pickToday(sessions, now, tz).next;
+    defaultDue = next ? clubDay(next.startsAt, tz) : clubDay(new Date(now.getTime() + 7 * 86_400_000), tz);
+    if (due) due.min = clubDay(now, tz);
+    setText(
+      dueHint,
+      next ? `Par défaut, la prochaine séance : ${dayFmt.format(new Date(next.startsAt))}.` : 'Aucune séance programmée : dans une semaine par défaut.',
+    );
+
+    if (fieldset) fieldset.disabled = false;
+    for (const i of lessonInputs()) i.disabled = false;
+    if (editButton) editButton.disabled = false;
+    if (withdrawButton) withdrawButton.disabled = false;
+    if (root) root.dataset.ready = 'true';
+    fillForm(null);
+    await load();
+  });
+</script>

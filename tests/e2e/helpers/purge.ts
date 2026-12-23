@@ -196,6 +196,18 @@ async function purgeLeakedSessions(phase: 'before' | 'after'): Promise<void> {
   if (logError) {
     throw new Error(`purge(${phase}): could not prune rebuild_requests — ${logError.message}`);
   }
+
+  /* 0019 — homework has no owner a run controls but its NOTE, which every
+     e2e homework starts with `e2e-<tag>-`. Same age guard: a young one is a
+     concurrent run's, holding the homework lease (homework.spec.ts). */
+  const { error: homeworkError } = await sb
+    .from('homework')
+    .delete()
+    .like('note', `${E2E_PREFIX}%`)
+    .lt('set_at', abandonedBefore());
+  if (homeworkError && homeworkError.code !== 'PGRST205') {
+    throw new Error(`purge(${phase}): could not delete leaked e2e homework — ${homeworkError.message}`);
+  }
 }
 
 export async function purgeE2EData(phase: 'before' | 'after'): Promise<void> {

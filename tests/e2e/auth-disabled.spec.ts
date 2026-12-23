@@ -68,6 +68,7 @@ test.describe('accounts disabled — the default build', () => {
       'admin',
       'admin/tableau',
       'admin/jetons',
+      'admin/devoirs',
       'admin/boutique',
       'admin/eleves',
       'admin/eleve',
@@ -104,6 +105,8 @@ test.describe('accounts disabled — the default build', () => {
     '/admin/',
     '/admin/tableau/',
     '/admin/jetons/',
+    '/admin/devoirs/',
+    '/devoirs.json',
     '/admin/boutique/',
     '/admin/eleves/',
     '/admin/eleve/',
@@ -207,7 +210,10 @@ test.describe('accounts disabled — the default build', () => {
       const html = await (await request.get(path)).text();
       expect(html, `${path} ships the staff template`).not.toContain('data-staff-entry');
       expect(html, `${path} links to /admin/`).not.toContain('href="/admin/');
+      /* 0019 — « Devoirs de la semaine » is not built either. */
+      expect(html, `${path} ships the homework card`).not.toContain('data-homework');
     }
+    expect(() => statSync(join(DIST, 'devoirs.json')), 'devoirs.json was emitted with accounts off').toThrow();
     await page.addInitScript(() => {
       window.localStorage.setItem('mcc:auth:v1', '1');
       window.localStorage.setItem('sb-forged-auth-token', '{}');

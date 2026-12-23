@@ -174,6 +174,8 @@ export const NEEDS_ACCOUNTS_ON = [
   'seance-du-jour',
   /* v0.42 — a prof, an admin and a learner signed in, to find the staff door. */
   'staff-entry',
+  /* 0019 — « Devoirs de la semaine »: the live RLS audit and both screens, signed in. */
+  'homework',
   /* v0.34.0 — a prof's and a parent's totals, seeded past the row cap. */
   'points-integrity',
 ];

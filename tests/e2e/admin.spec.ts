@@ -34,6 +34,7 @@ const ADMIN_ROUTES = [
   '/admin/',
   '/admin/tableau/',
   '/admin/jetons/',
+  '/admin/devoirs/',
   '/admin/boutique/',
   '/admin/eleves/',
   '/admin/eleve/',

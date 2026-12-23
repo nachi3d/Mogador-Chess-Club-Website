@@ -76,6 +76,36 @@ function check(name: string, ok: boolean, detail = ''): void {
 const progressLib = () => import('@lib/progress');
 const syncLib = () => import('@lib/progress-sync');
 const childLib = () => import('@lib/child');
+const homeworkUi = () => import('@lib/homework-ui');
+
+/* 0019's fixtures: one homework, a catalogue of one lesson and two exercises. */
+const HOMEWORK = {
+  id: 'hw-1',
+  lesson: 'les-finales/l-opposition',
+  exercises: ['mat-du-couloir', 'gone-slug', 'fourchette-royale'],
+  note: 'Pour samedi',
+  due_at: '2099-01-01T00:00:00Z',
+  set_at: '2026-12-20T10:00:00Z',
+  updated_at: '2026-12-20T10:00:00Z',
+  withdrawn_at: null,
+  replaced_at: null,
+};
+const BOOK = async () => ({
+  e: {
+    'mat-du-couloir': { t: ['Mat du couloir', 'Back-rank mate'] as [string, string], l: 'debutant' },
+    'fourchette-royale': { t: ['Fourchette royale', 'Royal fork'] as [string, string], l: 'debutant' },
+  },
+  l: {
+    'les-finales/l-opposition': {
+      t: ['L’opposition', 'The opposition'] as [string, string],
+      l: 'intermediaire',
+      c: ['Les finales', 'Endgames'] as [string, string],
+      k: ['lesson:les-finales:l-opposition:1'],
+    },
+  },
+});
+const done = (found: { items: readonly { id: string; keys: readonly string[] }[]; solved: ReadonlySet<string> } | null): string[] =>
+  found ? found.items.filter((i) => i.keys.every((k) => found.solved.has(k))).map((i) => i.id) : [];
 
 const SCENARIOS: Record<string, () => Promise<void>> = {
   /* v0.34.0 fix 2 — a signed-in game is never re-created by the import. */
@@ -582,6 +612,93 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
     await progress.importFromCloud();
     check('the merge keeps the mirror when the award read fails', progress.awards().length === 1, JSON.stringify(progress.awards()));
     check('and so does the refresh', (await progress.refreshAwards()) === false && progress.awards().length === 1);
+  },
+
+  /* v0.43 — several children, none chosen on this device: the « choices »
+     event fires ONCE per change, never on every resolution. Every listener
+     (/compte/'s family section, the sync, the homework card) re-resolves on
+     it, so re-firing it each time was an endless loop and the picker never
+     painted on a new device. */
+  async 'choices-once'() {
+    const children = await childLib();
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    let fired = 0;
+    window.addEventListener(children.CHILD_EVENT, () => {
+      fired += 1;
+      /* After an await, as /compte/ does (`await import(...)` first). */
+      if (fired < 50) setTimeout(() => void children.resolveChild(), 0);
+    });
+    await children.resolveChild();
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setTimeout(r, 5));
+    check('the choices event fired once, not in a loop', fired === 1, `fired=${fired}`);
+    check('and the picker still has both to offer', children.pendingChoices().length === 2);
+    T('child_profiles').push(child('chama', 'acct-1', '3'));
+    await children.resolveChild();
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setTimeout(r, 5));
+    check('a new sibling is news: it fires again, once', fired === 2, `fired=${fired}`);
+  },
+
+  /* 0019 — « Devoirs de la semaine »: done is DERIVED, per child, from the
+     cloud rows plus this device's own store — two devices, then a sibling. */
+  async 'homework-devices'() {
+    const progress = await progressLib();
+    const { homeworkFor } = await homeworkUi();
+    T('child_profiles').push(child('aya', 'acct-1', '1'), child('badr', 'acct-1', '2'));
+    T('homework').push(HOMEWORK);
+    /* Solved on 1 November — six weeks before the homework was set. */
+    T('exercise_progress').push({ child_id: 'aya', exercise_slug: 'mat-du-couloir', solved: true, attempts: 1, hint_used: false, solved_at: '2026-11-01T00:00:00Z' });
+
+    /* Device A: Aya plays, solves one more, not uploaded yet. */
+    storage.setItem('mcc:child:v1', JSON.stringify({ chosen: { 'acct-1': { id: 'aya', name: 'aya', isSelf: false } } }));
+    write({ exercises: {}, games: {}, guest: { batch: '', games: {} }, owner: 'aya', announced: [], log: [] });
+    progress.recordSolved('fourchette-royale');
+    const a = await homeworkFor('aya', BOOK, 'fr');
+    check('a slug gone from the catalogue is skipped, silently', a?.items.map((i) => i.id).join(',') === 'les-finales/l-opposition,mat-du-couloir,fourchette-royale', a?.items.map((i) => i.id).join(','));
+    check('device A: solved before the homework was set counts', done(a).includes('mat-du-couloir'), done(a).join(','));
+    check('device A: the solve not yet uploaded counts', done(a).includes('fourchette-royale'), done(a).join(','));
+    check('device A: the lesson is not done (its board is not solved)', !done(a).includes('les-finales/l-opposition'));
+
+    await (await syncLib()).flush();
+    check('setup: the new solve reached the database', rowsOf('exercise_progress', 'aya').some((r) => r['exercise_slug'] === 'fourchette-royale'));
+
+    /* Device B: a phone that has never held Aya's store. */
+    write({ exercises: {}, games: {}, guest: { batch: '', games: {} }, owner: null, announced: [], log: [] });
+    const b = await homeworkFor('aya', BOOK, 'fr');
+    check('device B: both ticks arrive from the database', done(b).join(',') === 'mat-du-couloir,fourchette-royale', done(b).join(','));
+    T('exercise_progress').push({ child_id: 'aya', exercise_slug: 'lesson:les-finales:l-opposition:1', solved: true, attempts: 1, hint_used: false, solved_at: '2026-12-21T00:00:00Z' });
+    const b2 = await homeworkFor('aya', BOOK, 'fr');
+    check('a lesson is done when every board of it is solved', done(b2).includes('les-finales/l-opposition'), done(b2).join(','));
+
+    /* The sibling, on device A — whose store still holds Aya's solves. */
+    write({ exercises: { 'fourchette-royale': SOLVED, 'mat-du-couloir': SOLVED }, games: {}, guest: { batch: '', games: {} }, owner: 'aya', announced: [], log: [] });
+    const c = await homeworkFor('badr', BOOK, 'fr');
+    check("Badr's card: none of Aya's ticks, from the store or the database", c !== null && done(c).length === 0, done(c).join(','));
+    (await childLib()).chooseChild('acct-1', { id: 'badr', name: 'badr', isSelf: false });
+    await (await syncLib()).flush();
+    const c2 = await homeworkFor('badr', BOOK, 'fr');
+    check('after « Qui joue ? » chooses Badr, still none', c2 !== null && done(c2).length === 0 && read().owner === 'badr', done(c2).join(','));
+    check("and Aya's ticks were never written to Badr", rowsOf('exercise_progress', 'badr').length === 0);
+  },
+
+  /* 0019 — what shows no card, and a failed progress read never over-ticks. */
+  async 'homework-edges'() {
+    const { homeworkFor } = await homeworkUi();
+    T('child_profiles').push(child('kid-a'));
+    write({ exercises: { 'mat-du-couloir': SOLVED }, games: {}, guest: { batch: '', games: {} }, owner: 'kid-a', announced: [], log: [] });
+    T('homework').push({ ...HOMEWORK, id: 'hw-old', withdrawn_at: '2026-12-21T00:00:00Z' });
+    check('a withdrawn homework shows no card', (await homeworkFor('kid-a', BOOK, 'fr')) === null);
+    T('homework').push({ ...HOMEWORK, id: 'hw-past', due_at: '2026-12-01T00:00:00Z', set_at: '2026-11-20T00:00:00Z' });
+    check('a homework past its due date shows no card', (await homeworkFor('kid-a', BOOK, 'fr')) === null);
+    T('homework').push({ ...HOMEWORK, id: 'hw-gone', lesson: null, exercises: ['gone-slug'] });
+    check('a homework whose every item left the catalogue shows no card', (await homeworkFor('kid-a', BOOK, 'fr')) === null);
+    T('homework').push({ ...HOMEWORK, id: 'hw-live', set_at: '2026-12-22T00:00:00Z' });
+    const live = await homeworkFor('kid-a', BOOK, 'en');
+    check('the newest open one is current, in English', live?.homework.id === 'hw-live' && live.items[1]?.href === '/en/exercices/mat-du-couloir/', live?.items[1]?.href);
+    db.failTables = ['exercise_progress'];
+    const offline = await homeworkFor('kid-a', BOOK, 'fr');
+    check('a failed progress read falls back to the device: ticks what it holds, nothing more', done(offline).join(',') === 'mat-du-couloir', done(offline).join(','));
+    db.failTables = ['homework'];
+    check('a failed homework read is no card', (await homeworkFor('kid-a', BOOK, 'fr')) === null);
   },
 };
 
